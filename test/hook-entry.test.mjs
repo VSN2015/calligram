@@ -59,3 +59,13 @@ test('session-end on a new project sweeps but prints nothing', async (t) => {
   await waitFor(() => readArchive(sb, slugOf(sb.cwd)).records.length === 1);
   await waitFor(() => sweepsDone(sb) === 1);
 });
+test('session-end with stdin that never closes still exits 0, prints nothing and is quick', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const started = Date.now();
+  const c = spawn(process.execPath, [HOOK, 'session-end'], { env: { ...process.env, ...sb.env } });
+  t.after(() => c.stdin.end());
+  let out = ''; c.stdout.on('data', (d) => (out += d));
+  const code = await new Promise((resolve) => c.on('close', resolve));
+  assert.equal(code, 0); assert.equal(out, '');
+  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+});

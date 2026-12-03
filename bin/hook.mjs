@@ -3,6 +3,7 @@
 var event = process.argv[2];
 var major = Number(process.env.CALLIGRAM_TEST_NODE_MAJOR || process.versions.node.split('.')[0]);
 process.exitCode = 0;
+process.stdout.on('error', function () {}); // a closed pipe must not break the session
 // shortcut: Node older than 14.8 cannot parse even this file; Claude Code shows a non-blocking hook error then, which is acceptable
 if (major < 22) {
   if (event === 'session-start') process.stdout.write('{"systemMessage":"Calligram needs Node.js 22 or newer, so it is not saving anything. Install it from https://nodejs.org and restart Claude Code."}\n');
