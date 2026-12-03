@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { ensureDir } from '../lib/fsutil.mjs';
@@ -50,4 +50,9 @@ test('a torn last line never gets a record glued onto it', (t) => {
   const lines = readFileSync(path.join(d, '2026-12-03.jsonl'), 'utf8').split('\n');
   assert.equal(lines[0], '{"v":1,"uuid":"torn"');
   assert.equal(JSON.parse(lines[1]).uuid, 'a');
+});
+test('createDedupe throws when a neighbour day file cannot be read, instead of reporting a miss', (t) => {
+  const d = dir(t);
+  mkdirSync(path.join(d, '2026-12-03.jsonl'));   // reading a directory gives EISDIR
+  assert.throws(() => createDedupe(d).has(R('u', '2026-12-04T01:00:00.000Z')), { code: 'EISDIR' });
 });
