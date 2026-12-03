@@ -30,3 +30,9 @@ test('log files are owner-only on POSIX', { skip: process.platform === 'win32' }
   assert.equal(statSync(dir).mode & 0o077, 0);
   assert.equal(statSync(path.join(dir, readdirSync(dir)[0])).mode & 0o077, 0);
 });
+test('a caller field named ts or event cannot replace the real ones', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  logEvent(sb.home, 'real', { ts: 'fake', event: 'fake' }, new Date('2026-12-03T01:00:00.000Z'));
+  const line = JSON.parse(readFileSync(path.join(sb.home, 'logs', 'collector-2026-12-03.log'), 'utf8').trim());
+  assert.deepEqual(line, { ts: '2026-12-03T01:00:00.000Z', event: 'real' });
+});

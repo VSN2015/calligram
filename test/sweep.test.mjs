@@ -340,7 +340,7 @@ test('a line that makes processing throw is counted invalid and does not stall t
   const r = await run(sb);
   assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.text), ['before', 'after']);
   assert.equal(r.stats.invalid, 1);
-  assert.match(readLogs(sb), /"event":"line_failed".*"code":"RangeError"/);
+  assert.match(readLogs(sb), /"code":"RangeError".*"event":"line_failed"/);
   const r2 = await run(sb);
   assert.equal(r2.stats.invalid, 0); // the cursor moved past the bad line
 });
