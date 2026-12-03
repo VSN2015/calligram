@@ -1,0 +1,248 @@
+<h2>Tranh vẽ dở theo mốc: trông thế nào khi còn ít chữ?</h2>
+<p class="subtitle">Kéo thanh trượt để đổi số chữ đã có. Phần đã có chữ hiện rõ, phần chưa có là bóng mờ của tranh. Chữ ở đây là chữ mẫu. Rê chuột lên tranh để soi.</p>
+
+<style>
+  .nd-wrap { max-width:1180px; }
+  .nd-bar { display:flex; flex-wrap:wrap; gap:.6rem 1.5rem; align-items:center; margin-bottom:1rem; font-size:.85rem; color:var(--text-secondary); }
+  .nd-group { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+  .nd-bar button { font:inherit; color:var(--text-primary); background:var(--bg-secondary); border:1px solid var(--border); border-radius:999px; padding:.3rem .8rem; cursor:pointer; }
+  .nd-bar button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .nd-bar input[type=range] { width:260px; }
+  .nd-bar strong { color:var(--text-primary); min-width:7.5rem; }
+  canvas.art { display:block; width:100%; height:auto; border-radius:12px; cursor:zoom-in; }
+  .nd-progress { margin:.7rem 0 1.5rem; font-size:1rem; font-weight:600; }
+  .nd-progress span { font-weight:400; color:var(--text-secondary); }
+  .nd-track { height:6px; border-radius:3px; background:var(--bg-tertiary); margin-top:.45rem; overflow:hidden; }
+  .nd-fill { height:100%; background:var(--accent); width:0; }
+  .nd-item { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.55rem 0; border-bottom:1px solid var(--border); font-size:.9rem; }
+  .nd-item:last-of-type { border-bottom:0; }
+  .nd-term { font-family:Menlo,Consolas,monospace; font-size:.8rem; background:#0c0c10; color:#d7d7df; border-radius:8px; padding:.9rem 1rem; line-height:1.6; }
+  .nd-term b { color:#ffd27a; font-weight:400; }
+  #lens { position:fixed; display:none; width:416px; height:256px; border-radius:10px; border:2px solid #fff; box-shadow:0 10px 40px rgba(0,0,0,.55); pointer-events:none; z-index:50; }
+</style>
+
+<div class="nd-wrap">
+  <div class="nd-bar">
+    <div class="nd-group"><span>Số chữ đã có:</span> <input type="range" id="n" min="0" max="1000" value="252" aria-label="Số chữ đã có"> <strong id="nval"></strong></div>
+    <div class="nd-group"><span>Cách vẽ:</span>
+      <button type="button" data-mode="stage" class="on">Vẽ dở theo mốc</button>
+      <button type="button" data-mode="fit">Như hiện tại: vừa khít chữ</button>
+    </div>
+    <div class="nd-group"><span>Kiểu:</span>
+      <button type="button" data-style="A" class="on">A</button>
+      <button type="button" data-style="B">B</button>
+    </div>
+  </div>
+
+  <canvas class="art" id="cv" width="2400" height="1500"></canvas>
+  <div class="nd-progress"><div id="ptext"></div><div class="nd-track"><div class="nd-fill" id="pfill"></div></div></div>
+
+  <div class="split">
+    <div class="mockup">
+      <div class="mockup-header">Dưới tranh: làm tiếp để vẽ thêm (mức 2)</div>
+      <div class="mockup-body">
+        <div class="nd-item"><span>Viết test cho phần xuất PNG</span><button class="mock-button" type="button">Chép lời nhắc</button></div>
+        <div class="nd-item"><span>Xử lý trường hợp ảnh tải lên quá lớn</span><button class="mock-button" type="button">Chép lời nhắc</button></div>
+        <div class="nd-item"><span>Dọn lại phần đọc cài đặt</span><button class="mock-button" type="button">Chép lời nhắc</button></div>
+        <p class="subtitle" style="margin:.8rem 0 0">Lấy từ "việc còn dở" trong bản tóm tắt các phiên trước.</p>
+      </div>
+    </div>
+    <div class="mockup">
+      <div class="mockup-header">Trong Claude Code: một dòng, nhiều nhất một lần mỗi ngày (mức 2)</div>
+      <div class="mockup-body"><div class="nd-term" id="term"></div></div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:1.5rem">Bạn muốn thúc đẩy tới mức nào?</h3>
+  <div class="options">
+    <div class="option" data-choice="muc-1-tranh-tu-noi" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>Tranh tự nói</h3><p>Chỉ có tranh vẽ dở và dòng tiến độ dưới tranh.</p></div></div>
+    <div class="option" data-choice="muc-2-goi-y-viec-that" onclick="toggleSelect(this)"><div class="letter">2</div><div class="content"><h3>Thêm gợi ý việc thật</h3><p>Thêm bảng "làm tiếp", một dòng ở đầu phiên Claude Code, và một dòng báo khi xong mốc.</p></div></div>
+    <div class="option" data-choice="muc-3-tro-choi-hoa" onclick="toggleSelect(this)"><div class="letter">3</div><div class="content"><h3>Trò chơi hoá</h3><p>Thêm mục tiêu mỗi ngày, chuỗi ngày liên tiếp và huy hiệu.</p></div></div>
+  </div>
+</div>
+
+<canvas id="lens" width="832" height="512"></canvas>
+
+<script>
+(function () {
+  const W = 2400, H = 1500, SW = 800, SH = 500;
+  const FONT = 'Menlo,Consolas,"DejaVu Sans Mono",monospace';
+  const SAMPLE = `Mình đã đọc xong cấu trúc dự án. Phần vẽ nằm trong src/render, còn dữ liệu phiên làm việc được đọc từ các tệp JSONL. Lỗi bạn gặp xảy ra khi ảnh có chiều rộng lẻ: phép chia làm tròn xuống nên cột cuối cùng bị bỏ trống. Mình sửa bằng cách tính số cột từ chiều rộng thật rồi mới suy ra kích thước ô. Đã chạy lại bộ kiểm thử, 42 trên 42 đều qua. Tiếp theo mình thêm bước gộp các bản ghi có cùng message.id, vì mỗi bản ghi chỉ chứa một khối nội dung. Hàm collectText() giờ bỏ qua khối thinking và tool_use, chỉ giữ lại khối text. Mình cũng khử trùng lặp theo uuid để một câu trả lời không xuất hiện hai lần trong tranh. Bạn có thể phóng to để đọc lại từng câu theo đúng thứ tự thời gian. Lệnh npm test vẫn xanh. Mình chưa đụng tới phần xuất PNG, bạn muốn làm tiếp phần đó hay xem lại bố cục trước?`;
+  const CH = Array.from(SAMPLE.normalize('NFC').replace(/\s+/g, ' ').trim() + ' ');
+  const MEDIAN_SESSION = 3700; // số chữ của một phiên thường, theo số liệu đã đo
+
+  const cv = document.getElementById('cv');
+  const src = document.createElement('canvas');
+  src.width = SW; src.height = SH;
+  const sg = src.getContext('2d', { willReadFrequently: true });
+  let mode = 'stage', style = 'A', N = 760;
+
+  function drawScene() {
+    const g = sg;
+    g.setTransform(SW / 1600, 0, 0, SH / 1000, 0, 0);
+    const sky = g.createLinearGradient(0, 0, 0, 1000);
+    sky.addColorStop(0, '#070b24'); sky.addColorStop(.42, '#2a1a66');
+    sky.addColorStop(.76, '#8a2f7c'); sky.addColorStop(1, '#f0805a');
+    g.fillStyle = sky; g.fillRect(0, 0, 1600, 1000);
+    let s = 11;
+    const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * 1600, y = rnd() * 640, r = 2.5 + rnd() * 4.5;
+      g.globalAlpha = .45 + rnd() * .55;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    const glow = g.createRadialGradient(880, 470, 280, 880, 470, 640);
+    glow.addColorStop(0, 'rgba(255,226,160,.6)'); glow.addColorStop(1, 'rgba(255,226,160,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(880, 470, 640, 0, 7); g.fill();
+    const moon = g.createRadialGradient(790, 380, 40, 880, 470, 320);
+    moon.addColorStop(0, '#fffdf2'); moon.addColorStop(.72, '#ffe7a0'); moon.addColorStop(1, '#f2b85c');
+    g.fillStyle = moon; g.beginPath(); g.arc(880, 470, 320, 0, 7); g.fill();
+    g.fillStyle = 'rgba(184,128,60,.24)';
+    for (const [x, y, r] of [[1030, 360, 52], [985, 575, 34], [755, 335, 38], [1090, 505, 26], [672, 480, 24], [905, 245, 28]]) {
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    g.fillStyle = '#06040c';
+    g.beginPath(); g.moveTo(0, 1000); g.lineTo(0, 850);
+    g.bezierCurveTo(300, 770, 560, 800, 800, 772);
+    g.bezierCurveTo(1040, 744, 1320, 800, 1600, 730);
+    g.lineTo(1600, 1000); g.closePath(); g.fill();
+    g.beginPath(); g.ellipse(772, 770, 122, 76, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(806, 690, 86, 132, 0, 0, 7); g.fill();
+    g.beginPath(); g.arc(836, 546, 63, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(782, 524); g.lineTo(790, 450); g.lineTo(832, 496); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(842, 492); g.lineTo(886, 448); g.lineTo(894, 522); g.closePath(); g.fill();
+    g.strokeStyle = '#06040c'; g.lineWidth = 30; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(676, 806);
+    g.bezierCurveTo(584, 812, 540, 742, 590, 684);
+    g.bezierCurveTo(618, 652, 600, 622, 574, 630); g.stroke();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  // Mốc 1 cần 2.000 chữ; mỗi mốc sau cần gấp bốn, tức tranh nét gấp đôi theo mỗi chiều.
+  function stageOf(n) { let cap = 2000, k = 1; while (n > cap) { cap *= 4; k++; } return { k, cap }; }
+
+  function grid(cells) {
+    const cw = Math.sqrt(W * H * .6 / cells), ch = cw / .6;
+    const cols = Math.floor(W / cw), rows = Math.floor(H / ch);
+    return { cw, ch, cols, rows, ox: (W - cols * cw) / 2, oy: (H - rows * ch) / 2 };
+  }
+
+  function sampleGrid(cols, rows) {
+    const t = document.createElement('canvas');
+    t.width = cols; t.height = rows;
+    const g = t.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, cols, rows);
+    return g.getImageData(0, 0, cols, rows).data;
+  }
+
+  const boost = c => Math.round(255 * Math.pow(c / 255, .62));
+  const fmt = n => n.toLocaleString('vi-VN');
+
+  function render() {
+    const st = stageOf(N), cells = mode === 'stage' ? st.cap : N;
+    const { cw, ch, cols, rows, ox, oy } = grid(cells), d = sampleGrid(cols, rows);
+    const total = cols * rows, inked = Math.min(N, total);
+    const g = cv.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+
+    if (style === 'A') {
+      g.fillStyle = '#07060b'; g.fillRect(0, 0, W, H);
+      // bóng mờ: chính bức tranh, vẽ nhạt, chỉ ở phần chưa có chữ
+      const doneRows = (inked / cols) | 0, rem = inked % cols;
+      g.save(); g.beginPath();
+      g.rect(0, oy + (doneRows + 1) * ch, W, H);
+      g.rect(ox + rem * cw, oy + doneRows * ch, W, ch);
+      g.clip(); g.globalAlpha = .36; g.drawImage(src, 0, 0, W, H); g.restore();
+      g.font = 'bold ' + (ch * .92) + 'px ' + FONT;
+      for (let i = 0; i < inked; i++) {
+        const c = CH[i % CH.length];
+        if (c === ' ') continue;
+        const x = i % cols, y = (i / cols) | 0, p = i * 4;
+        g.fillStyle = 'rgb(' + Math.max(boost(d[p]), 30) + ',' + Math.max(boost(d[p + 1]), 28) + ',' + Math.max(boost(d[p + 2]), 54) + ')';
+        g.fillText(c, ox + (x + .5) * cw, oy + (y + .54) * ch);
+      }
+    } else {
+      const PAPER = '#f2eadb', INK = '#16122a', K = 8, ink = [], ko = [];
+      for (let k = 0; k < K; k++) { ink.push([]); ko.push([]); }
+      g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(22,18,42,.3)';
+      g.beginPath();
+      for (let i = 0; i < total; i++) {
+        const x = i % cols, y = (i / cols) | 0, p = i * 4;
+        const dark = 1 - Math.pow((.2126 * d[p] + .7152 * d[p + 1] + .0722 * d[p + 2]) / 255, .7);
+        if (i < inked) {
+          const c = CH[i % CH.length];
+          if (dark < .5) { if (c !== ' ') ink[Math.min(K - 1, dark / .5 * K | 0)].push(c, x, y); }
+          else ko[Math.min(K - 1, (dark - .5) / .5 * K | 0)].push(c, x, y);
+        } else {   // bóng mờ: chấm nhạt, chỗ tối chấm to hơn
+          const cx = ox + (x + .5) * cw, cy = oy + (y + .5) * ch, r = Math.max(.5, cw * .46 * Math.sqrt(dark));
+          g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, 7);
+        }
+      }
+      g.fill();
+      g.fillStyle = INK;
+      for (const b of ko) for (let j = 0; j < b.length; j += 3) g.fillRect(ox + b[j + 1] * cw - .5, oy + b[j + 2] * ch - .5, cw + 1, ch + 1);
+      const put = b => { for (let j = 0; j < b.length; j += 3) if (b[j] !== ' ') g.fillText(b[j], ox + (b[j + 1] + .5) * cw, oy + (b[j + 2] + .54) * ch); };
+      for (let k = 0; k < K; k++) { const t = k / (K - 1); g.font = (t > .4 ? 'bold ' : '') + (ch * (.5 + .95 * t)) + 'px ' + FONT; g.fillStyle = INK; put(ink[k]); }
+      for (let k = 0; k < K; k++) { const t = k / (K - 1); g.font = (t < .6 ? 'bold ' : '') + (ch * (1.45 - .95 * t)) + 'px ' + FONT; g.fillStyle = PAPER; put(ko[k]); }
+    }
+
+    const ptext = document.getElementById('ptext'), pfill = document.getElementById('pfill'), term = document.getElementById('term');
+    document.getElementById('nval').textContent = fmt(N) + ' chữ';
+    ptext.textContent = '';
+    const tail = document.createElement('span');
+    if (mode === 'fit') {
+      ptext.append('Vừa khít chữ: lưới ' + cols + ' × ' + rows + ' ô');
+      tail.textContent = ' · tranh lúc nào cũng trọn vẹn, nên không có gì cho thấy còn thiếu bao nhiêu';
+      pfill.style.width = '100%';
+    } else {
+      const pct = Math.min(100, Math.round(N / st.cap * 100)), left = st.cap - N;
+      ptext.append(left > 0 ? 'Mốc ' + st.k + ' · ' + pct + '%' : 'Mốc ' + st.k + ' hoàn thành');
+      tail.textContent = left > 0
+        ? ' · còn ' + fmt(left) + ' chữ · khoảng ' + Math.max(1, Math.ceil(left / MEDIAN_SESSION)) + ' phiên như một phiên thường'
+        : ' · mốc ' + (st.k + 1) + ' sẽ nét gấp đôi và bắt đầu từ 25%';
+      pfill.style.width = pct + '%';
+    }
+    ptext.append(tail);
+    const st2 = stageOf(N), pct2 = Math.min(100, Math.round(N / st2.cap * 100));
+    term.textContent = '';
+    const b = document.createElement('b');
+    b.textContent = 'Calligram';
+    term.append(b, pct2 >= 100
+      ? ' · tranh hôm nay vừa xong mốc ' + st2.k + '.'
+      : ' · tranh hôm nay: mốc ' + st2.k + ' đang ' + pct2 + '%. Còn dở: viết test cho phần xuất PNG.');
+  }
+
+  let pending = false;
+  function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; render(); }); }
+
+  const slider = document.getElementById('n');
+  slider.addEventListener('input', () => { N = Math.round(200 * Math.pow(200, slider.value / 1000) / 10) * 10; schedule(); });
+  document.querySelectorAll('.nd-bar button').forEach(b => b.addEventListener('click', () => {
+    const key = b.dataset.mode ? 'mode' : 'style';
+    document.querySelectorAll('.nd-bar button[data-' + key + ']').forEach(o => o.classList.toggle('on', o === b));
+    if (key === 'mode') mode = b.dataset.mode; else style = b.dataset.style;
+    schedule();
+  }));
+
+  const lens = document.getElementById('lens'), lg = lens.getContext('2d');
+  cv.addEventListener('mousemove', e => {
+    const r = cv.getBoundingClientRect(), sw = 260, sh = 160;
+    const sx = (e.clientX - r.left) / r.width * W - sw / 2, sy = (e.clientY - r.top) / r.height * H - sh / 2;
+    lg.fillStyle = '#000'; lg.fillRect(0, 0, lens.width, lens.height);
+    lg.drawImage(cv, sx, sy, sw, sh, 0, 0, lens.width, lens.height);
+    let lx = e.clientX + 26, ly = e.clientY + 26;
+    if (lx + 420 > innerWidth) lx = e.clientX - 446;
+    if (ly + 260 > innerHeight) ly = e.clientY - 286;
+    lens.style.left = lx + 'px'; lens.style.top = ly + 'px'; lens.style.display = 'block';
+  });
+  cv.addEventListener('mouseleave', () => { lens.style.display = 'none'; });
+
+  drawScene();
+  render();
+})();
+</script>

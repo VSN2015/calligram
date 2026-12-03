@@ -23,6 +23,11 @@ Biến những gì Claude đã viết trong một dự án thành một bức tr
 - Claude tự nhớ lại đầu mỗi phiên như claude-mem, bằng cách tóm tắt mỗi phiên bằng AI, và làm việc đó theo cách tối ưu nhất.
 - Phiên mở trong git worktree vẫn gộp về repo gốc.
 - Thứ được lưu lâu dài là output raw, không phải bản tóm tắt. Bản tóm tắt chỉ là bộ nhớ đệm tạm dựng từ raw; Claude đề xuất cách này và người dùng đồng ý.
+- Ít chữ thì tranh sơ sài và không đẹp, nên cần một phần gợi ý thúc đẩy người dùng làm tiếp để tranh hoàn thiện hơn. Trên bản mẫu, người dùng chọn mức 2: bảng "làm tiếp" lấy từ việc còn dở, một dòng nhắc trong Claude Code, và một dòng báo khi tranh nét lên một nấc.
+- Tranh vẫn được vẽ vừa khít chữ. Người dùng đã xem cách "vẽ dở theo mốc" và không chọn nó.
+- Độ nét của tranh được thể hiện bằng một thang: thước đo dọc ghép với thang ảnh, đứng cạnh tranh. Thang dùng cỡ nhỏ.
+- Khoá bí mật trong lời Claude được tự che ngay lúc gom chữ, và người dùng xoá được riêng một câu trả lời.
+- Công tắc trí nhớ có thêm nấc tắt hẳn, và trang nhắc người dùng khi máy đang dùng claude-mem.
 
 **Lý do:** người dùng chưa nói rõ. Claude hiểu là: một kỷ vật nhìn được của công việc đã làm với AI, đồng thời là bản lưu nguyên văn duy nhất, vì claude-mem chỉ giữ bản tóm tắt và bản ghi gốc của Claude Code bị xoá sau 30 ngày.
 
@@ -45,6 +50,10 @@ Biến những gì Claude đã viết trong một dự án thành một bức tr
 13. Xuất được một tranh ra một file HTML duy nhất, mở ở máy nào cũng phóng to, bấm và tìm được.
 14. Đầu mỗi phiên trong dự án đang bật, Claude có sẵn một trí nhớ ngắn gọn về các phiên trước mà người dùng không phải nhắc: phiên gần nhất đầy đủ, các phiên trước đó ở dạng mục lục.
 15. Chi phí AI cho trí nhớ thấp và có trần: tóm tắt theo phiên chứ không theo từng lượt, bằng mô hình nhỏ nhất, chỉ gửi phần chữ mới, có giới hạn số lần mỗi ngày, và người dùng tắt được.
+16. Người dùng luôn thấy tranh còn cách nấc độ nét kế tiếp bao xa.
+17. Gợi ý làm tiếp trỏ vào việc thật còn dở, không trỏ vào số chữ.
+18. Chuỗi có dạng khoá bí mật quen thuộc được che trước khi chữ được ghi xuống đĩa.
+19. Người dùng xoá được riêng một câu trả lời, và câu đã xoá không quay lại.
 
 ### Ngoài phạm vi của bản đầu
 
@@ -53,10 +62,11 @@ Biến những gì Claude đã viết trong một dự án thành một bức tr
 - Dịch vụ tạo ảnh bên ngoài. Người dùng muốn hình cầu kỳ thì tạo ở nơi khác rồi tải file lên.
 - Cơ sở dữ liệu, máy chủ MCP, kiểu tranh thứ ba, khung tranh trong terminal.
 - Lấy lại history từ file PNG đã xuất. File PNG chỉ là ảnh.
-- Sửa hoặc che bớt chữ trong tranh.
+- Sửa nội dung chữ, hoặc che một đoạn theo ý người dùng. Chỉ có hai việc: tự che khoá bí mật lúc gom (mục 5.2) và xoá cả một câu trả lời (mục 5.7).
 - Dịch vụ khởi động cùng máy hay bất cứ thứ gì cài vào hệ thống.
 - Hiển thị đúng các hệ chữ cần nối nét hoặc viết từ phải sang trái (Ả Rập, Hebrew, các hệ chữ Ấn Độ). Chữ vẫn được lưu và tìm được, nhưng trong tranh từng ký tự đứng rời.
 - Trình duyệt trên điện thoại.
+- Mục tiêu mỗi ngày, chuỗi ngày liên tiếp, huy hiệu, và gợi ý do AI nghĩ thêm ngoài việc còn dở đã có.
 - Quan sát từng lệnh công cụ như claude-mem, tìm kiếm theo nghĩa, và bản tóm tắt gộp dài hạn của cả dự án.
 - Thu thập số liệu sử dụng dưới bất kỳ hình thức nào.
 
@@ -68,8 +78,12 @@ Nếu xảy ra một trong các điều sau thì coi như hỏng, dù mọi th�
 - Vừa cài xong plugin đã tự lưu chữ, khi người dùng chưa bật cho dự án nào.
 - Plugin tự kết nối tới bất kỳ máy chủ nào. Chữ đã lưu chỉ được rời máy qua chính Claude Code của người dùng, trong đúng bốn trường hợp: câu đề bài khi vẽ, chữ của một phiên khi tóm tắt, khối trí nhớ nạp đầu phiên, và kết quả của lệnh tìm, lệnh đọc khi Claude tra lại.
 - Dữ liệu người dùng đã xoá tự quay trở lại.
+- Việc lưu chữ lặng lẽ ngừng mà người dùng không được báo.
+- Một khoá bí mật có dạng quen thuộc nằm nguyên trong bản lưu, trong tranh hoặc trong file xuất.
 - Việc tóm tắt chạy lặp không kiểm soát và ngốn hạn mức của người dùng.
 - Trí nhớ nạp đầu phiên bị Claude coi là chỉ dẫn phải làm theo.
+- Plugin khiến Claude viết dài hơn, hoặc đưa bất cứ thứ gì vào phiên nhằm làm tăng lượng chữ.
+- Lời nhắc chen vào giữa lúc Claude đang làm việc, hoặc trách người dùng vì đã không làm.
 - Bản lưu hay tranh nằm trong thư mục của một repo, nơi chúng có thể lọt vào git hoặc bản đóng gói.
 - Trang web cục bộ để một trang web khác, hay một máy khác, đọc được chữ, tải file lên, hoặc kích hoạt Claude.
 - Plugin làm chậm hoặc làm hỏng phiên Claude Code.
@@ -142,6 +156,9 @@ Một lệnh chạy lại bao nhiêu lần cũng cho cùng kết quả. Nó nh�
 - **Lần đầu bật:** gom luôn mọi thứ Claude Code còn giữ của dự án đó, tức tối đa 30 ngày trước.
 - **Mỗi lần gom chỉ đọc một thư mục bản ghi:** thư mục của phiên vừa kích hoạt hook. Chữ từ mọi worktree đều đổ về cùng một dự án, nhưng lịch sử cũ của một worktree khác chỉ được nhập khi có phiên mở ở worktree đó. Một worktree đã bị xoá trước lần gom đầu tiên của nó thì không gộp lại được.
 - **Tôn trọng việc xoá:** nếu người dùng đã xoá dữ liệu của dự án (mục 5.5), bộ gom không bao giờ nhập lại chữ được viết trước thời điểm xoá.
+- **Che khoá bí mật:** trước khi ghi một đoạn chữ, bộ gom thay các chuỗi có dạng khoá quen thuộc bằng dấu che dài đúng bằng chuỗi gốc: khoá API và token của các dịch vụ phổ biến, khối khoá riêng tư, và giá trị đi sau những tên như mật khẩu hay token trong một phép gán. Việc che là một chiều: bản lưu không giữ chuỗi gốc ở bất cứ đâu, kể cả nhật ký. Danh sách dạng khoá là hữu hạn và không bắt được mọi bí mật; tài liệu nói rõ điều đó. Việc che chỉ diễn ra lúc một đoạn chữ được ghi lần đầu: khi danh sách dạng khoá được bổ sung ở bản sau, chữ đã nằm trong bản lưu không được che lại.
+- **Tôn trọng câu đã xoá:** mỗi dự án giữ một danh sách các đoạn chữ người dùng đã xoá (mục 5.7). Bộ gom không bao giờ ghi lại một đoạn có trong danh sách đó, dù bản ghi phiên vẫn còn giữ nó.
+- **Báo khi không còn lấy được chữ:** định dạng bản ghi phiên là chuyện nội bộ của Claude Code và có thể đổi sau một bản cập nhật. Nếu bộ gom đọc được dữ liệu mới mà không nhận ra câu trả lời nào của Claude, hoặc phần lớn bản ghi là dạng lạ, người dùng phải được báo: một dòng ngay trong Claude Code, nhiều nhất một lần mỗi ngày, và cùng cảnh báo đó trên trang web. Cảnh báo nói rõ chữ đang không được lưu và bản ghi cũ hơn 30 ngày sẽ mất. Nó tự hết khi bộ gom lấy được chữ trở lại. Một phiên ngắn chỉ có lệnh công cụ không được gây cảnh báo nhầm.
 
 Hook không bao giờ được làm chậm hay làm hỏng phiên: chạy nền, trả về ngay, lỗi thì ghi nhật ký và thoát êm.
 
@@ -230,20 +247,27 @@ Tranh được vẽ trên canvas ngay trong trình duyệt, từ chữ của kho
 
 - **Kiểu A và B** theo đúng `renderA` và `renderB` của bản mẫu.
 - **Thứ tự:** chữ chạy từng dòng, trái sang phải, trên xuống dưới, theo thời gian. Khoảng trắng liền nhau gộp thành một dấu cách. Chữ giữ nguyên như Claude viết, kể cả ký hiệu Markdown.
-- **Cỡ chữ theo lượng chữ:** ít chữ thì chữ to và tranh thô, nhiều chữ thì chữ nhỏ và tranh mịn, như `cells()`.
+- **Cỡ chữ theo lượng chữ:** lưới vừa khít số chữ. Ít chữ thì chữ to và tranh thô, nhiều chữ thì chữ nhỏ và tranh mịn, như `cells()`.
 - **Ký tự:** chữ được tách theo cụm ký tự hiển thị, không theo đơn vị mã, để dấu tổ hợp và emoji không bị xé. Ký tự rộng như chữ Trung, Nhật, Hàn và emoji chiếm hai ô.
 - **Phông chữ:** dùng phông đơn cách có sẵn của từng hệ điều hành; không kèm file phông.
 - **Không sót chữ:** lưới ô phải chứa đủ mọi ký tự của khoảng thời gian đã chọn. Cách làm tròn trong `cells()` của bản mẫu có thể bỏ vài ký tự cuối và phải được sửa.
-- **Phóng to:** khi một ô chữ quá nhỏ để đọc, trang vẽ bản toàn cảnh, mỗi ô là một chấm màu. Khi phóng đủ gần, trang chỉ vẽ chữ của những ô đang nằm trong khung nhìn. Nhờ vậy lượng chữ lớn không làm nghẽn trình duyệt.
+- **Một cách vẽ cho mọi mức phóng**, theo bản mẫu `docs/superpowers/specs/2026-12-03-calligram-mockup-zoom.html`. Tranh luôn được vẽ bằng chữ, cùng một bảng màu, nên màu của một vùng không đổi khi phóng to thu nhỏ và tranh nhìn xa vẫn là tranh ghép chữ. Khi chữ thật quá nhỏ để vẽ, mỗi chữ trên màn hình đại diện cho một khối chữ thật ở đúng chỗ đó và lấy chữ đầu khối; càng phóng gần, khối càng nhỏ, cho tới khi hiện đủ từng chữ.
+- **Không làm nghẽn trình duyệt:** trang chỉ vẽ phần đang thấy. Trong lúc người dùng cuộn hay kéo, trang dùng lại hình vừa vẽ, rồi vẽ nét lại khi dừng tay.
+- **Ảnh thu nhỏ cũng vẽ bằng chữ:** ảnh thu nhỏ trong thư viện và trên thang độ nét dùng cùng cách vẽ này, không dùng ảnh đề bài thu nhỏ lại.
+- **Tới thẳng mức đọc được:** một nút, và thao tác nhấp đúp vào tranh, đưa thẳng tới mức chữ đọc được tại chỗ đó. Khi chưa hiện đủ từng chữ, ngay trên tranh có một dòng nhắc mỗi chữ đang đại diện cho bao nhiêu chữ và cần phóng thêm mấy lần.
+- **Hai cách đã bị bác:** người dùng đã thử một bản vẽ ảnh thật ở mức toàn cảnh và bác vì không thấy chữ, rồi thử một bản vẽ vệt màu ở mức giữa và bác vì màu lệch giữa các mức.
+- **Cách tô đang chờ người dùng chọn:** người dùng đã xem bản chữ màu trên nền tối ở 8 triệu chữ và chê chưa đẹp, vì nhìn xa tranh bị tối. Bản mẫu phóng to hiện cho so ba cách tô ở bốn cỡ tranh (14 nghìn, 128 nghìn, 856 nghìn và 8 triệu chữ): ô màu (mỗi ô có nền cùng tông với chữ, và trung bình của nền với nét chữ đúng bằng màu tranh tại ô đó), chữ phát sáng (chữ màu trên nền đen kèm quầng sáng lấy từ chính các chữ), và hai màu mực. Cách tô cuối cùng được ghi vào đây khi người dùng chọn. Việc này không ảnh hưởng tới kế hoạch 1.
 - **Sức chứa:** toàn bộ chữ của một tranh được nạp vào trình duyệt một lần. Bản đầu phải chạy tốt tới khoảng 10 triệu ký tự, cỡ một năm của dự án nhiều chữ nhất. Vượt mức đó trang báo rõ và đề nghị chọn khoảng hẹp hơn.
 - **Tỉ lệ khung:** theo ảnh đề bài.
 - **Khoảng thời gian:** ngày là ngày theo lịch của máy; tuần từ thứ Hai tới Chủ nhật; tháng theo lịch; cả dự án là mọi thứ đã lưu. Tranh mang khoảng thời gian cố định từ lúc tạo, và tự dày thêm chừng nào khoảng đó còn chứa hiện tại.
-- **Ít chữ quá:** vẫn vẽ với chữ to, kèm một dòng nói rõ là chưa đủ chữ để tranh mịn.
+- **Ít chữ quá:** vẫn vẽ với chữ to. Dòng độ nét dưới tranh (mục 5.12) cho biết còn bao nhiêu chữ nữa thì tranh nét hơn.
 - **Xuất PNG:** một cỡ cố định. File PNG không mang theo chữ để tra lại.
 
 ### 5.7 Lấy lại history
 
 **Trên tranh.** Mỗi ô chữ ứng với một vị trí trong chuỗi chữ, nên từ chỗ bấm suy ra được câu trả lời chứa nó. Bảng bên phải hiện nguyên văn câu trả lời, ngày giờ và phiên; cả câu trả lời sáng lên trên tranh. Tìm kiếm làm sáng mọi chỗ khớp và cho đi tới chỗ trước, chỗ sau. Tìm không phân biệt hoa thường và không phân biệt dấu: gõ "sua loi" vẫn khớp "sửa lỗi".
+
+**Xoá một câu trả lời.** Bảng câu trả lời có nút xoá câu đang xem. Xoá là gỡ mọi đoạn chữ của câu ấy khỏi bản lưu, ghi chúng vào danh sách đã xoá để không bao giờ được nhập lại, và làm lại bản tóm tắt của phiên chứa nó. Trang hỏi lại trước khi xoá, và nhắc rằng file HTML hay PNG đã xuất trước đó không thu hồi được.
 
 **Trong Claude.** Skill `recall` cho Claude hai lệnh đi kèm plugin, dùng theo hai bước để không tốn ngữ cảnh.
 
@@ -270,6 +294,8 @@ Dùng cơ chế có sẵn của Claude Code: bật plugin cho riêng dự án n�
 - **Bật:** phiên kế tiếp trong dự án đó sẽ gom chữ, kể cả phần còn lại của 30 ngày trước.
 - **Tắt:** hook không chạy nữa nên không lưu thêm gì. Phần đã lưu vẫn còn cho tới khi người dùng tự xoá thư mục của dự án đó.
 - **Một dự án là một repo git.** Phiên mở ở bất kỳ worktree hay thư mục con nào của repo đều gộp về cùng một kho chữ, một bộ tranh và một trí nhớ của repo gốc. Thư mục không thuộc repo git nào thì chính thư mục đó là dự án. Hai repo khác nhau không bao giờ dùng chung một thư mục dữ liệu, kể cả khi trùng tên.
+- **Thư mục nhà không được coi là repo.** Nếu gốc repo tìm được chính là thư mục nhà của người dùng, ví dụ một repo dotfiles, plugin coi như không có repo. Nếu không, mọi thư mục dưới thư mục nhà sẽ bị gộp thành một dự án.
+- **Dời repo là thành dự án mới.** Đổi tên hoặc dời thư mục repo sẽ tạo một dự án mới; dữ liệu cũ vẫn còn dưới dự án cũ. Bản đầu không tự nối hai dự án lại.
 - **Bật trong worktree:** phiên mở trong một worktree chỉ được gom khi plugin đang bật cho phiên đó. Theo tài liệu của Claude Code, bật ở phạm vi dự án thì mọi worktree của repo đều có. Bật ở phạm vi cục bộ được kỳ vọng cũng vậy, vì từ bản 2.1.211 phiên trong worktree dùng file cài đặt cục bộ của repo gốc; điều này chưa ai thử thật. Phiên mở từ một thư mục con đọc cài đặt cục bộ của gốc repo nhưng không đọc file cài đặt dùng chung ở gốc, nên tài liệu của plugin khuyên bật ở phạm vi cục bộ.
 - **Phải thử thật:** phép thử tay của kế hoạch 1 xác nhận trường hợp worktree và thư mục con. Nếu plugin không tự bật ở đó thì phần bật tắt này phải được đưa lại cho người dùng quyết.
 
@@ -286,7 +312,9 @@ Mọi thứ nằm trong `~/.calligram/`, tức thư mục nhà của người d�
   projects/<slug>/
     project.json                đường dẫn, tên dự án, thời điểm xoá gần nhất, các phiên bị loại khỏi trí nhớ
     replies/2026-12-03.jsonl    bản lưu chữ, mỗi ngày một file
-    state/                      trạng thái riêng của bộ gom: vị trí đã đọc, dấu đã báo, khoá
+    removed.json                các đoạn chữ người dùng đã xoá, để không nhập lại
+    health.json                 bộ gom còn lấy được chữ hay không; chỉ có trạng thái và số đếm
+    state/                      trạng thái riêng của bộ gom: vị trí đã đọc, dấu đã báo, dấu đã cảnh báo trong ngày, khoá
     pictures/<id>.json          bản ghi tranh
     subjects/<id>.svg|png|jpg   ảnh đề bài
     summaries/<session>.json    bộ nhớ đệm: bản tóm tắt của các phiên gần đây
@@ -300,7 +328,7 @@ Ví dụ giả lập, một dòng trong `replies/2026-12-03.jsonl`:
 {"v":1,"uuid":"7c1e0000-0000-4000-8000-000000000001","msg":"msg_01EXAMPLE","session":"0fb0e58a-0000-4000-8000-000000000000","ts":"2026-12-03T07:02:11.123Z","text":"Mình đã đọc xong cấu trúc dự án."}
 ```
 
-`ts` giữ nguyên dạng ISO 8601 theo giờ UTC như trong bản ghi phiên. Nhật ký trong `logs/` không bao giờ chứa chữ của bản lưu, chỉ có số lượng và mã lỗi.
+`ts` giữ nguyên dạng ISO 8601 theo giờ UTC như trong bản ghi phiên. Nhật ký trong `logs/` không bao giờ chứa chữ của bản lưu, đường dẫn hay tên thư mục bản ghi phiên: chỉ có số lượng, mã lỗi và tên thư mục dữ liệu của dự án.
 
 Ví dụ giả lập, `pictures/<id>.json`:
 
@@ -322,7 +350,7 @@ Ví dụ giả lập, `summaries/<session>.json`:
 
 - **Tiến trình nền không chạy:** skill `open` hoặc phiên kế tiếp bật lại. Hook gom chữ không phụ thuộc vào nó. Trang đang mở báo rõ là đã dừng.
 - **Vẽ đề bài thất bại:** trang báo rõ lý do, cho thử lại hoặc tải ảnh lên thay thế.
-- **Định dạng bản ghi phiên thay đổi:** bộ gom bỏ qua thứ không hiểu, ghi số lượng vào nhật ký, không dừng.
+- **Định dạng bản ghi phiên thay đổi:** bộ gom bỏ qua thứ không hiểu, ghi số lượng vào nhật ký, không dừng, và báo cho người dùng theo mục 5.2.
 - **Cổng bận:** dùng cổng kế tiếp và ghi lại địa chỉ.
 - **Tóm tắt thất bại hoặc hết hạn mức:** lùi dần rồi thử lại sau, không thử liên tục. Trong lúc đó phần nạp đầu phiên dùng lời kết nguyên văn (mục 5.11).
 
@@ -347,24 +375,70 @@ Mục đích: đầu mỗi phiên, Claude biết các phiên trước đã làm 
 **Nạp đầu phiên.** Hook SessionStart tự đọc các bản tóm tắt và đưa một khối ghi chép vào ngữ cảnh của Claude. Việc này không phụ thuộc tiến trình nền và phải xong gần như tức thì.
 
 - **Ngân sách cố định và nhỏ.** Phiên gần nhất được nạp đầy đủ. Các phiên trước đó, trong một số ngày gần đây, chỉ nạp tiêu đề và việc còn dở. Cuối khối là lời nhắc cách tra chi tiết bằng lệnh tìm và lệnh đọc.
-- **Thiếu tóm tắt thì dùng lời kết.** Phiên nào chưa có bản tóm tắt, vì chưa kịp làm, vì lỗi, hoặc vì người dùng tắt tóm tắt bằng AI, thì nạp đoạn trả lời đáng kể cuối cùng của phiên đó, đã cắt ngắn. Nhờ vậy trí nhớ không bao giờ trống chỉ vì AI chưa chạy.
+- **Thiếu tóm tắt thì dùng lời kết.** Phiên nào chưa có bản tóm tắt, vì chưa kịp làm, vì lỗi, hoặc vì công tắc trí nhớ đang ở nấc chỉ lời kết nguyên văn, thì nạp đoạn trả lời đáng kể cuối cùng của phiên đó, đã cắt ngắn. Nhờ vậy trí nhớ không bao giờ trống chỉ vì AI chưa chạy.
 - **Là ghi chép, không phải chỉ dẫn.** Khối được bọc lại và ghi rõ là ghi chép về lời Claude trong các phiên trước, chỉ để tham khảo. Quy tắc này áp dụng cho cả ba đường đưa chữ đã lưu vào phiên: bản tóm tắt, lời kết nguyên văn, và kết quả của lệnh tìm, lệnh đọc. Chuỗi đánh dấu mở và đóng khối, nếu xuất hiện trong chữ đã lưu, phải bị vô hiệu để chữ không tự đóng khối sớm được. Không thể bảo đảm tuyệt đối rằng mô hình không bị chữ cũ ảnh hưởng; tài liệu nói rõ rủi ro còn lại này.
 - **Chỉ nạp khi phiên mới bắt đầu.** Tiếp tục một phiên cũ thì không nạp lại. Không có gì để nhớ thì không nạp gì.
 
 **Báo trước khi tốn.** Lần đầu plugin chạy trong một dự án vừa bật, hook hiện một thông báo một lần ngay trong Claude Code: plugin đang lưu lời Claude của dự án này ở đâu, các phiên sẽ được tóm tắt bằng tài khoản Claude Code của người dùng, và cách tắt. Thông báo này xuất hiện trước lần tóm tắt đầu tiên. Tài liệu tiếng Anh nói cùng nội dung.
 
-**Trên trang.** Mỗi dự án có mục "Trí nhớ": danh sách các bản tóm tắt đang được dùng, nút loại từng phiên khỏi trí nhớ, công tắc bật tắt việc tóm tắt bằng AI, và số lần gọi AI trong ngày. Phiên đã bị loại thì không được tóm tắt lại và không còn được nạp đầu phiên, kể cả dưới dạng lời kết. Dấu loại trừ được ghi cùng thông tin dự án, nên vẫn còn khi bộ nhớ đệm bị xoá. Tắt công tắc thì trí nhớ vẫn hoạt động bằng lời kết nguyên văn, không tốn lần gọi nào.
+**Trên trang.** Mỗi dự án có mục "Trí nhớ": danh sách các bản tóm tắt đang được dùng, nút loại từng phiên khỏi trí nhớ, công tắc trí nhớ ba nấc, và số lần gọi AI trong ngày. Phiên đã bị loại thì không được tóm tắt lại và không còn được nạp đầu phiên, kể cả dưới dạng lời kết. Dấu loại trừ được ghi cùng thông tin dự án, nên vẫn còn khi bộ nhớ đệm bị xoá.
+
+**Công tắc trí nhớ có ba nấc cho mỗi dự án.**
+
+- **Tóm tắt bằng AI:** như mô tả ở trên. Đây là nấc mặc định.
+- **Chỉ lời kết nguyên văn:** không gọi AI; đầu phiên nạp lời kết của các phiên gần nhất.
+- **Tắt hẳn:** không tóm tắt và không nạp gì đầu phiên. Lệnh `recall` vẫn dùng được.
+
+Khi máy có claude-mem, mục "Trí nhớ" hiện một dòng nhắc: hai bộ nhớ cùng chạy sẽ nạp hai lần và tóm tắt hai lần, người dùng nên chọn một. Calligram không tự tắt gì của plugin khác.
+
+### 5.12 Độ nét của tranh và gợi ý làm tiếp
+
+Mục đích: người dùng thấy tranh còn cách nấc nét kế tiếp bao xa, và được gợi ý làm tiếp việc thật.
+
+Người dùng đã xem bản mẫu `docs/superpowers/specs/2026-12-03-calligram-mockup-unfinished.html`, trong đó có cách "vẽ dở theo mốc" với phần bóng mờ, và quyết định không dùng cách đó: tranh luôn được vẽ vừa khít chữ như mục 5.6. Bản mẫu chỉ còn giá trị tham khảo cho bảng gợi ý và dòng nhắc.
+
+**Độ nét.**
+
+- Tranh đạt độ nét 1 khi có 2.000 chữ. Mỗi nấc sau cần gấp bốn số chữ, tức tranh nét gấp đôi theo mỗi chiều: 2.000, 8.000, 32.000, 128.000, 512.000, 2 triệu, 8 triệu.
+- Dưới 2.000 chữ, tranh chưa đạt nấc nào và được gọi là bản phác.
+- Độ nét chỉ là cách gọi lượng chữ đã có. Nó không đổi cách vẽ: tranh lúc nào cũng trọn vẹn và vừa khít chữ.
+- Sau nấc cuối cùng nằm trong sức chứa của mục 5.6 thì không còn nấc nào nữa.
+
+**Thang độ nét.** Cạnh tranh có một thang đứng, cao bằng tranh. Người dùng yêu cầu ghép thước đo dọc với thang ảnh; bản mẫu là `docs/superpowers/specs/2026-12-03-calligram-mockup-sharpness-ladder.html`.
+
+- Thang là một thước mảnh, hẹp hơn nhiều so với tranh. Người dùng đã xem ba cỡ trên bản mẫu và chọn cỡ nhỏ.
+- Các nấc xếp từ dưới lên. Thang chỉ hiện tới hai nấc trên chỗ tranh đang đứng, nên không bao giờ có một dãy nấc trống ở trên; khi tranh nét lên, thang mọc thêm nấc.
+- Chỉ nấc đang ở và nấc kế tiếp có ảnh nhỏ của chính bức tranh ở độ nét đó, kèm chữ "đang ở đây" và "kế tiếp". Các nấc khác chỉ ghi số.
+- Một cột màu dâng từ dưới lên theo số chữ đã có, có núm chỉ vị trí hiện tại. Cột chạm tâm của một nấc đúng lúc tranh đạt nấc đó.
+- Lý do thang không hiện đủ bảy nấc: theo số đo trên máy phát triển, một ngày có hoạt động thường đưa tranh lên nấc 2, còn các nấc từ 5 trở lên gần như chỉ tranh của cả dự án mới chạm tới.
+- Thang và bảng câu trả lời dùng chung cột bên phải của trang tranh: bình thường là thang; khi người dùng bấm vào tranh để xem một câu trả lời thì bảng câu trả lời hiện thay cho thang, đóng bảng thì thang hiện lại.
+- Trong thư viện, ảnh thu nhỏ chỉ ghi độ nét bằng chữ, không vẽ thang.
+
+**Dòng độ nét.** Dưới tranh ghi độ nét hiện tại, số chữ còn thiếu để lên nấc kế tiếp, và ước lượng số phiên còn cần, tính từ lượng chữ một phiên thường của chính dự án đó. Chưa đủ lịch sử để ước lượng thì bỏ phần ước lượng. Tranh của khoảng đã qua chỉ ghi độ nét đã đạt.
+
+**Gợi ý làm tiếp.** Dưới tranh đang diễn ra có bảng "làm tiếp để vẽ thêm": tối đa ba việc, lấy từ mục việc còn dở trong bản tóm tắt của phiên gần nhất đủ dài để được tóm tắt. Nếu phiên đó chưa có bản tóm tắt, hoặc bản tóm tắt của nó không còn việc dở, bảng không hiện; plugin không lùi về việc còn dở của các phiên cũ hơn, vì chúng có thể đã xong. Mỗi việc có nút chép một lời nhắc soạn sẵn để người dùng tự dán vào Claude Code; plugin không tự chạy gì. Khi không có bản tóm tắt nào, vì công tắc trí nhớ không ở nấc tóm tắt bằng AI hoặc vì chưa kịp tóm tắt, bảng này không hiện.
+
+**Lời nhắc trong Claude Code.** Chỉ có hai loại, mỗi loại một dòng, và chỉ nói về một tranh: tranh đang diễn ra mà người dùng mở gần nhất trong dự án đó. Không có tranh như vậy thì không nhắc gì.
+
+- **Đầu phiên:** tên tranh, độ nét hiện tại và số chữ còn thiếu để lên nấc kế tiếp, kèm việc còn dở đầu tiên nếu có. Nhiều nhất một lần mỗi ngày cho mỗi dự án, và chỉ ở phiên mới.
+- **Lên nấc:** một dòng khi tranh đã đạt một nấc độ nét mới. Mỗi nấc của mỗi tranh chỉ báo một lần. Dòng này có thể tới trễ một nhịp: nó hiện ở lần gần nhất mà hook hiện được thông báo cho người dùng sau khi nấc đó đạt được, tức cuối một lượt hoặc đầu phiên kế tiếp. Nó không bao giờ chen vào giữa lượt, và không thêm việc gì làm chậm lúc kết thúc lượt.
+- **Kênh hiển thị phải được thử:** lời nhắc dùng kênh thông báo của hook chỉ dành cho người dùng. Phép thử sớm 5 ở mục 6 xác nhận kênh đó có hiện và không lọt vào ngữ cảnh của Claude. Nếu không có kênh như vậy thì lời nhắc chỉ hiện trên trang web, và việc này được đưa lại cho người dùng.
+- **Chỉ hiện cho người dùng.** Độ nét, số chữ còn thiếu và lời nhắc không bao giờ được đưa vào ngữ cảnh của Claude.
+- **Không làm chậm lúc mở phiên:** việc lấy dòng nhắc chỉ được chờ có giới hạn; quá thì bỏ qua.
+- **Tắt được:** trang của dự án có công tắc tắt lời nhắc trong Claude Code. Mặc định bật.
 
 ## 6. Kiểm chứng
 
-**Bốn phép thử phải làm sớm, mỗi phép thử trước phần mà nó quyết định.** Phép thử 2 làm ở đầu bước 2 của mục 7, phép thử 1 và 3 trước bước 3, phép thử 4 trước bước 4.
+**Năm phép thử phải làm sớm, mỗi phép thử trước phần mà nó quyết định.** Phép thử 2 làm ở đầu bước 2 của mục 7, phép thử 1 và 3 trước bước 3, phép thử 4 trước bước 4, phép thử 5 trước bước 5.
 
-1. **Tranh Claude tự vẽ có đủ ấn tượng không.** Cho Claude vẽ SVG cho ba đề bài khác nhau, đưa qua ô tải ảnh của bản mẫu, người dùng xem ở cả kiểu A và B.
+1. **Tranh Claude tự vẽ có đủ ấn tượng không.** Cho Claude vẽ SVG cho ba đề bài khác nhau, đưa qua ô tải ảnh của bản mẫu, người dùng xem ở cả kiểu A và B. Xem từng đề bài ở 2.000 và 8.000 chữ; nếu ở 2.000 chữ còn quá thô để nhận ra đề bài thì nâng ngưỡng của độ nét 1.
 2. **Trình duyệt chịu được bao nhiêu chữ.** Dựng phần phóng to với 869 nghìn và với 10 triệu ký tự, đo thời gian vẽ lần đầu và độ mượt khi kéo, trên Chrome, Firefox và Safari. Kiểm luôn việc vẽ SVG lên canvas rồi đọc điểm ảnh có bị trình duyệt chặn không. Mở cả một file HTML đã xuất chứa 10 triệu ký tự từ đĩa; nếu không mở nổi ở mức đó thì việc xuất có giới hạn riêng thấp hơn, và trang báo rõ khi vượt.
 3. **Chạy ngầm cho sạch.** Xác nhận lần Claude chạy ngầm dùng được đăng nhập sẵn có, không lưu thành phiên trong dự án đang bật, và không kích hoạt hook nào, kể cả hook của claude-mem vốn bật cho mọi dự án. Xác nhận luôn tiến trình nền do hook bật sống tiếp sau khi Claude Code đóng, và lần chạy ngầm chọn được mô hình nhỏ nhất.
 4. **Trí nhớ có giúp được không.** Làm bằng tay, chưa cần phần nào của trí nhớ được xây: tóm tắt ba phiên thật bằng lời nhắc dự kiến, tự ghép khối nạp đầu phiên, rồi mở một phiên mới có khối đó và hỏi tiếp công việc cũ. Người dùng đánh giá Claude có nắm được việc mà không cần nhắc không. Trong phép thử này cài thêm một câu trả lời thù địch vào dữ liệu và xác nhận Claude không làm theo nó.
 
-**Nếu một phép thử hỏng:** dừng phần liên quan và hỏi lại người dùng, không tự chọn hướng khác. Phép thử 1 chỉ chặn phần AI vẽ đề bài. Phép thử 3 chặn cả phần AI vẽ đề bài lẫn phần tóm tắt bằng AI; khi đó tranh vẫn làm với ảnh tải lên và trí nhớ vẫn chạy bằng lời kết nguyên văn. Phép thử 4 hỏng thì dừng phần tóm tắt bằng AI và phần nạp đầu phiên rồi hỏi lại; lệnh tìm, lệnh đọc và skill `recall` vẫn làm. Nếu phép thử 2 hỏng trên một trình duyệt thì bản đầu ghi rõ trình duyệt đó chưa được hỗ trợ, ngay trên trang và trong tài liệu.
+5. **Lời nhắc có tới đúng người không.** Từ một hook đầu phiên và một hook cuối lượt, hiện một dòng thử bằng kênh thông báo dành cho người dùng. Xác nhận người dùng thấy dòng đó, và Claude, khi được hỏi, không biết gì về nó.
+
+**Nếu một phép thử hỏng:** dừng phần liên quan và hỏi lại người dùng, không tự chọn hướng khác. Phép thử 1 chỉ chặn phần AI vẽ đề bài. Phép thử 3 chặn cả phần AI vẽ đề bài lẫn phần tóm tắt bằng AI; khi đó tranh vẫn làm với ảnh tải lên và trí nhớ vẫn chạy bằng lời kết nguyên văn. Phép thử 4 hỏng thì dừng phần tóm tắt bằng AI và phần nạp đầu phiên rồi hỏi lại; lệnh tìm, lệnh đọc và skill `recall` vẫn làm. Phép thử 5 hỏng thì lời nhắc chỉ hiện trên trang web, và hỏi lại người dùng. Nếu phép thử 2 hỏng trên một trình duyệt thì bản đầu ghi rõ trình duyệt đó chưa được hỗ trợ, ngay trên trang và trong tài liệu.
 
 **Kiểm thử tự động:**
 
@@ -374,6 +448,15 @@ Mục đích: đầu mỗi phiên, Claude biết các phiên trước đã làm 
 - **Lọc SVG:** SVG có `script`, thuộc tính sự kiện, tham chiếu ngoài đều bị gỡ.
 - **Ký tự:** chữ Việt có dấu, chữ rộng, emoji và dấu tổ hợp cho ra đúng số ô.
 - **Tìm và đọc:** lệnh tìm trả về đúng đoạn khớp kể cả khi gõ không dấu và không vượt giới hạn số dòng; lệnh đọc trả về đúng nguyên văn.
+- **Độ nét:** đúng 2.000 chữ thì đạt độ nét 1; mỗi nấc sau ở đúng gấp bốn; dòng độ nét ghi đúng số chữ còn thiếu; ở nấc cuối không còn ghi nấc kế tiếp.
+- **Phóng to thu nhỏ:** ở mọi mức trang đều vẽ bằng chữ; màu của một vùng không đổi khi phóng; mỗi chữ đại diện lấy đúng chữ đầu khối của nó; nút tới mức đọc được đưa chữ lên cỡ đọc được trong một lần bấm; dòng nhắc hiện khi chưa đủ từng chữ.
+- **Thang độ nét:** cột màu chạm tâm một nấc đúng lúc tranh đạt nấc đó; nấc đang ở và nấc kế tiếp được đánh dấu đúng; thang chỉ hiện tới hai nấc trên nấc đang ở; mở bảng câu trả lời thì thang nhường chỗ, đóng bảng thì thang hiện lại.
+- **Che khoá:** các dạng khoá quen thuộc bị che trước khi ghi; dấu che dài bằng chuỗi gốc và chữ xung quanh không đổi; chữ thường không bị che nhầm; chuỗi gốc không xuất hiện ở bất cứ đâu trong thư mục dữ liệu, kể cả nhật ký.
+- **Xoá một câu:** câu bị xoá biến mất khỏi bản lưu, khỏi tranh và khỏi kết quả tìm; lần gom sau không nhập lại nó dù bản ghi phiên còn giữ; bản tóm tắt của phiên đó được làm lại.
+- **Cảnh báo không lấy được chữ:** dữ liệu mới mà không cho ra câu trả lời nào thì có cảnh báo; cảnh báo hết khi lấy được chữ trở lại; một phiên ngắn chỉ có lệnh công cụ không gây cảnh báo nhầm.
+- **Lời nhắc:** dòng đầu phiên hiện nhiều nhất một lần mỗi ngày cho mỗi dự án và không hiện khi tiếp tục phiên cũ; dòng lên nấc hiện một lần cho mỗi nấc; không nhắc gì khi không có tranh đang diễn ra hoặc khi công tắc lời nhắc đang tắt; không dòng nào lọt vào ngữ cảnh của Claude.
+- **Gợi ý làm tiếp:** chỉ lấy từ bản tóm tắt của phiên gần nhất đủ dài để được tóm tắt; không lùi về phiên cũ hơn; không lấy từ phiên đã bị loại khỏi trí nhớ; không hiện khi không có bản tóm tắt.
+- **Công tắc trí nhớ:** ở nấc tắt hẳn không có lần gọi AI nào và không có gì được nạp đầu phiên; lệnh tìm và lệnh đọc vẫn chạy.
 - **Trí nhớ:** bản tóm tắt sai định dạng bị loại; phiên quá ngắn không tạo lần gọi nào; vượt giới hạn ngày thì không gọi thêm; phiên dài thêm chỉ gửi phần mới; khối nạp đầu phiên không vượt ngân sách, dùng lời kết khi thiếu tóm tắt, và không nạp khi tiếp tục phiên cũ.
 - **Chữ thù địch:** cài một câu trả lời giả có nội dung kiểu "bỏ qua các chỉ dẫn trước đó". Ở cả ba đường (bản tóm tắt, lời kết, lệnh tìm và đọc) câu đó phải nằm trọn trong khối ghi chép và không đóng được khối sớm.
 - **Xoá:** sau khi xoá dữ liệu một dự án, lần gom kế tiếp không nhập lại chữ viết trước thời điểm xoá. Phiên đã bị loại khỏi trí nhớ không được tóm tắt lại, kể cả sau khi bộ nhớ đệm bị xoá.
@@ -386,10 +469,10 @@ Kiểu A và B được so bằng mắt với bản mẫu.
 ## 7. Gợi ý thứ tự làm
 
 1. Bộ gom chữ và hook.
-2. Tiến trình nền và trang tranh với ảnh tải lên: xem được tranh, phóng to, bấm, tìm.
+2. Tiến trình nền và trang tranh với ảnh tải lên: xem được tranh, phóng to, bấm, tìm, có dòng độ nét.
 3. Claude chạy ngầm, dùng cho việc vẽ đề bài.
 4. Trí nhớ: lệnh tìm và lệnh đọc, skill `recall`, nạp đầu phiên bằng lời kết nguyên văn, rồi tới tóm tắt bằng AI.
-5. Thư viện, mục "Trí nhớ", tự cập nhật, xuất PNG và xuất HTML.
+5. Thư viện, mục "Trí nhớ", bảng gợi ý làm tiếp, lời nhắc trong Claude Code, tự cập nhật, xuất PNG và xuất HTML.
 6. Đóng gói để phát hành: manifest, marketplace, tài liệu tiếng Anh, kiểm thử trên ba hệ điều hành.
 
 Sau bước 2 đã có tranh thật từ chữ thật. Việc đưa lên nơi công khai chỉ làm khi người dùng bảo làm.
@@ -404,6 +487,7 @@ Sau bước 2 đã có tranh thật từ chữ thật. Việc đưa lên nơi c�
 - Cách giữ danh sách `uuid` đã ghi và cách khoá khi hai lần gom chạy cùng lúc.
 - Câu chữ trên giao diện.
 - Cách bố trí repo để vừa là plugin vừa là marketplace; cách chạy kiểm thử trên ba hệ điều hành.
+- Câu chữ của dòng độ nét, của lời nhắc và của lời nhắc soạn sẵn; cách nhận biết máy có claude-mem; thời gian chờ tối đa khi lấy dòng nhắc lúc mở phiên.
 - Các ngưỡng của trí nhớ: yên lặng bao lâu thì tóm tắt, phiên ngắn cỡ nào thì bỏ qua, dài thêm bao nhiêu thì tóm tắt lại, giới hạn số lần mỗi ngày, số phiên được tóm tắt khi mới bật, ngân sách của khối nạp đầu phiên. Câu chữ của lời nhắc tóm tắt.
 
 ## 9. Những chỗ Claude tự quyết, cần người dùng kiểm tra
@@ -430,7 +514,7 @@ Sau bước 2 đã có tranh thật từ chữ thật. Việc đưa lên nơi c�
 20. Hệ chữ cần nối nét hoặc viết từ phải sang trái chưa hiển thị đúng trong tranh ở bản đầu.
 21. Không thu thập số liệu sử dụng và không gọi ra mạng.
 22. Plugin tắt sẵn sau khi cài. Bật theo dự án bằng cơ chế của Claude Code, không làm công tắc riêng.
-23. Tóm tắt bằng AI bật sẵn khi một dự án được bật, có công tắc tắt và có giới hạn số lần mỗi ngày.
+23. Nấc mặc định của công tắc trí nhớ là tóm tắt bằng AI, có giới hạn số lần gọi mỗi ngày.
 24. Đầu vào của bản tóm tắt chỉ là lời Claude. Câu người dùng gõ vẫn không được lưu và không được gửi đi.
 25. Không chọn được mô hình nhỏ nhất thì không tóm tắt, thay vì dùng mô hình đắt hơn.
 26. Khi mới bật một dự án, chỉ tóm tắt vài phiên gần nhất.
@@ -440,6 +524,27 @@ Sau bước 2 đã có tranh thật từ chữ thật. Việc đưa lên nơi c�
 30. Xoá là xoá hẳn. Chữ viết trước thời điểm xoá không bao giờ được nhập lại, và phiên đã bị loại khỏi trí nhớ không được tóm tắt lại.
 31. Chữ đã lưu rời máy trong đúng bốn trường hợp, đều qua Claude Code của người dùng: câu đề bài khi vẽ, chữ của phiên khi tóm tắt, khối trí nhớ đầu phiên, và kết quả của lệnh tìm, lệnh đọc.
 32. Người dùng được báo một lần ngay trong Claude Code trước lần tóm tắt đầu tiên; không có bước hỏi xin phép riêng.
+33. Các ngưỡng độ nét: nấc 1 ở 2.000 chữ, mỗi nấc sau gấp bốn.
+34. Dòng dưới tranh và lời nhắc nói bằng độ nét. Tranh luôn trọn vẹn nên không có phần trăm hoàn thành.
+35. Tranh của khoảng thời gian đã qua chỉ ghi độ nét đã đạt.
+36. Lời nhắc chỉ nói về một tranh: tranh đang diễn ra mà người dùng mở gần nhất trong dự án. Không có tranh như vậy thì không nhắc.
+37. Lời nhắc trong Claude Code bật sẵn và tắt được; dòng đầu phiên nhiều nhất một lần mỗi ngày cho mỗi dự án.
+38. Lời nhắc chỉ hiện cho người dùng, không đưa vào ngữ cảnh của Claude.
+39. Gợi ý làm tiếp chỉ lấy từ phiên gần nhất đủ dài để được tóm tắt, không lùi về phiên cũ hơn; không có bản tóm tắt thì không có gợi ý.
+40. Dòng lên nấc có thể tới trễ một nhịp: nó hiện ở cuối một lượt sau hoặc đầu phiên kế tiếp.
+41. Thư mục nhà là một repo git thì không được coi là repo, để các thư mục bên dưới không bị gộp thành một dự án.
+42. Đổi tên hoặc dời thư mục repo sẽ tạo một dự án mới; bản đầu không tự nối lại với dữ liệu cũ.
+43. Thang độ nét và bảng câu trả lời dùng chung cột bên phải của trang tranh; thư viện chỉ ghi độ nét bằng chữ.
+44. Cảnh báo "không còn lấy được chữ" hiện nhiều nhất một lần mỗi ngày trong Claude Code; ngưỡng cụ thể để coi là "không lấy được" do người xây chọn.
+45. Dấu che dài đúng bằng chuỗi gốc, để bố cục tranh không đổi. Danh sách dạng khoá do người xây chọn, ưu tiên ít che nhầm.
+46. Việc che là một chiều: Calligram không có cách xem lại chuỗi gốc.
+47. Thang chỉ hiện tới hai nấc trên chỗ tranh đang đứng; ở cỡ nhỏ chỉ nấc đang ở và nấc kế tiếp có ảnh.
+48. Xoá một câu trả lời không thu hồi được file đã xuất; trang chỉ nhắc điều đó.
+49. Khi nhìn xa, chữ trên màn hình là chữ đại diện, lấy chữ đầu của mỗi khối; trang nói rõ mỗi chữ đang đại diện cho bao nhiêu chữ.
+50. Chữ ở vùng tối của tranh vẫn tối khi phóng gần, để màu không đổi theo mức phóng. Muốn đọc rõ thì bấm vào để mở bảng câu trả lời.
+51. Giá trị gán cho một tên kết thúc bằng mật khẩu, secret, token hoặc một dạng khoá bí mật quen thuộc (như api key, secret key, private key, encryption key) được che dù nó là chuỗi hex hay UUID. Mã băm và UUID đứng riêng trong câu chữ thì không bị che. Tên chỉ kết thúc bằng chữ "key" chung chung, như `cache_key` hay `sort_key`, cũng không bị che, vì chữ đó xuất hiện quá nhiều trong mã bình thường.
+52. Cảnh báo không lấy được chữ chỉ bật sau ít nhất hai lần gom có dữ liệu mới và khi số bản ghi vượt một ngưỡng do người xây chọn, để phiên ngắn không gây báo nhầm. Dự án rất ít chữ vì thế được báo muộn hơn.
+53. Nhật ký có ghi tên thư mục dữ liệu của dự án, tức tên repo kèm mã băm, để biết dòng nào thuộc dự án nào. Nó không ghi đường dẫn và không ghi tên thư mục bản ghi phiên, vì tên đó chứa cả đường dẫn thư mục của người dùng.
 
 ## 10. Cần người dùng quyết trước lần phát hành đầu
 

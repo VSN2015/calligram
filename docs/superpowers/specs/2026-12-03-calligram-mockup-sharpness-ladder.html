@@ -1,0 +1,226 @@
+<h2>Thang độ nét: chỉ hiện các nấc trong tầm với</h2>
+<p class="subtitle">Thang chỉ cao hơn chỗ tranh đang đứng hai nấc, nên không bao giờ có một dãy nấc trống ở trên. Kéo thanh trượt để thấy thang mọc thêm nấc khi tranh nét lên. Chữ ở đây là chữ mẫu.</p>
+
+<style>
+  .sc-wrap { max-width:1180px; }
+  .sc-bar { display:flex; flex-wrap:wrap; gap:.6rem 1.2rem; align-items:center; margin-bottom:1rem; font-size:.85rem; color:var(--text-secondary); }
+  .sc-bar input[type=range] { width:340px; }
+  .sc-bar strong { color:var(--text-primary); }
+  .sc-stage { display:flex; gap:1.25rem; align-items:stretch; }
+  .sc-stage canvas#cv { flex:1; min-width:0; height:auto; align-self:flex-start; border-radius:12px; }
+  .sc-ladder { display:flex; gap:.9rem; width:250px; flex-shrink:0; }
+  .sc-track { position:relative; width:10px; border-radius:5px; background:var(--bg-tertiary); flex-shrink:0; }
+  .sc-track i { position:absolute; left:0; right:0; bottom:0; height:0; background:var(--accent); border-radius:5px; }
+  .sc-track b { position:absolute; left:-4px; width:18px; height:18px; margin-bottom:-9px; border-radius:50%; background:var(--accent); border:3px solid var(--bg-primary); }
+  .sc-rungs { flex:1; display:flex; flex-direction:column-reverse; justify-content:space-between; }
+  .sc-rung { display:flex; align-items:center; gap:.6rem; font-size:.75rem; line-height:1.3; color:var(--text-secondary); opacity:.4; }
+  .sc-rung canvas { width:88px; height:55px; border-radius:5px; border:2px solid transparent; flex-shrink:0; }
+  .sc-rung.reached { opacity:1; }
+  .sc-rung.next { opacity:.8; }
+  .sc-rung.current canvas { border-color:var(--accent); }
+  .sc-rung strong { display:block; color:var(--text-primary); font-size:.8rem; }
+  .sc-rung em { display:block; font-style:normal; color:var(--accent); }
+  .sc-line { font-size:1rem; font-weight:600; margin:.9rem 0 1.5rem; }
+  .sc-line span { font-weight:400; color:var(--text-secondary); }
+  .sc-bar button { font:inherit; color:var(--text-primary); background:var(--bg-secondary); border:1px solid var(--border); border-radius:999px; padding:.3rem .8rem; cursor:pointer; }
+  .sc-bar button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  /* Cỡ nhỏ: thước mảnh, chỉ nấc đang ở và nấc kế tiếp có ảnh */
+  .sc-ladder.s { width:104px; gap:.55rem; }
+  .sc-ladder.s .sc-track { width:6px; }
+  .sc-ladder.s .sc-track b { left:-4px; width:14px; height:14px; margin-bottom:-7px; border-width:2px; }
+  .sc-ladder.s .sc-rung { gap:.4rem; font-size:.66rem; }
+  .sc-ladder.s .sc-rung canvas { display:none; }
+  .sc-ladder.s .sc-rung.current canvas, .sc-ladder.s .sc-rung.next canvas { display:block; width:50px; height:31px; }
+  .sc-ladder.s .sc-rung span { display:none; }
+  .sc-ladder.s .sc-rung strong { font-size:.68rem; font-weight:500; }
+  .sc-ladder.s .sc-rung.current, .sc-ladder.s .sc-rung.next { flex-direction:column; align-items:flex-start; gap:.2rem; }
+  .sc-rung em { white-space:nowrap; }
+  .sc-rung.far { display:none; }
+  /* Cỡ vừa: bảy ảnh nhỏ, bỏ dòng số chữ */
+  .sc-ladder.m { width:150px; gap:.7rem; }
+  .sc-ladder.m .sc-track { width:8px; }
+  .sc-ladder.m .sc-rung { font-size:.7rem; }
+  .sc-ladder.m .sc-rung canvas { width:58px; height:36px; }
+  .sc-ladder.m .sc-rung span { display:none; }
+</style>
+
+<div class="sc-wrap">
+  <div class="sc-bar">
+    <span>Số chữ đã có:</span>
+    <input type="range" id="n" min="0" max="1000" value="300" aria-label="Số chữ đã có">
+    <strong id="nval"></strong>
+    <span>Cỡ thang:</span>
+    <button type="button" data-size="s" class="on">Nhỏ</button>
+    <button type="button" data-size="m">Vừa</button>
+    <button type="button" data-size="">Như lúc nãy</button>
+  </div>
+
+  <div class="sc-stage">
+    <canvas id="cv" width="1600" height="1000"></canvas>
+    <div class="sc-ladder s" id="ladder">
+      <div class="sc-track" id="track"><i id="fill"></i><b id="knob"></b></div>
+      <div class="sc-rungs" id="rungs"></div>
+    </div>
+  </div>
+  <div class="sc-line" id="line"></div>
+
+  <div class="options">
+    <div class="option" data-choice="thang-co-nho" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>Cỡ nhỏ</h3><p>Thước mảnh; chỉ nấc đang ở và nấc kế tiếp có ảnh, các nấc khác chỉ ghi số.</p></div></div>
+    <div class="option" data-choice="thang-co-vua" onclick="toggleSelect(this)"><div class="letter">2</div><div class="content"><h3>Cỡ vừa</h3><p>Cả bảy nấc đều có ảnh, nhưng ảnh nhỏ hơn và bỏ dòng số chữ.</p></div></div>
+    <div class="option" data-choice="thang-van-can-chinh" onclick="toggleSelect(this)"><div class="letter">3</div><div class="content"><h3>Vẫn cần chỉnh</h3><p>Nói cho mình biết bạn muốn nhỏ hơn nữa, hay đổi cách bố trí.</p></div></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const W = 1600, H = 1000, SW = 800, SH = 500;
+  const FONT = 'Menlo,Consolas,"DejaVu Sans Mono",monospace';
+  const SAMPLE = `Mình đã đọc xong cấu trúc dự án. Phần vẽ nằm trong src/render, còn dữ liệu phiên làm việc được đọc từ các tệp JSONL. Lỗi bạn gặp xảy ra khi ảnh có chiều rộng lẻ: phép chia làm tròn xuống nên cột cuối cùng bị bỏ trống. Mình sửa bằng cách tính số cột từ chiều rộng thật rồi mới suy ra kích thước ô. Đã chạy lại bộ kiểm thử, 42 trên 42 đều qua. Tiếp theo mình thêm bước gộp các bản ghi có cùng message.id, vì mỗi bản ghi chỉ chứa một khối nội dung. Bạn có thể phóng to để đọc lại từng câu theo đúng thứ tự thời gian. Lệnh npm test vẫn xanh.`;
+  const CH = Array.from(SAMPLE.normalize('NFC').replace(/\s+/g, ' ').trim() + ' ');
+  const LEVELS = [2000, 8000, 32000, 128000, 512000, 2000000, 8000000];
+  const NAMES = ['2 nghìn chữ', '8 nghìn chữ', '32 nghìn chữ', '128 nghìn chữ', '512 nghìn chữ', '2 triệu chữ', '8 triệu chữ'];
+  const fmt = n => n.toLocaleString('vi-VN');
+  const $ = id => document.getElementById(id);
+
+  const cv = $('cv');
+  const src = document.createElement('canvas');
+  src.width = SW; src.height = SH;
+  const sg = src.getContext('2d');
+  let N = 3800;
+
+  function drawScene() {
+    const g = sg;
+    g.setTransform(SW / 1600, 0, 0, SH / 1000, 0, 0);
+    const sky = g.createLinearGradient(0, 0, 0, 1000);
+    sky.addColorStop(0, '#070b24'); sky.addColorStop(.42, '#2a1a66');
+    sky.addColorStop(.76, '#8a2f7c'); sky.addColorStop(1, '#f0805a');
+    g.fillStyle = sky; g.fillRect(0, 0, 1600, 1000);
+    let s = 11;
+    const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * 1600, y = rnd() * 640, r = 2.5 + rnd() * 4.5;
+      g.globalAlpha = .45 + rnd() * .55;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    const glow = g.createRadialGradient(880, 470, 280, 880, 470, 640);
+    glow.addColorStop(0, 'rgba(255,226,160,.6)'); glow.addColorStop(1, 'rgba(255,226,160,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(880, 470, 640, 0, 7); g.fill();
+    const moon = g.createRadialGradient(790, 380, 40, 880, 470, 320);
+    moon.addColorStop(0, '#fffdf2'); moon.addColorStop(.72, '#ffe7a0'); moon.addColorStop(1, '#f2b85c');
+    g.fillStyle = moon; g.beginPath(); g.arc(880, 470, 320, 0, 7); g.fill();
+    g.fillStyle = '#06040c';
+    g.beginPath(); g.moveTo(0, 1000); g.lineTo(0, 850);
+    g.bezierCurveTo(300, 770, 560, 800, 800, 772);
+    g.bezierCurveTo(1040, 744, 1320, 800, 1600, 730);
+    g.lineTo(1600, 1000); g.closePath(); g.fill();
+    g.beginPath(); g.ellipse(772, 770, 122, 76, 0, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(806, 690, 86, 132, 0, 0, 7); g.fill();
+    g.beginPath(); g.arc(836, 546, 63, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(782, 524); g.lineTo(790, 450); g.lineTo(832, 496); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(842, 492); g.lineTo(886, 448); g.lineTo(894, 522); g.closePath(); g.fill();
+    g.strokeStyle = '#06040c'; g.lineWidth = 30; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(676, 806);
+    g.bezierCurveTo(584, 812, 540, 742, 590, 684);
+    g.bezierCurveTo(618, 652, 600, 622, 574, 630); g.stroke();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  function grid(cells, w, h) {
+    const cw = Math.sqrt(w * h * .6 / cells), ch = cw / .6;
+    const cols = Math.max(1, Math.floor(w / cw)), rows = Math.max(1, Math.floor(h / ch));
+    return { cw, ch, cols, rows, ox: (w - cols * cw) / 2, oy: (h - rows * ch) / 2 };
+  }
+  function sample(cols, rows) {
+    const t = document.createElement('canvas');
+    t.width = cols; t.height = rows;
+    const g = t.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, cols, rows);
+    return t;
+  }
+  const boost = c => Math.round(255 * Math.pow(c / 255, .62));
+
+  // Vừa khít chữ: lưới có đúng N ô. Quá nhiều chữ thì vẽ bản toàn cảnh, mỗi ô một chấm màu.
+  function drawPicture() {
+    const g = cv.getContext('2d'), { cw, ch, cols, rows, ox, oy } = grid(N, W, H), t = sample(cols, rows);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#07060b'; g.fillRect(0, 0, W, H);
+    if (N > 40000) { g.imageSmoothingEnabled = cols < W; g.drawImage(t, ox, oy, cols * cw, rows * ch); return; }
+    const d = t.getContext('2d').getImageData(0, 0, cols, rows).data;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold ' + (ch * .92) + 'px ' + FONT;
+    for (let i = 0, total = cols * rows; i < total; i++) {
+      const c = CH[i % CH.length];
+      if (c === ' ') continue;
+      const p = i * 4;
+      g.fillStyle = 'rgb(' + Math.max(boost(d[p]), 30) + ',' + Math.max(boost(d[p + 1]), 28) + ',' + Math.max(boost(d[p + 2]), 54) + ')';
+      g.fillText(c, ox + (i % cols + .5) * cw, oy + (((i / cols) | 0) + .54) * ch);
+    }
+  }
+
+  // Bảy nấc xếp từ dưới lên; mỗi nấc là một ảnh nhỏ của tranh ở độ nét đó.
+  const rungs = $('rungs');
+  LEVELS.forEach((cap, k) => {
+    const rung = document.createElement('div'); rung.className = 'sc-rung';
+    const c = document.createElement('canvas'); c.width = 176; c.height = 110;
+    const g = c.getContext('2d'), { cols, rows } = grid(cap, 176, 110);
+    const label = document.createElement('div');
+    const name = document.createElement('strong'); name.textContent = 'Nấc ' + (k + 1);
+    const need = document.createElement('span'); need.textContent = NAMES[k];
+    const state = document.createElement('em');
+    label.append(name, need, state);
+    rung.append(c, label); rungs.append(rung);
+    rung._draw = () => { g.imageSmoothingEnabled = cols >= 176; g.drawImage(sample(cols, rows), 0, 0, 176, 110); };
+  });
+
+  function update() {
+    drawPicture();
+    $('nval').textContent = fmt(N) + ' chữ';
+    let level = 0;
+    while (level < 7 && N >= LEVELS[level]) level++;
+    const lo = level === 0 ? 0 : LEVELS[level - 1], hi = level < 7 ? LEVELS[level] : null;
+    const part = hi === null ? 0 : (level === 0 ? N / hi : Math.log(N / lo) / Math.log(hi / lo));
+    const line = $('line');
+    line.textContent = level === 0 ? 'Bản phác' : 'Độ nét ' + level;
+    const tail = document.createElement('span');
+    tail.textContent = hi === null ? ' · nấc cao nhất' : ' · còn ' + fmt(hi - N) + ' chữ tới độ nét ' + (level + 1);
+    line.append(tail);
+    const list = [...rungs.children];
+    list.forEach((rung, k) => {
+      // Thang chỉ cao hơn chỗ đang đứng hai nấc; các nấc xa hơn chưa hiện.
+      rung.className = 'sc-rung' + (k < level ? ' reached' : '') + (k === level - 1 ? ' current' : '') + (k === level ? ' next' : '') + (k > level + 1 ? ' far' : '');
+      rung.querySelector('em').textContent = k === level - 1 ? 'đang ở đây' : k === level ? 'kế tiếp' : '';
+    });
+    // Cột màu dâng tới đúng tâm của nấc đã đạt, rồi đi dần tới tâm nấc kế tiếp.
+    const box = rungs.getBoundingClientRect();
+    const centre = k => { const r = list[k].getBoundingClientRect(); return box.bottom - (r.top + r.height / 2); };
+    const from = level === 0 ? 0 : centre(level - 1), to = level < 7 ? centre(level) : from;
+    const y = from + (to - from) * part;
+    $('fill').style.height = y + 'px';
+    $('knob').style.bottom = y + 'px';
+  }
+
+  let pending = false;
+  const slider = $('n');
+  const read = () => { N = Math.round(200 * Math.pow(40000, slider.value / 1000) / 10) * 10; };   // 200 … 8 triệu
+  slider.addEventListener('input', () => {
+    read();
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(() => { pending = false; update(); });
+  });
+  addEventListener('resize', update);
+  document.querySelectorAll('.sc-bar button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.sc-bar button').forEach(o => o.classList.toggle('on', o === b));
+    $('ladder').className = 'sc-ladder ' + b.dataset.size;
+    update();
+  }));
+
+  drawScene();
+  [...rungs.children].forEach(r => r._draw());
+  read();
+  update();
+})();
+</script>
