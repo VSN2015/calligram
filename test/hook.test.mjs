@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { makeSandbox, FOLDER, ts, asst, writeTranscript, readLogs } from './helpers/sandbox.mjs';
@@ -114,4 +114,12 @@ test('a malformed .git entry fails closed: nothing spawned, no notice, the failu
   assert.equal(spawns.length, 0);
   assert.equal(existsSync(path.join(sb.home, 'projects')), false);
   assert.match(readLogs(sb), /hook_bind_failed/);
+});
+test('an unsafe data root (a regular file): nothing spawned, nothing written, not even a log', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
+  writeFileSync(sb.home, 'x');
+  writeTranscript(sb, FOLDER, 's1', [rec(1, sb.cwd)]);
+  assert.deepEqual(call(sb, 'session-start', input(sb), spawns), { stdout: '' });
+  assert.equal(spawns.length, 0);
+  assert.equal(readFileSync(sb.home, 'utf8'), 'x');
 });

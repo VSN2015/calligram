@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, readFileSync, readdirSync, rmSync, mkdirSync, statSync } from 'node:fs';
+import { writeFileSync, readFileSync, readdirSync, rmSync, mkdirSync, statSync, chmodSync } from 'node:fs';
 import path from 'node:path';
 import { makeSandbox, FOLDER, ts, asst, userRec, writeTranscript, appendTranscript, readArchive, readLogs } from './helpers/sandbox.mjs';
 import { mkRepo, mkWorktree, slugOf } from './helpers/gitfix.mjs';
@@ -8,7 +8,7 @@ import { sweep } from '../lib/sweep.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { canonicalize } from '../lib/gitroot.mjs';
 import { loadCursors } from '../lib/cursors.mjs';
-import { readJsonFile } from '../lib/fsutil.mjs';
+import { readJsonFile, ensurePrivateRoot } from '../lib/fsutil.mjs';
 
 const T = (t) => { const sb = makeSandbox(); t.after(sb.cleanup); return sb; };
 const run = (sb, o = {}) => sweep({ folder: FOLDER, cwd: sb.cwd, env: sb.env, homedir: sb.homedir, tz: 'UTC', ...o });
@@ -315,4 +315,21 @@ test('a transcript without any cwd is still archived and not marked', async (t) 
   await run(sb);
   assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.text), ['no cwd']);
   assert.equal(loadCursors(projectPaths(sb.home, slug(sb)))[`${FOLDER}/s1.jsonl`].startOk, undefined);
+});
+
+test('a data root with loose permissions is tightened to 0700 by a sweep', async (t) => {
+  if (process.platform === 'win32') return t.skip('POSIX modes');
+  const sb = T(t);
+  mkdirSync(sb.home, { mode: 0o755 }); chmodSync(sb.home, 0o755);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'a')]);
+  assert.equal((await run(sb)).ok, true);
+  assert.equal(statSync(sb.home).mode & 0o777, 0o700);
+});
+test('a data root that is a regular file is unsafe: nothing is written', async (t) => {
+  const sb = T(t);
+  writeFileSync(sb.home, 'x');
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'a')]);
+  assert.deepEqual(await run(sb), { ok: false, reason: 'unsafe_home' });
+  assert.equal(readFileSync(sb.home, 'utf8'), 'x');
+  assert.equal(ensurePrivateRoot(sb.home), false);
 });
