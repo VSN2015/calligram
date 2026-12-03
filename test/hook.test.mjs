@@ -123,3 +123,8 @@ test('an unsafe data root (a regular file): nothing spawned, nothing written, no
   assert.equal(spawns.length, 0);
   assert.equal(readFileSync(sb.home, 'utf8'), 'x');
 });
+test('readStdin keeps a multi-byte character that is split across two chunks', async () => {
+  const b = Buffer.from('{"a":"é"}');
+  const cut = b.indexOf(0xc3) + 1;
+  assert.equal(await readStdin(Readable.from([b.subarray(0, cut), b.subarray(cut)], { objectMode: false }), 1000), '{"a":"é"}');
+});
