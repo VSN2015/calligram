@@ -49,7 +49,7 @@ export function writeTranscript(sb, folder, session, lines, { finalNewline = tru
 }
 
 export function appendTranscript(path, lines, { finalNewline = true } = {}) {
-  appendFileSync(path, lines.join('\n') + (finalNewline ? '\n' : ''));
+  appendFileSync(path, join_(lines, finalNewline));
 }
 
 export function readArchive(sb, slug) {
