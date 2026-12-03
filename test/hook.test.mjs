@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { makeSandbox, FOLDER, ts, asst, writeTranscript, readLogs } from './helpers/sandbox.mjs';
+import { mkRepo, mkWorktree, slugOf } from './helpers/gitfix.mjs';
+import { handleHook, readStdin, HOOK_EVENTS } from '../lib/hook.mjs';
+import { projectPaths } from '../lib/paths.mjs';
+import { noticeMessage } from '../lib/notice.mjs';
+import { ensureDir, writeJsonAtomic } from '../lib/fsutil.mjs';
+import { HEALTH_WARNING } from '../lib/health.mjs';
+
+const tpath = (sb, folder = FOLDER, session = 's1') => path.join(sb.claude, 'projects', folder, `${session}.jsonl`);
+const input = (sb, o = {}) => JSON.stringify({ session_id: 's1', cwd: sb.cwd, hook_event_name: 'x', transcript_path: tpath(sb, o.folder, o.session), ...o.extra });
+const call = (sb, event, stdinText, spawns = []) => handleHook({ event, stdinText, env: sb.env, homedir: sb.homedir, spawnSweep: (a) => spawns.push(a) });
+const rec = (n, cwd) => asst({ uuid: `u${n}`, ts: ts(n), text: 't', cwd });
+
+test('events are session-start, stop, session-end', () => assert.deepEqual(HOOK_EVENTS, ['session-start', 'stop', 'session-end']));
+
+test('session-start spawns one sweep for the session and shows the notice once', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
+  const dir = projectPaths(sb.home, slugOf(sb.cwd)).replies;
+  const r1 = call(sb, 'session-start', input(sb), spawns);
+  assert.deepEqual(JSON.parse(r1.stdout), { systemMessage: noticeMessage(dir) });
+  assert.deepEqual(spawns, [{ transcriptPath: tpath(sb), cwd: sb.cwd, env: sb.env }]);
+  const r2 = call(sb, 'session-start', input(sb), spawns);
+  assert.equal(r2.stdout, ''); assert.equal(spawns.length, 2);
+});
+test('stop shows the notice when the plugin was enabled mid-session', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  assert.match(JSON.parse(call(sb, 'stop', input(sb)).stdout).systemMessage, /saving Claude's replies/);
+  assert.equal(call(sb, 'stop', input(sb)).stdout, '');
+});
+test('session-end spawns a sweep but never prints or marks the notice', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
+  assert.equal(call(sb, 'session-end', input(sb), spawns).stdout, '');
+  assert.equal(spawns.length, 1);
+  assert.equal(existsSync(projectPaths(sb.home, slugOf(sb.cwd)).notice), false);
+});
+test('bad input prints nothing, spawns nothing, creates nothing, and is logged', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
+  for (const bad of ['', 'not json', '[]', '{}', '{"transcript_path":5}', '{"transcript_path":"/a/../x.jsonl"}', '{"transcript_path":"x.jsonl"}'])
+    assert.deepEqual(call(sb, 'session-start', bad, spawns), { stdout: '' }, bad);
+  assert.equal(spawns.length, 0);
+  assert.equal(existsSync(path.join(sb.home, 'projects')), false);
+  assert.match(readLogs(sb), /hook_bad_input/);
+});
+test('Windows-style transcript paths are accepted', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
+  const p = 'C:\\Users\\u\\.claude\\projects\\C--Users-u-app\\abc.jsonl';
+  call(sb, 'stop', JSON.stringify({ transcript_path: p, cwd: sb.cwd }), spawns);
+  assert.equal(spawns[0].transcriptPath, p);
+});
+test('a failing spawn is logged and the notice still works', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const r = handleHook({ event: 'session-start', stdinText: input(sb), env: sb.env, homedir: sb.homedir, spawnSweep: () => { throw Object.assign(new Error('x'), { code: 'EACCES' }); } });
+  assert.match(JSON.parse(r.stdout).systemMessage, /Calligram/);
+  assert.match(readLogs(sb), /hook_spawn_failed/);
+});
+test('readStdin returns what arrived and gives up on a stream that never ends', async () => {
+  assert.equal(await readStdin(Readable.from(['{"a":', '1}']), 1000), '{"a":1}');
+  const never = new Readable({ read() {} }); never.push('{"a":1}');
+  assert.equal(await readStdin(never, 100), '{"a":1}');
+});
+test('a hook cwd that moved into another repo still uses the project of the starting directory', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
+  const a = mkRepo(sb, 'a'), b = mkRepo(sb, 'b');
+  writeTranscript(sb, '-a', 's1', [{ type: 'mode' }, rec(1, a), rec(2, b)]);
+  const r = call(sb, 'stop', input(sb, { folder: '-a', extra: { cwd: b } }), spawns);
+  assert.ok(JSON.parse(r.stdout).systemMessage.includes(slugOf(a)));
+  assert.deepEqual(readdirSync(path.join(sb.home, 'projects')), [slugOf(a)]);
+  assert.equal(spawns.length, 1);
+});
+test('the notice is shown once per repo, not once per worktree', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
+  const repo = mkRepo(sb, 'app'); const wt = mkWorktree(path.join(repo, '.git'), path.join(sb.root, 'work', 'app-wt'), 'wt');
+  writeTranscript(sb, '-app', 's1', [{ type: 'mode' }, rec(1, repo)]);
+  writeTranscript(sb, '-app-wt', 's2', [{ type: 'mode' }, rec(2, wt)]);
+  const first = call(sb, 'session-start', input(sb, { folder: '-app', session: 's1', extra: { cwd: repo } }), spawns);
+  const second = call(sb, 'session-start', input(sb, { folder: '-app-wt', session: 's2', extra: { cwd: wt } }), spawns);
+  assert.match(JSON.parse(first.stdout).systemMessage, /saving Claude's replies/);
+  assert.equal(second.stdout, '');
+  assert.equal(spawns.length, 2);
+  assert.deepEqual(readdirSync(path.join(sb.home, 'projects')), [slugOf(repo)]);
+});
+test('a degraded project shows the capture warning once per local day, never at session-end, and not once healthy again', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const p = projectPaths(sb.home, slugOf(sb.cwd));
+  const at = (iso, event = 'stop') => handleHook({ event, stdinText: input(sb), env: sb.env, homedir: sb.homedir, now: () => new Date(iso), tz: 'UTC', spawnSweep: () => {} });
+  const state = (status) => ({ v: 1, status, reason: status === 'ok' ? null : 'no_text', since: null, checkedAt: '2026-12-03T07:00:00.000Z', lastGoodAt: null, evidence: {} });
+  at('2026-12-03T08:00:00.000Z');                                    // consumes the one-time notice
+  writeJsonAtomic(p.health, state('degraded'));
+  assert.deepEqual(JSON.parse(at('2026-12-03T09:00:00.000Z').stdout), { systemMessage: HEALTH_WARNING });
+  assert.equal(at('2026-12-03T10:00:00.000Z').stdout, '');            // same local day
+  assert.equal(at('2026-12-03T11:00:00.000Z', 'session-end').stdout, '');
+  assert.deepEqual(JSON.parse(at('2026-12-04T09:00:00.000Z', 'session-start').stdout), { systemMessage: HEALTH_WARNING }); // next day
+  writeJsonAtomic(p.health, state('ok'));
+  assert.equal(at('2026-12-05T09:00:00.000Z').stdout, '');            // cleared by itself
+});
+test('the one-time notice goes first; the capture warning waits for the next hook', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const p = projectPaths(sb.home, slugOf(sb.cwd)); ensureDir(p.dir);
+  writeJsonAtomic(p.health, { v: 1, status: 'degraded', reason: 'no_text', since: null, checkedAt: '2026-12-03T07:00:00.000Z', lastGoodAt: null, evidence: {} });
+  const at = (iso) => handleHook({ event: 'stop', stdinText: input(sb), env: sb.env, homedir: sb.homedir, now: () => new Date(iso), tz: 'UTC', spawnSweep: () => {} });
+  assert.match(JSON.parse(at('2026-12-03T08:00:00.000Z').stdout).systemMessage, /saving Claude's replies/);
+  assert.deepEqual(JSON.parse(at('2026-12-03T08:05:00.000Z').stdout), { systemMessage: HEALTH_WARNING });
+});
+test('a malformed .git entry fails closed: nothing spawned, no notice, the failure logged', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
+  const bad = path.join(sb.root, 'work', 'bad'); mkdirSync(bad); writeFileSync(path.join(bad, '.git'), 'nonsense');
+  writeTranscript(sb, '-bad', 's1', [{ type: 'mode' }, rec(1, bad)]);
+  assert.deepEqual(call(sb, 'session-start', input(sb, { folder: '-bad' }), spawns), { stdout: '' });
+  assert.equal(spawns.length, 0);
+  assert.equal(existsSync(path.join(sb.home, 'projects')), false);
+  assert.match(readLogs(sb), /hook_bind_failed/);
+});
