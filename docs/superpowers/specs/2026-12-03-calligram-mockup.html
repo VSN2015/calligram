@@ -1,0 +1,239 @@
+<h2>Kiểu ghép chữ nào gần với hình dung của bạn?</h2>
+<p class="subtitle">Cùng một đề bài do AI tự vẽ (“con mèo ngắm trăng”) và cùng một đoạn chữ, ghép theo ba cách. Đây là chữ mẫu, chưa phải output thật của bạn. Rê chuột lên tranh để soi chữ, bấm vào tranh để chọn.</p>
+
+<style>
+  .md-bar { display:flex; flex-wrap:wrap; gap:.6rem 2rem; align-items:center; margin-bottom:1.5rem; font-size:.85rem; color:var(--text-secondary); }
+  .md-group { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+  .md-bar button { font:inherit; color:var(--text-primary); background:var(--bg-secondary); border:1px solid var(--border); border-radius:999px; padding:.35rem .9rem; cursor:pointer; }
+  .md-bar button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .cards.md-stack { grid-template-columns:1fr; max-width:1180px; }
+  canvas.art { display:block; width:100%; height:auto; cursor:zoom-in; background:#07060b; }
+  #lens { position:fixed; display:none; width:416px; height:256px; border-radius:10px; border:2px solid #fff; box-shadow:0 10px 40px rgba(0,0,0,.55); pointer-events:none; z-index:50; }
+  .md-note { margin-top:1.25rem; font-size:.8rem; color:var(--text-secondary); max-width:1180px; }
+</style>
+
+<div class="md-bar">
+  <div class="md-group">
+    <span>Lượng chữ:</span>
+    <button type="button" data-n="4000">Một phiên ngắn · 4 nghìn ký tự</button>
+    <button type="button" data-n="20000" class="on">Một phiên dài · 20 nghìn</button>
+    <button type="button" data-n="60000">Cả một dự án · 60 nghìn</button>
+  </div>
+  <label class="md-group"><span>Thử với ảnh của bạn (ảnh không rời khỏi trình duyệt):</span> <input type="file" id="up" accept="image/*"></label>
+</div>
+
+<div class="cards md-stack">
+  <div class="card" data-choice="A-trang-chu-nhuom-mau" onclick="toggleSelect(this)">
+    <canvas class="art" id="cvA" width="2400" height="1500"></canvas>
+    <div class="card-body">
+      <h3>A · Trang chữ nhuộm màu</h3>
+      <p>Chữ chạy liền từng dòng như một trang giấy, đúng thứ tự thời gian, và mỗi chữ mang màu của bức tranh bên dưới. Nhìn xa là tranh, soi gần là đọc được. Hợp với ảnh chụp và tranh nhiều màu.</p>
+    </div>
+  </div>
+  <div class="card" data-choice="B-ban-in-hai-mau-muc" onclick="toggleSelect(this)">
+    <canvas class="art" id="cvB" width="2400" height="1500"></canvas>
+    <div class="card-body">
+      <h3>B · Bản in hai màu mực</h3>
+      <p>Vẫn từng dòng theo thứ tự, nhưng chỉ có mực và giấy: chỗ sáng là chữ mực nhỏ, chỗ tối đảo thành chữ sáng trên nền mực. Sắc nét, hợp để in ra giấy; mất màu của ảnh gốc.</p>
+    </div>
+  </div>
+  <div class="card" data-choice="C-vong-nam" onclick="toggleSelect(this)">
+    <canvas class="art" id="cvC" width="2400" height="1500"></canvas>
+    <div class="card-body">
+      <h3>C · Vòng năm</h3>
+      <p>Chữ đi theo đường xoắn ốc từ tâm ra mép như vòng gỗ của cây: câu đầu tiên ở tâm, câu mới nhất ở ngoài cùng, nên vị trí trên tranh cũng là thời gian. Lạ mắt hơn, nhưng phải xoay đầu mới đọc được.</p>
+    </div>
+  </div>
+</div>
+
+<p class="md-note">Mình không dựng kiểu “đám mây từ” (từ nào xuất hiện nhiều thì to): kiểu đó xáo trộn thứ tự và bỏ bớt chữ, nên không lần lại được history. Nếu bạn vẫn muốn xem thì cứ nói.</p>
+
+<canvas id="lens" width="832" height="512"></canvas>
+
+<script>
+(function () {
+  const W = 2400, H = 1500, SW = 800, SH = 500;
+  const FONT = 'Menlo,Consolas,"DejaVu Sans Mono",monospace';
+  const SAMPLE = `Mình đã đọc xong cấu trúc dự án. Phần vẽ nằm trong src/render, còn dữ liệu phiên làm việc được đọc từ các tệp JSONL. Lỗi bạn gặp xảy ra khi ảnh có chiều rộng lẻ: phép chia làm tròn xuống nên cột cuối cùng bị bỏ trống. Mình sửa bằng cách tính số cột từ chiều rộng thật rồi mới suy ra kích thước ô. Đã chạy lại bộ kiểm thử, 42 trên 42 đều qua. Tiếp theo mình thêm bước gộp các bản ghi có cùng message.id, vì mỗi bản ghi chỉ chứa một khối nội dung. Hàm collectText() giờ bỏ qua khối thinking và tool_use, chỉ giữ lại khối text. Mình cũng khử trùng lặp theo uuid để một câu trả lời không xuất hiện hai lần trong tranh. Về màu sắc, mỗi ký tự lấy màu của điểm ảnh nằm ngay bên dưới nó; vùng tối dùng chữ mảnh, vùng sáng dùng chữ đậm. Bạn có thể phóng to để đọc lại từng câu theo đúng thứ tự thời gian. Còn một việc chưa xong: phiên dài hơn hai trăm nghìn ký tự sẽ cần khổ tranh lớn hơn, mình đề xuất chia thành nhiều tấm. Lệnh npm test vẫn xanh. Mình chưa đụng tới phần xuất PNG, bạn muốn làm tiếp phần đó hay xem lại bố cục trước?`;
+  const CH = Array.from(SAMPLE.normalize('NFC').replace(/\s+/g, ' ').trim() + ' ');
+
+  const src = document.createElement('canvas');
+  src.width = SW; src.height = SH;
+  const sg = src.getContext('2d', { willReadFrequently: true });
+  let N = 20000;
+  let center = [880 / 1600, 470 / 1000]; // tâm vòng xoắn: mặt trăng của tranh mẫu
+
+  // Tranh mẫu "con mèo ngắm trăng", vẽ trong hệ toạ độ 1600x1000.
+  function drawScene() {
+    const g = sg;
+    g.setTransform(SW / 1600, 0, 0, SH / 1000, 0, 0);
+    const sky = g.createLinearGradient(0, 0, 0, 1000);
+    sky.addColorStop(0, '#070b24'); sky.addColorStop(.42, '#2a1a66');
+    sky.addColorStop(.76, '#8a2f7c'); sky.addColorStop(1, '#f0805a');
+    g.fillStyle = sky; g.fillRect(0, 0, 1600, 1000);
+
+    let s = 11;
+    const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * 1600, y = rnd() * 640, r = 2.5 + rnd() * 4.5;
+      g.globalAlpha = .45 + rnd() * .55;
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+
+    const glow = g.createRadialGradient(880, 470, 280, 880, 470, 640);
+    glow.addColorStop(0, 'rgba(255,226,160,.6)'); glow.addColorStop(1, 'rgba(255,226,160,0)');
+    g.fillStyle = glow; g.beginPath(); g.arc(880, 470, 640, 0, 7); g.fill();
+
+    const moon = g.createRadialGradient(790, 380, 40, 880, 470, 320);
+    moon.addColorStop(0, '#fffdf2'); moon.addColorStop(.72, '#ffe7a0'); moon.addColorStop(1, '#f2b85c');
+    g.fillStyle = moon; g.beginPath(); g.arc(880, 470, 320, 0, 7); g.fill();
+
+    g.fillStyle = 'rgba(184,128,60,.24)';
+    for (const [x, y, r] of [[1030, 360, 52], [985, 575, 34], [755, 335, 38], [1090, 505, 26], [672, 480, 24], [905, 245, 28]]) {
+      g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+
+    g.fillStyle = '#06040c';
+    g.beginPath(); g.moveTo(0, 1000); g.lineTo(0, 850);
+    g.bezierCurveTo(300, 770, 560, 800, 800, 772);
+    g.bezierCurveTo(1040, 744, 1320, 800, 1600, 730);
+    g.lineTo(1600, 1000); g.closePath(); g.fill();
+
+    g.beginPath(); g.ellipse(772, 770, 122, 76, 0, 0, 7); g.fill();   // hông
+    g.beginPath(); g.ellipse(806, 690, 86, 132, 0, 0, 7); g.fill();   // thân
+    g.beginPath(); g.arc(836, 546, 63, 0, 7); g.fill();               // đầu
+    g.beginPath(); g.moveTo(782, 524); g.lineTo(790, 450); g.lineTo(832, 496); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(842, 492); g.lineTo(886, 448); g.lineTo(894, 522); g.closePath(); g.fill();
+    g.strokeStyle = '#06040c'; g.lineWidth = 30; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(676, 806);
+    g.bezierCurveTo(584, 812, 540, 742, 590, 684);
+    g.bezierCurveTo(618, 652, 600, 622, 574, 630); g.stroke();       // đuôi
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  // Ô chữ tự co giãn theo lượng chữ: ít chữ thì chữ to và tranh thô, nhiều chữ thì chữ nhỏ và tranh mịn.
+  function cells() {
+    const cw = Math.sqrt(W * H * .6 / N), ch = cw / .6;
+    const cols = Math.floor(W / cw), rows = Math.floor(H / ch);
+    return { cw, ch, cols, rows, ox: (W - cols * cw) / 2, oy: (H - rows * ch) / 2 };
+  }
+
+  function sampleGrid(cols, rows) {
+    const t = document.createElement('canvas');
+    t.width = cols; t.height = rows;
+    const g = t.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, cols, rows);
+    return g.getImageData(0, 0, cols, rows).data;
+  }
+
+  // Nét chữ chỉ phủ một phần ô nên phải đẩy sáng lên, và giữ một mức tối thiểu để vùng tối vẫn đọc được.
+  const boost = c => Math.round(255 * Math.pow(c / 255, .62));
+  const tint = (r, g, b) => 'rgb(' + Math.max(boost(r), 30) + ',' + Math.max(boost(g), 28) + ',' + Math.max(boost(b), 54) + ')';
+
+  function begin(id, bg) {
+    const g = document.getElementById(id).getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    return g;
+  }
+
+  function renderA() {
+    const { cw, ch, cols, rows, ox, oy } = cells(), d = sampleGrid(cols, rows), g = begin('cvA', '#07060b');
+    g.font = 'bold ' + (ch * .92) + 'px ' + FONT;
+    let i = 0;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const c = CH[i++ % CH.length];
+      if (c === ' ') continue;
+      const p = (y * cols + x) * 4;
+      g.fillStyle = tint(d[p], d[p + 1], d[p + 2]);
+      g.fillText(c, ox + (x + .5) * cw, oy + (y + .54) * ch);
+    }
+  }
+
+  function renderB() {
+    const { cw, ch, cols, rows, ox, oy } = cells(), d = sampleGrid(cols, rows);
+    const PAPER = '#f2eadb', INK = '#16122a', g = begin('cvB', PAPER);
+    const K = 8, ink = [], ko = [];
+    for (let k = 0; k < K; k++) { ink.push([]); ko.push([]); }
+    let i = 0;
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+      const c = CH[i++ % CH.length], p = (y * cols + x) * 4;
+      const dark = 1 - Math.pow((.2126 * d[p] + .7152 * d[p + 1] + .0722 * d[p + 2]) / 255, .7);
+      if (dark < .5) { if (c !== ' ') ink[Math.min(K - 1, dark / .5 * K | 0)].push(c, x, y); }
+      else ko[Math.min(K - 1, (dark - .5) / .5 * K | 0)].push(c, x, y);
+    }
+    g.fillStyle = INK;
+    for (const b of ko) for (let j = 0; j < b.length; j += 3) g.fillRect(ox + b[j + 1] * cw - .5, oy + b[j + 2] * ch - .5, cw + 1, ch + 1);
+    const put = b => { for (let j = 0; j < b.length; j += 3) if (b[j] !== ' ') g.fillText(b[j], ox + (b[j + 1] + .5) * cw, oy + (b[j + 2] + .54) * ch); };
+    for (let k = 0; k < K; k++) { const t = k / (K - 1); g.font = (t > .4 ? 'bold ' : '') + (ch * (.5 + .95 * t)) + 'px ' + FONT; g.fillStyle = INK; put(ink[k]); }
+    for (let k = 0; k < K; k++) { const t = k / (K - 1); g.font = (t < .6 ? 'bold ' : '') + (ch * (1.45 - .95 * t)) + 'px ' + FONT; g.fillStyle = PAPER; put(ko[k]); }
+  }
+
+  function renderC() {
+    const { cw, ch } = cells(), id = sg.getImageData(0, 0, SW, SH).data, g = begin('cvC', '#07060b');
+    g.font = 'bold ' + (ch * .92) + 'px ' + FONT;
+    const cx = center[0] * W, cy = center[1] * H;
+    const R = Math.max(Math.hypot(cx, cy), Math.hypot(W - cx, cy), Math.hypot(cx, H - cy), Math.hypot(W - cx, H - cy));
+    const r0 = ch * .9, b = ch / (2 * Math.PI);
+    let th = 0, r = r0, i = 0;
+    while (r < R) {
+      const co = Math.cos(th), si = Math.sin(th), x = cx + r * co, y = cy + r * si;
+      if (x >= 0 && x < W && y >= 0 && y < H) {   // chỉ tiêu chữ ở vị trí nằm trong khung
+        const c = CH[i++ % CH.length];
+        if (c !== ' ') {
+          const p = ((y / H * SH | 0) * SW + (x / W * SW | 0)) * 4;
+          g.setTransform(-si, co, -co, -si, x, y);
+          g.fillStyle = tint(id[p], id[p + 1], id[p + 2]);
+          g.fillText(c, 0, 0);
+        }
+      }
+      th += cw / r; r = r0 + b * th;
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  function renderAll() { [renderA, renderB, renderC].forEach((f, k) => setTimeout(f, 20 + 60 * k)); }
+
+  document.querySelectorAll('.md-bar button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.md-bar button').forEach(o => o.classList.toggle('on', o === b));
+    N = +b.dataset.n; renderAll();
+  }));
+
+  document.getElementById('up').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.max(SW / im.width, SH / im.height), w = im.width * s, h = im.height * s;
+      sg.setTransform(1, 0, 0, 1, 0, 0);
+      sg.fillStyle = '#000'; sg.fillRect(0, 0, SW, SH);
+      sg.drawImage(im, (SW - w) / 2, (SH - h) / 2, w, h);
+      URL.revokeObjectURL(im.src);
+      center = [.5, .5]; renderAll();
+    };
+    im.src = URL.createObjectURL(f);
+  });
+
+  const lens = document.getElementById('lens'), lg = lens.getContext('2d');
+  document.querySelectorAll('canvas.art').forEach(cv => {
+    cv.addEventListener('mousemove', e => {
+      const r = cv.getBoundingClientRect(), sw = 260, sh = 160;
+      const sx = (e.clientX - r.left) / r.width * W - sw / 2, sy = (e.clientY - r.top) / r.height * H - sh / 2;
+      lg.fillStyle = '#000'; lg.fillRect(0, 0, lens.width, lens.height);
+      lg.drawImage(cv, sx, sy, sw, sh, 0, 0, lens.width, lens.height);
+      let lx = e.clientX + 26, ly = e.clientY + 26;
+      if (lx + 420 > innerWidth) lx = e.clientX - 446;
+      if (ly + 260 > innerHeight) ly = e.clientY - 286;
+      lens.style.left = lx + 'px'; lens.style.top = ly + 'px'; lens.style.display = 'block';
+    });
+    cv.addEventListener('mouseleave', () => { lens.style.display = 'none'; });
+  });
+
+  drawScene();
+  renderAll();
+})();
+</script>

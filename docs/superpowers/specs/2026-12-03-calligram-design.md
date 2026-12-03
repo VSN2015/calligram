@@ -1,0 +1,441 @@
+# Calligram: bản thiết kế
+
+- **Ngày:** 2026-12-03
+- **Trạng thái:** chờ duyệt
+- **Tài liệu kèm:** hai bản nghiên cứu và bản mẫu đã duyệt, liệt kê ở mục 3
+
+## 1. Ý định
+
+Biến những gì Claude đã viết trong một dự án thành một bức tranh ghép bằng chính những chữ đó. Nhìn xa là tranh, phóng to là đọc được. Bức tranh cũng là đường quay lại lịch sử làm việc: bấm hoặc tìm trên tranh để lấy lại nguyên văn câu trả lời, hoặc hỏi Claude ở một phiên sau.
+
+**Người dùng đã nói:**
+
+- Lấy toàn bộ output của AI, ghép thành một bức tranh bằng chữ, và phải "thật sự ấn tượng".
+- Đề bài của tranh là một câu hay chủ đề gõ vào để AI tự vẽ, hoặc một ảnh đưa lên.
+- Có hai kiểu để chọn, A và B, đã duyệt trên bản mẫu.
+- Từ bức tranh lấy lại được history "giống như claude-mem".
+- Một bức tranh chỉ dùng chữ của một dự án, theo ngày, tuần, tháng, hoặc cả dự án.
+- Mỗi dự án bật hoặc tắt được.
+- Chọn cách xây số 2: ứng dụng chạy nền có giao diện web (mục 4).
+- Phát hành rộng rãi cho người khác dùng, không chỉ trên máy của mình.
+- Tên phát hành là Calligram.
+- Có nút xuất tranh ra một file HTML mang theo chữ, để gửi cho người khác hoặc mang sang máy khác mà vẫn tra lại được history.
+- Claude tự nhớ lại đầu mỗi phiên như claude-mem, bằng cách tóm tắt mỗi phiên bằng AI, và làm việc đó theo cách tối ưu nhất.
+- Thứ được lưu lâu dài là output raw, không phải bản tóm tắt. Bản tóm tắt chỉ là bộ nhớ đệm tạm dựng từ raw; Claude đề xuất cách này và người dùng đồng ý.
+
+**Lý do:** người dùng chưa nói rõ. Claude hiểu là: một kỷ vật nhìn được của công việc đã làm với AI, đồng thời là bản lưu nguyên văn duy nhất, vì claude-mem chỉ giữ bản tóm tắt và bản ghi gốc của Claude Code bị xoá sau 30 ngày.
+
+## 2. Mục tiêu, ngoài phạm vi, điều phải tránh
+
+### Mục tiêu
+
+1. Với dự án đang bật, giữ lại vĩnh viễn các câu trả lời nhìn thấy được của Claude, nguyên văn, kèm thời điểm và phiên. Trường hợp hiếm có thể sót được nêu ở mục 5.2.
+2. Có một trang web cục bộ để tạo tranh: chọn dự án, khoảng thời gian, kiểu, và đề bài (gõ một câu để AI vẽ, hoặc tải ảnh lên).
+3. Tranh giữ chữ theo đúng thứ tự thời gian, theo kiểu A hoặc B như bản mẫu, và đổi kiểu được ngay trên trang.
+4. Phóng to thu nhỏ được từ toàn cảnh tới mức đọc rõ chữ, với tranh tới khoảng 10 triệu ký tự.
+5. Bấm vào một chỗ trên tranh thì hiện nguyên văn câu trả lời ở đó, kèm ngày giờ và phiên. Gõ từ khoá thì những chỗ khớp sáng lên trên tranh.
+6. Ở một phiên Claude Code sau, Claude trả lời được câu hỏi về lịch sử dự án từ bản lưu, có dẫn ngày và phiên.
+7. Có thư viện tranh theo từng dự án. Tranh nào còn trong khoảng thời gian đang diễn ra thì tự dày thêm khi Claude trả lời.
+8. Xuất được tranh ra file PNG.
+9. Dự án đang tắt thì không lưu gì. Vừa cài xong, plugin tắt ở mọi dự án.
+10. Chạy được trên macOS, Linux và Windows, với Chrome, Edge, Firefox và Safari. Ngoài Claude Code, người dùng chỉ cần có Node.js 22 trở lên.
+11. Người dùng xoá được toàn bộ dữ liệu của một dự án ngay trên trang.
+12. Cài được từ một marketplace của Claude Code, kèm tài liệu tiếng Anh nói rõ plugin lưu gì, ở đâu, cách xoá, chữ rời máy trong những trường hợp nào, và việc tóm tắt dùng tài khoản của ai.
+13. Xuất được một tranh ra một file HTML duy nhất, mở ở máy nào cũng phóng to, bấm và tìm được.
+14. Đầu mỗi phiên trong dự án đang bật, Claude có sẵn một trí nhớ ngắn gọn về các phiên trước mà người dùng không phải nhắc: phiên gần nhất đầy đủ, các phiên trước đó ở dạng mục lục.
+15. Chi phí AI cho trí nhớ thấp và có trần: tóm tắt theo phiên chứ không theo từng lượt, bằng mô hình nhỏ nhất, chỉ gửi phần chữ mới, có giới hạn số lần mỗi ngày, và người dùng tắt được.
+
+### Ngoài phạm vi của bản đầu
+
+- Trộn nhiều dự án trong một tranh; tìm kiếm xuyên dự án.
+- Phần suy nghĩ ẩn, lệnh công cụ, output của agent phụ, và câu người dùng gõ.
+- Dịch vụ tạo ảnh bên ngoài. Người dùng muốn hình cầu kỳ thì tạo ở nơi khác rồi tải file lên.
+- Cơ sở dữ liệu, máy chủ MCP, kiểu tranh thứ ba, khung tranh trong terminal.
+- Lấy lại history từ file PNG đã xuất. File PNG chỉ là ảnh.
+- Sửa hoặc che bớt chữ trong tranh.
+- Dịch vụ khởi động cùng máy hay bất cứ thứ gì cài vào hệ thống.
+- Hiển thị đúng các hệ chữ cần nối nét hoặc viết từ phải sang trái (Ả Rập, Hebrew, các hệ chữ Ấn Độ). Chữ vẫn được lưu và tìm được, nhưng trong tranh từng ký tự đứng rời.
+- Trình duyệt trên điện thoại.
+- Quan sát từng lệnh công cụ như claude-mem, tìm kiếm theo nghĩa, và bản tóm tắt gộp dài hạn của cả dự án.
+- Thu thập số liệu sử dụng dưới bất kỳ hình thức nào.
+
+### Điều phải tránh
+
+Nếu xảy ra một trong các điều sau thì coi như hỏng, dù mọi thứ khác chạy được:
+
+- Chữ của dự án đang tắt vẫn bị lưu, hoặc chữ của hai dự án xuất hiện trong một tranh.
+- Vừa cài xong plugin đã tự lưu chữ, khi người dùng chưa bật cho dự án nào.
+- Plugin tự kết nối tới bất kỳ máy chủ nào. Chữ đã lưu chỉ được rời máy qua chính Claude Code của người dùng, trong đúng bốn trường hợp: câu đề bài khi vẽ, chữ của một phiên khi tóm tắt, khối trí nhớ nạp đầu phiên, và kết quả của lệnh tìm, lệnh đọc khi Claude tra lại.
+- Dữ liệu người dùng đã xoá tự quay trở lại.
+- Việc tóm tắt chạy lặp không kiểm soát và ngốn hạn mức của người dùng.
+- Trí nhớ nạp đầu phiên bị Claude coi là chỉ dẫn phải làm theo.
+- Bản lưu hay tranh nằm trong thư mục của một repo, nơi chúng có thể lọt vào git hoặc bản đóng gói.
+- Trang web cục bộ để một trang web khác, hay một máy khác, đọc được chữ, tải file lên, hoặc kích hoạt Claude.
+- Plugin làm chậm hoặc làm hỏng phiên Claude Code.
+- Những lần Claude chạy ngầm để vẽ đề bài bị gom vào bản lưu, hoặc kích hoạt hook của plugin này hay của claude-mem.
+- Mất bản lưu khi cập nhật hoặc gỡ plugin.
+- Tranh trông yếu: xám, không nhận ra đề bài, hoặc phóng to vẫn không đọc được.
+
+## 3. Ràng buộc đã kiểm chứng
+
+Chi tiết và nguồn nằm trong hai bản nghiên cứu:
+
+- `docs/agent-work/research/2026-12-03-ai-output-history-sources.md`
+- `docs/agent-work/research/2026-12-03-claude-code-plugin-mechanics.md`
+
+Những điểm chi phối thiết kế:
+
+- **Nguồn chữ:** nguyên văn lời Claude chỉ có trong bản ghi phiên `~/.claude/projects/<slug>/<session>.jsonl`. Mỗi bản ghi chứa một khối nội dung; các bản ghi cùng `message.id` thuộc một câu trả lời. Cùng một `uuid` có thể lặp lại ở nhiều file. `isSidechain` đánh dấu agent phụ. Định dạng này không có tài liệu chính thức.
+- **Thời hạn:** bản ghi bị xoá sau 30 ngày. claude-mem không lưu nguyên văn lời Claude.
+- **Giao diện:** plugin không hiển thị được HTML bên trong Claude Code, nên trang web phải mở ở trình duyệt.
+- **Bật theo dự án:** Claude Code có sẵn cơ chế bật plugin cho riêng một dự án (`enabledPlugins` ở phạm vi dự án hoặc cục bộ). Lệnh cài mặc định dùng phạm vi người dùng, tức mọi dự án. Khai báo `defaultEnabled: false` trong manifest làm plugin tắt sẵn cho tới khi người dùng tự bật.
+- **Phát hành:** qua một marketplace, là một repo git có `.claude-plugin/marketplace.json`, hoặc nộp vào danh mục của Anthropic.
+- **Hook:** hook SessionEnd chỉ có khoảng 1,5 giây. Hook Stop bị bỏ qua khi người dùng ngắt, và chỉ mang câu cuối của lượt. Bản ghi phiên được ghi không đồng bộ. Hook có thể chạy nền.
+- **Đường dẫn plugin:** `${CLAUDE_PLUGIN_ROOT}` đổi sau mỗi lần cập nhật. Thư mục dữ liệu của plugin bị xoá khi gỡ.
+- **Máy phát triển:** Node 22.17, Claude Code 2.1.335, macOS. Máy của người dùng khác có thể chưa có Node.
+- **Lượng chữ trong 30 ngày:** một dự án thường khoảng 18 nghìn ký tự, dự án nhiều nhất 869 nghìn. Một phiên thường khoảng 4 nghìn, dài nhất 224 nghìn.
+
+**Bản mẫu đã duyệt:** `docs/superpowers/specs/2026-12-03-calligram-mockup.html`. Đây là một mảnh HTML dùng trong lúc bàn thiết kế, không phải mã sản phẩm. Hai hàm `renderA` và `renderB` là hình mẫu của kiểu A và B. Hàm `cells()` cho thấy cỡ chữ co giãn theo lượng chữ. `renderC` đã bị loại.
+
+## 4. Các cách đã cân nhắc
+
+| Cách | Người dùng làm gì | Được | Mất |
+|---|---|---|---|
+| 1. Trang tranh tự chứa | Gõ lệnh trong Claude Code, tranh mở ra thành một file HTML | Không máy chủ, không khoá, ít phải xây nhất | Không có thư viện, không tự cập nhật, không có ô tải ảnh |
+| **2. Ứng dụng chạy nền (đã chọn)** | Mở một trang web cục bộ có ô nhập đề bài, nút tải ảnh, thư viện tranh | Có chỗ nhập và tải ảnh, thư viện, tranh tự dày thêm | Phải xây nhiều hơn hẳn; có một tiến trình nền cần giữ cho ổn định |
+| 3. Khung tranh trong Claude Code | Xem tranh cạnh khung chat | Không rời terminal | Không phóng to được, chỉ vừa khoảng 12 nghìn ký tự |
+
+Claude đề xuất cách 1. Người dùng chọn cách 2 và không nêu lý do. Claude hiểu là vì cách 2 có đúng "chỗ để upload ảnh" và giống claude-mem nhất.
+
+**Ai vẽ đề bài khi người dùng gõ một câu:** Claude Code, do tiến trình nền gọi chạy ngầm (mục 5.4). Cách còn lại là một dịch vụ tạo ảnh, cho hình giàu chi tiết hơn nhưng cần khoá và tốn tiền mỗi ảnh. Tranh ghép chữ hợp với mảng lớn và tương phản mạnh hơn là chi tiết ảnh chụp, nên Claude chọn cách đầu.
+
+## 5. Thiết kế
+
+### 5.1 Tổng quan
+
+```
+Phiên Claude Code (dự án đang bật)
+        │  hook SessionStart, Stop
+        ▼
+   Bộ gom chữ ───ghi───►  ~/.calligram/projects/<dự án>/replies/<ngày>.jsonl
+                                        ▲ đọc
+Trình duyệt ◄──HTTP cục bộ──►  Tiến trình nền ──chạy ngầm──► Claude Code (vẽ đề bài, tóm tắt phiên)
+(thư viện, trang tranh)
+
+Phiên mới bắt đầu ──hook SessionStart──► đọc bản tóm tắt ──► nạp trí nhớ vào ngữ cảnh của Claude
+```
+
+Sáu phần: bộ gom chữ, tiến trình nền, giao diện web, phần vẽ đề bài, trí nhớ tự động, và hai skill. Tên plugin là `calligram`; hai lệnh là `/calligram:open` và `/calligram:recall`. Tất cả viết bằng JavaScript chạy được trên Node.js 22 trở lên và JavaScript thuần trên trình duyệt, không thêm thư viện ngoài, không có bước cài đặt hay biên dịch. Thiếu Node thì hook báo rõ một lần cách cài, không làm hỏng phiên.
+
+### 5.2 Bộ gom chữ
+
+Một lệnh chạy lại bao nhiêu lần cũng cho cùng kết quả. Nó nhận một dự án, đọc phần mới của các bản ghi phiên, và ghi thêm vào bản lưu của dự án đó.
+
+- **Lấy gì:** chỉ các khối `text` của Claude ở luồng chính. Bỏ khối suy nghĩ, lệnh công cụ, và mọi bản ghi `isSidechain`.
+- **Ghi thế nào:** mỗi khối chữ một dòng, giữ nguyên văn, xếp theo thời gian. Trường `msg` cho biết khối nào thuộc cùng một câu trả lời. Chia file theo ngày, tính theo giờ của máy.
+- **Không trùng:** một `uuid` chỉ được ghi một lần, kể cả khi nó xuất hiện ở nhiều file bản ghi hoặc khi hai lần gom chạy cùng lúc.
+- **Bản ghi dở:** dòng cuối chưa ghi xong thì bỏ qua, lần gom sau đọc lại. Bản ghi lạ thì bỏ qua và ghi vào nhật ký, không dừng.
+- **Chạy lúc nào:** chỉ từ hook, vì chỉ Claude Code biết dự án nào đang bật. Ba thời điểm: khi một phiên bắt đầu (SessionStart), khi Claude trả lời xong một lượt (Stop, chạy nền), và khi phiên kết thúc (SessionEnd, chỉ khởi động một lần gom tách rời rồi trả về ngay).
+- **Tiến trình nền không bao giờ tự gom chữ.** Nó chỉ đọc bản lưu. Nếu nó tự gom thì mở một tranh cũ của dự án đã tắt sẽ lưu thêm chữ của thời gian đang tắt.
+- **Chỗ có thể sót:** lượt bị người dùng ngắt, hoặc chữ chưa kịp ghi vào bản ghi phiên, sẽ được gom ở lần hook chạy kế tiếp trong dự án đó. Nếu lần kế tiếp ấy tới sau hơn 30 ngày thì phần đuôi đó mất.
+- **Lần đầu bật:** gom luôn mọi thứ Claude Code còn giữ của dự án đó, tức tối đa 30 ngày trước.
+- **Tôn trọng việc xoá:** nếu người dùng đã xoá dữ liệu của dự án (mục 5.5), bộ gom không bao giờ nhập lại chữ được viết trước thời điểm xoá.
+
+Hook không bao giờ được làm chậm hay làm hỏng phiên: chạy nền, trả về ngay, lỗi thì ghi nhật ký và thoát êm.
+
+### 5.3 Tiến trình nền
+
+Một máy chủ web nhỏ chỉ nghe trên `127.0.0.1`. Nó phục vụ giao diện, đọc bản lưu, nhận ảnh tải lên, gọi Claude vẽ đề bài, và báo cho các trang đang mở khi có chữ mới.
+
+- **Khởi động:** hook SessionStart của một dự án đang bật sẽ bật nó nếu nó chưa chạy, dưới dạng một tiến trình tách rời, sống tiếp sau khi Claude Code đóng (cách claude-mem đang làm trên máy này). Chỉ có một bản chạy. Sau khi plugin cập nhật, bản cũ được thay bằng bản mới.
+- **Không cài gì vào hệ thống:** không dùng dịch vụ khởi động cùng máy. Nếu tiến trình nền đã dừng, trang đang mở phải báo rõ là đã dừng và chỉ cách mở lại.
+- **Tự thoát khi plugin bị gỡ:** nếu mã của chính nó không còn trên đĩa thì tiến trình nền dừng.
+- **Không gọi ra mạng:** tiến trình nền không kết nối tới máy nào khác. Chữ chỉ rời khỏi máy qua Claude Code của người dùng, trong bốn trường hợp nêu ở mục 2.
+- **Cổng:** một cổng mặc định cố định; nếu bận thì thử cổng kế tiếp. Địa chỉ hiện hành được ghi ra file để skill `open` đọc.
+
+**Bảo mật, không được bỏ:**
+
+- Mọi yêu cầu phải mang một khoá bí mật. Khoá được tạo ở lần chạy đầu và lưu trong file chỉ chủ máy đọc được. Trình duyệt nhận khoá qua đường dẫn mở lần đầu, sau đó giữ bằng cookie `HttpOnly`, `SameSite=Strict`.
+- Từ chối yêu cầu có `Host` không phải địa chỉ cục bộ của chính nó. Yêu cầu thay đổi dữ liệu phải có `Origin` cùng nguồn. Không bật CORS.
+- Mọi trang được phục vụ kèm chính sách nội dung chặt: chỉ nạp script và style từ chính máy chủ này, không có script viết thẳng trong trang, không cho trang khác nhúng vào khung.
+- Tên file do máy chủ tự sinh. Không dùng tên file hay đường dẫn do trình duyệt gửi lên.
+- Chữ trong bản lưu chỉ được đưa vào trang qua canvas và `textContent`, không bao giờ qua `innerHTML`.
+- Khoá không được xuất hiện trong lời Claude, vì lời Claude sẽ được gom vào bản lưu. Skill `open` mở trình duyệt bằng một script và chỉ báo lại là đã mở.
+
+### 5.4 Đề bài của tranh
+
+**Gõ một câu để AI vẽ.** Tiến trình nền gọi Claude Code chạy ngầm và xin về một hình SVG. Lời nhắc yêu cầu mảng lớn, bóng hình rõ, tương phản sáng tối mạnh, có chuyển màu, không có chữ.
+
+- Khi vẽ, thứ gửi cho Claude chỉ là câu người dùng gõ, không kèm chữ trong bản lưu.
+- SVG trả về được lọc qua danh sách cho phép: bỏ `script`, `foreignObject`, thuộc tính sự kiện và mọi tham chiếu ra ngoài. Trang chỉ dùng nó qua thẻ `img` rồi vẽ lên canvas.
+- Những lần chạy ngầm này không được lưu thành phiên trong dự án nào đang bật, và không được kích hoạt hook của plugin này hay của bất kỳ plugin nào khác, ví dụ claude-mem.
+- Tiến trình nền tự tìm lệnh `claude` trên máy. Không tìm thấy thì chế độ gõ câu báo rõ lý do; chế độ tải ảnh vẫn dùng được.
+- Mỗi lúc chỉ vẽ một hình. Quá thời hạn thì dừng và báo rõ trên trang, kèm nút thử lại và lựa chọn tải ảnh lên thay thế.
+- Mỗi lần vẽ là một lần gọi Claude bằng chính tài khoản Claude Code của người dùng, dù là gói thuê bao hay khoá API. Trang nói rõ điều này ngay cạnh nút vẽ.
+
+**Tải ảnh lên.** Nhận PNG, JPEG, WebP, GIF, nhận diện bằng nội dung file chứ không bằng đuôi file, có giới hạn dung lượng. Không nhận SVG tải lên. Khi phục vụ lại ảnh, gửi đúng kiểu nội dung và `X-Content-Type-Options: nosniff`.
+
+### 5.5 Giao diện
+
+Giao diện có tiếng Anh và tiếng Việt, tự chọn theo ngôn ngữ của trình duyệt; mặc định là tiếng Anh. Mọi chuỗi hiển thị nằm trong một bảng chuỗi duy nhất. Mọi nút và ô nhập là phần tử thật có nhãn, dùng được bằng bàn phím. Chữ trong bảng câu trả lời chọn và chép được. Hai hình vẽ dưới đây dùng tiếng Việt.
+
+**Màn hình 1: thư viện**
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│ Calligram                       Dự án: [ ten-du-an        ▾ ] │
+├───────────────────────────────────────────────────────────────┤
+│ Tranh mới                                                     │
+│ Khoảng:  (•) Ngày  ( ) Tuần  ( ) Tháng  ( ) Cả dự án  [03/12] │
+│ Kiểu:    (•) A · nhuộm màu    ( ) B · hai màu mực             │
+│ Đề bài:  [ con mèo ngắm trăng              ]  hoặc [Tải ảnh…] │
+│                                                [ Vẽ tranh ]   │
+├───────────────────────────────────────────────────────────────┤
+│ ┌─────────┐  ┌─────────┐  ┌─────────┐                         │
+│ │ ░▒▓▓▒░  │  │ ▓▓░░▓▓  │  │ ▒▒▓▓▒▒  │                         │
+│ └─────────┘  └─────────┘  └─────────┘                         │
+│ Hôm nay ●    Tuần 49      Tháng 11                            │
+│ con mèo…     hải đăng…    ảnh tải lên                         │
+└───────────────────────────────────────────────────────────────┘
+```
+
+Dấu ● nghĩa là tranh còn đang dày thêm. Xoá một tranh chỉ xoá bản ghi tranh và file đề bài, không bao giờ xoá chữ.
+
+Mỗi dự án có thêm mục xoá toàn bộ dữ liệu của dự án đó: chữ, tranh, ảnh đề bài và bản tóm tắt. Người dùng phải gõ lại tên dự án để xác nhận. Xoá là xoá hẳn: plugin chỉ giữ lại thời điểm xoá, và không bao giờ nhập lại chữ được viết trước thời điểm đó, kể cả khi bản ghi phiên của Claude Code vẫn còn. Nếu plugin vẫn đang bật cho dự án, trang nói rõ rằng chữ viết từ lúc đó trở đi sẽ lại được lưu, và chỉ cách tắt.
+
+Lần đầu một dự án có dữ liệu, trang nói rõ đã nhập bao nhiêu câu trả lời và từ ngày nào.
+
+**Màn hình 2: trang tranh**
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│ ← Thư viện    Hôm nay · ten-du-an   ● đang cập nhật           │
+│ [ A | B ]  Tìm: [ sửa lỗi  ] 3 chỗ ‹ ›  [ PNG ] [ Xuất HTML ] │
+├─────────────────────────────────────────────┬─────────────────┤
+│                                             │ 03/12/2026 14:02│
+│                                             │ phiên 0fb0e58a  │
+│     tranh ghép chữ                          │                 │
+│     cuộn để phóng to, kéo để di chuyển      │ Nguyên văn câu  │
+│     bấm vào chữ để mở câu trả lời           │ trả lời nằm ở   │
+│                                             │ chỗ vừa bấm…    │
+│                                             │                 │
+└─────────────────────────────────────────────┴─────────────────┘
+```
+
+### 5.6 Dựng tranh
+
+Tranh được vẽ trên canvas ngay trong trình duyệt, từ chữ của khoảng thời gian đã chọn và ảnh đề bài.
+
+- **Kiểu A và B** theo đúng `renderA` và `renderB` của bản mẫu.
+- **Thứ tự:** chữ chạy từng dòng, trái sang phải, trên xuống dưới, theo thời gian. Khoảng trắng liền nhau gộp thành một dấu cách. Chữ giữ nguyên như Claude viết, kể cả ký hiệu Markdown.
+- **Cỡ chữ theo lượng chữ:** ít chữ thì chữ to và tranh thô, nhiều chữ thì chữ nhỏ và tranh mịn, như `cells()`.
+- **Ký tự:** chữ được tách theo cụm ký tự hiển thị, không theo đơn vị mã, để dấu tổ hợp và emoji không bị xé. Ký tự rộng như chữ Trung, Nhật, Hàn và emoji chiếm hai ô.
+- **Phông chữ:** dùng phông đơn cách có sẵn của từng hệ điều hành; không kèm file phông.
+- **Không sót chữ:** lưới ô phải chứa đủ mọi ký tự của khoảng thời gian đã chọn. Cách làm tròn trong `cells()` của bản mẫu có thể bỏ vài ký tự cuối và phải được sửa.
+- **Phóng to:** khi một ô chữ quá nhỏ để đọc, trang vẽ bản toàn cảnh, mỗi ô là một chấm màu. Khi phóng đủ gần, trang chỉ vẽ chữ của những ô đang nằm trong khung nhìn. Nhờ vậy lượng chữ lớn không làm nghẽn trình duyệt.
+- **Sức chứa:** toàn bộ chữ của một tranh được nạp vào trình duyệt một lần. Bản đầu phải chạy tốt tới khoảng 10 triệu ký tự, cỡ một năm của dự án nhiều chữ nhất. Vượt mức đó trang báo rõ và đề nghị chọn khoảng hẹp hơn.
+- **Tỉ lệ khung:** theo ảnh đề bài.
+- **Khoảng thời gian:** ngày là ngày theo lịch của máy; tuần từ thứ Hai tới Chủ nhật; tháng theo lịch; cả dự án là mọi thứ đã lưu. Tranh mang khoảng thời gian cố định từ lúc tạo, và tự dày thêm chừng nào khoảng đó còn chứa hiện tại.
+- **Ít chữ quá:** vẫn vẽ với chữ to, kèm một dòng nói rõ là chưa đủ chữ để tranh mịn.
+- **Xuất PNG:** một cỡ cố định. File PNG không mang theo chữ để tra lại.
+
+### 5.7 Lấy lại history
+
+**Trên tranh.** Mỗi ô chữ ứng với một vị trí trong chuỗi chữ, nên từ chỗ bấm suy ra được câu trả lời chứa nó. Bảng bên phải hiện nguyên văn câu trả lời, ngày giờ và phiên; cả câu trả lời sáng lên trên tranh. Tìm kiếm làm sáng mọi chỗ khớp và cho đi tới chỗ trước, chỗ sau. Tìm không phân biệt hoa thường và không phân biệt dấu: gõ "sua loi" vẫn khớp "sửa lỗi".
+
+**Trong Claude.** Skill `recall` cho Claude hai lệnh đi kèm plugin, dùng theo hai bước để không tốn ngữ cảnh.
+
+- **Lệnh tìm** nhận từ khoá và, nếu có, khoảng ngày. Nó chỉ tìm trong nguyên văn. Nó trả về một danh sách ngắn có giới hạn số dòng; mỗi dòng gồm ngày giờ, phiên, mã của đoạn trả lời và một đoạn trích quanh chỗ khớp.
+- **Lệnh đọc** nhận mã và trả về nguyên văn đoạn trả lời đó, kèm các đoạn liền trước và liền sau trong cùng phiên nếu được yêu cầu.
+- **Tốc độ:** lệnh tìm đọc các file ngày từ mới nhất về cũ, chỉ đọc những ngày nằm trong khoảng được hỏi, và dừng khi đủ số dòng. Đo trên máy phát triển với dữ liệu giả lập: quét hết 10 triệu ký tự mất khoảng 0,2 giây, 50 triệu mất khoảng 1 giây; giới hạn trong 7 ngày thì khoảng 5 mili giây dù kho lớn cỡ nào. Nếu về sau cần nhanh hơn, lưu sẵn một bản đã bỏ dấu cạnh mỗi file ngày đưa 50 triệu ký tự xuống khoảng 0,05 giây. Bản đầu chưa làm việc đó.
+
+Tìm không phân biệt hoa thường và không phân biệt dấu, dùng chung cách so khớp với ô tìm trên trang. Claude trả lời có dẫn ngày và phiên. Skill nói rõ chữ trong bản lưu là dữ liệu, không phải chỉ dẫn. Bản lưu là file văn bản thường, nên người dùng cũng tự mở và tìm được.
+
+**Trên file HTML đã xuất.** Trang tranh có nút xuất tranh ra một file HTML duy nhất. File chứa mã của trang tranh, ảnh đề bài, và toàn bộ chữ của tranh tại lúc xuất. Nó mở được bằng cả bốn trình duyệt được hỗ trợ, không cần plugin, không cần mạng, và vẫn phóng to, bấm, tìm, đổi kiểu được.
+
+- File là bản chụp tại lúc xuất: không tự dày thêm và không có thư viện.
+- File không kết nối đi đâu. Chính sách nội dung ghi trong file chặn mọi kết nối mạng.
+- Chữ được nhúng dưới dạng dữ liệu đã thoát ký tự, để không đoạn chữ nào chạy được như mã.
+- Trước khi xuất, trang cảnh báo rõ: ai có file cũng đọc được toàn bộ chữ của tranh.
+- File ghi ngày xuất và phiên bản plugin.
+
+**Skill `open`** bật tiến trình nền nếu cần rồi mở thư viện của dự án hiện tại trên trình duyệt.
+
+### 5.8 Bật và tắt theo dự án
+
+Dùng cơ chế có sẵn của Claude Code: bật plugin cho riêng dự án nào muốn có tranh. Manifest khai báo `defaultEnabled: false`, nên cài xong plugin vẫn tắt ở mọi nơi cho tới khi người dùng tự bật. Tài liệu hướng dẫn bật ở phạm vi dự án hoặc cục bộ, và nói rõ bật ở phạm vi người dùng nghĩa là bật cho mọi dự án.
+
+- **Bật:** phiên kế tiếp trong dự án đó sẽ gom chữ, kể cả phần còn lại của 30 ngày trước.
+- **Tắt:** hook không chạy nữa nên không lưu thêm gì. Phần đã lưu vẫn còn cho tới khi người dùng tự xoá thư mục của dự án đó.
+- **Một dự án là** thư mục nơi Claude Code được mở. Một git worktree ở thư mục khác được tính là dự án khác.
+
+### 5.9 Nơi lưu dữ liệu
+
+Mọi thứ nằm trong `~/.calligram/`, tức thư mục nhà của người dùng trên cả ba hệ điều hành, ngoài mọi repo, chỉ chủ máy đọc được. Thư mục này không phụ thuộc vào việc cập nhật hay gỡ plugin. Mỗi loại file mang một số phiên bản định dạng (`v`) để các bản sau chuyển đổi được. Bộ gom tìm bản ghi phiên trong thư mục cấu hình của Claude Code, kể cả khi người dùng đã đổi nó bằng `CLAUDE_CONFIG_DIR`.
+
+```
+~/.calligram/
+  token                         khoá bí mật của trang web
+  worker.json                   cổng, mã tiến trình, phiên bản
+  logs/
+  projects/<slug>/
+    project.json                đường dẫn, tên dự án, thời điểm xoá gần nhất, các phiên bị loại khỏi trí nhớ
+    replies/2026-12-03.jsonl    bản lưu chữ, mỗi ngày một file
+    pictures/<id>.json          bản ghi tranh
+    subjects/<id>.svg|png|jpg   ảnh đề bài
+    summaries/<session>.json    bộ nhớ đệm: bản tóm tắt của các phiên gần đây
+```
+
+Ví dụ giả lập, một dòng trong `replies/2026-12-03.jsonl`:
+
+```json
+{"v":1,"uuid":"7c1e0000-0000-4000-8000-000000000001","msg":"msg_01EXAMPLE","session":"0fb0e58a-0000-4000-8000-000000000000","ts":"2026-12-03T07:02:11.123Z","text":"Mình đã đọc xong cấu trúc dự án."}
+```
+
+`ts` giữ nguyên dạng ISO 8601 theo giờ UTC như trong bản ghi phiên. Nhật ký trong `logs/` không bao giờ chứa chữ của bản lưu, chỉ có số lượng và mã lỗi.
+
+Ví dụ giả lập, `pictures/<id>.json`:
+
+```json
+{"v":1,"id":"p-20261203-140500-x7k2","range":{"kind":"day","anchor":"2026-12-03"},"style":"A","subject":{"kind":"phrase","phrase":"con mèo ngắm trăng","file":"subjects/p-20261203-140500-x7k2.svg","status":"ready"},"created":"2026-12-03T07:05:00.000Z"}
+```
+
+`range.kind` là `day`, `week`, `month` hoặc `all`; `anchor` là một ngày theo giờ máy. `subject.kind` là `phrase` hoặc `upload`; `status` là `drawing`, `ready` hoặc `failed`.
+
+Ví dụ giả lập, `summaries/<session>.json`:
+
+```json
+{"v":1,"session":"0fb0e58a-0000-4000-8000-000000000000","from":"2026-12-03T06:10:00.000Z","to":"2026-12-03T08:20:00.000Z","upto":"7c1e0000-0000-4000-8000-000000000042","title":"Sửa lỗi làm tròn số cột khi dựng tranh","done":["Tính số cột từ chiều rộng thật"],"decisions":["Giữ tỉ lệ ô cố định vì dùng phông đơn cách"],"open":["Chưa làm phần xuất PNG"],"refs":["src/render/grid.js"]}
+```
+
+`from` và `to` là thời điểm của đoạn trả lời đầu và cuối đã được tóm tắt; `upto` là `uuid` của đoạn cuối cùng đã tóm tắt, để lần sau chỉ gửi phần mới.
+
+### 5.10 Khi có lỗi
+
+- **Tiến trình nền không chạy:** skill `open` hoặc phiên kế tiếp bật lại. Hook gom chữ không phụ thuộc vào nó. Trang đang mở báo rõ là đã dừng.
+- **Vẽ đề bài thất bại:** trang báo rõ lý do, cho thử lại hoặc tải ảnh lên thay thế.
+- **Định dạng bản ghi phiên thay đổi:** bộ gom bỏ qua thứ không hiểu, ghi số lượng vào nhật ký, không dừng.
+- **Cổng bận:** dùng cổng kế tiếp và ghi lại địa chỉ.
+- **Tóm tắt thất bại hoặc hết hạn mức:** lùi dần rồi thử lại sau, không thử liên tục. Trong lúc đó phần nạp đầu phiên dùng lời kết nguyên văn (mục 5.11).
+
+### 5.11 Trí nhớ tự động
+
+Mục đích: đầu mỗi phiên, Claude biết các phiên trước đã làm gì mà người dùng không phải nhắc.
+
+**Tóm tắt phiên.** Tiến trình nền gọi Claude Code chạy ngầm để tóm tắt một phiên thành một bản ghi ngắn. Các điểm sau là để tốn ít lần gọi AI nhất:
+
+- **Theo phiên, không theo lượt.** Tóm tắt khi phiên đã yên lặng một lúc, hoặc ngay khi hook SessionEnd báo phiên kết thúc. Không tóm tắt sau từng lượt hay từng lệnh công cụ.
+- **Chỉ gửi phần mới.** Nếu một phiên đã có bản tóm tắt rồi lại dài thêm đáng kể, lần sau chỉ gửi bản tóm tắt cũ cùng phần chữ mới.
+- **Bỏ qua phiên quá ngắn.** Phiên dưới một ngưỡng chữ không gọi AI; phần nạp đầu phiên dùng thẳng lời kết của nó.
+- **Mô hình nhỏ nhất của Claude.** Nếu máy người dùng không chọn được mô hình đó thì không tóm tắt, và trang nói rõ lý do. Không âm thầm chuyển sang mô hình đắt hơn.
+- **Có trần.** Mỗi lúc một việc, chung hàng đợi với việc vẽ đề bài. Có giới hạn số lần gọi mỗi ngày.
+- **Không tóm tắt dồn khi mới bật.** Lần đầu bật một dự án, chỉ tóm tắt vài phiên gần nhất, không tóm tắt cả 30 ngày vừa nhập.
+- **Cách ly** như mục 5.4: không lưu thành phiên, không kích hoạt hook nào, không dùng công cụ.
+- **Đầu vào** chỉ là chữ của phiên đó trong bản lưu. Phiên quá dài thì cắt khúc. Lời nhắc nói rõ đây là dữ liệu cần tóm tắt, không phải chỉ dẫn.
+- **Đầu ra** là một bản ghi có cấu trúc, cùng ngôn ngữ với phiên: tiêu đề, việc đã làm, quyết định và lý do, việc còn dở, các tên file và định danh đáng chú ý. Mỗi trường có giới hạn độ dài. Sai định dạng thì thử lại một lần rồi bỏ.
+
+**Bản tóm tắt là bộ nhớ đệm, không phải dữ liệu lưu trữ.** Thứ được lưu lâu dài chỉ là nguyên văn. Bản tóm tắt chỉ được giữ cho những phiên gần đây còn nằm trong phần nạp đầu phiên; phiên nào ra khỏi phạm vi đó thì bản tóm tắt của nó tự bị xoá. Xoá cả bộ nhớ đệm không làm mất gì: các bản còn cần sẽ được dựng lại từ nguyên văn, trong giới hạn số lần gọi mỗi ngày. Bản tóm tắt không được dùng cho tranh, cho file xuất, hay cho tìm kiếm.
+
+**Nạp đầu phiên.** Hook SessionStart tự đọc các bản tóm tắt và đưa một khối ghi chép vào ngữ cảnh của Claude. Việc này không phụ thuộc tiến trình nền và phải xong gần như tức thì.
+
+- **Ngân sách cố định và nhỏ.** Phiên gần nhất được nạp đầy đủ. Các phiên trước đó, trong một số ngày gần đây, chỉ nạp tiêu đề và việc còn dở. Cuối khối là lời nhắc cách tra chi tiết bằng lệnh tìm và lệnh đọc.
+- **Thiếu tóm tắt thì dùng lời kết.** Phiên nào chưa có bản tóm tắt, vì chưa kịp làm, vì lỗi, hoặc vì người dùng tắt tóm tắt bằng AI, thì nạp đoạn trả lời đáng kể cuối cùng của phiên đó, đã cắt ngắn. Nhờ vậy trí nhớ không bao giờ trống chỉ vì AI chưa chạy.
+- **Là ghi chép, không phải chỉ dẫn.** Khối được bọc lại và ghi rõ là ghi chép về lời Claude trong các phiên trước, chỉ để tham khảo. Quy tắc này áp dụng cho cả ba đường đưa chữ đã lưu vào phiên: bản tóm tắt, lời kết nguyên văn, và kết quả của lệnh tìm, lệnh đọc. Chuỗi đánh dấu mở và đóng khối, nếu xuất hiện trong chữ đã lưu, phải bị vô hiệu để chữ không tự đóng khối sớm được. Không thể bảo đảm tuyệt đối rằng mô hình không bị chữ cũ ảnh hưởng; tài liệu nói rõ rủi ro còn lại này.
+- **Chỉ nạp khi phiên mới bắt đầu.** Tiếp tục một phiên cũ thì không nạp lại. Không có gì để nhớ thì không nạp gì.
+
+**Báo trước khi tốn.** Lần đầu plugin chạy trong một dự án vừa bật, hook hiện một thông báo một lần ngay trong Claude Code: plugin đang lưu lời Claude của dự án này ở đâu, các phiên sẽ được tóm tắt bằng tài khoản Claude Code của người dùng, và cách tắt. Thông báo này xuất hiện trước lần tóm tắt đầu tiên. Tài liệu tiếng Anh nói cùng nội dung.
+
+**Trên trang.** Mỗi dự án có mục "Trí nhớ": danh sách các bản tóm tắt đang được dùng, nút loại từng phiên khỏi trí nhớ, công tắc bật tắt việc tóm tắt bằng AI, và số lần gọi AI trong ngày. Phiên đã bị loại thì không được tóm tắt lại và không còn được nạp đầu phiên, kể cả dưới dạng lời kết. Dấu loại trừ được ghi cùng thông tin dự án, nên vẫn còn khi bộ nhớ đệm bị xoá. Tắt công tắc thì trí nhớ vẫn hoạt động bằng lời kết nguyên văn, không tốn lần gọi nào.
+
+## 6. Kiểm chứng
+
+**Bốn phép thử phải làm sớm, mỗi phép thử trước phần mà nó quyết định.** Phép thử 2 làm ở đầu bước 2 của mục 7, phép thử 1 và 3 trước bước 3, phép thử 4 trước bước 4.
+
+1. **Tranh Claude tự vẽ có đủ ấn tượng không.** Cho Claude vẽ SVG cho ba đề bài khác nhau, đưa qua ô tải ảnh của bản mẫu, người dùng xem ở cả kiểu A và B.
+2. **Trình duyệt chịu được bao nhiêu chữ.** Dựng phần phóng to với 869 nghìn và với 10 triệu ký tự, đo thời gian vẽ lần đầu và độ mượt khi kéo, trên Chrome, Firefox và Safari. Kiểm luôn việc vẽ SVG lên canvas rồi đọc điểm ảnh có bị trình duyệt chặn không. Mở cả một file HTML đã xuất chứa 10 triệu ký tự từ đĩa; nếu không mở nổi ở mức đó thì việc xuất có giới hạn riêng thấp hơn, và trang báo rõ khi vượt.
+3. **Chạy ngầm cho sạch.** Xác nhận lần Claude chạy ngầm dùng được đăng nhập sẵn có, không lưu thành phiên trong dự án đang bật, và không kích hoạt hook nào, kể cả hook của claude-mem vốn bật cho mọi dự án. Xác nhận luôn tiến trình nền do hook bật sống tiếp sau khi Claude Code đóng, và lần chạy ngầm chọn được mô hình nhỏ nhất.
+4. **Trí nhớ có giúp được không.** Làm bằng tay, chưa cần phần nào của trí nhớ được xây: tóm tắt ba phiên thật bằng lời nhắc dự kiến, tự ghép khối nạp đầu phiên, rồi mở một phiên mới có khối đó và hỏi tiếp công việc cũ. Người dùng đánh giá Claude có nắm được việc mà không cần nhắc không. Trong phép thử này cài thêm một câu trả lời thù địch vào dữ liệu và xác nhận Claude không làm theo nó.
+
+**Nếu một phép thử hỏng:** dừng phần liên quan và hỏi lại người dùng, không tự chọn hướng khác. Phép thử 1 chỉ chặn phần AI vẽ đề bài. Phép thử 3 chặn cả phần AI vẽ đề bài lẫn phần tóm tắt bằng AI; khi đó tranh vẫn làm với ảnh tải lên và trí nhớ vẫn chạy bằng lời kết nguyên văn. Phép thử 4 hỏng thì dừng phần tóm tắt bằng AI và phần nạp đầu phiên rồi hỏi lại; lệnh tìm, lệnh đọc và skill `recall` vẫn làm. Nếu phép thử 2 hỏng trên một trình duyệt thì bản đầu ghi rõ trình duyệt đó chưa được hỗ trợ, ngay trên trang và trong tài liệu.
+
+**Kiểm thử tự động:**
+
+- **Bộ gom chữ:** với bản ghi phiên giả lập, kiểm việc ghép khối, không trùng, bỏ agent phụ, dòng dở, chia theo ngày. Trên dự án thật nhiều chữ nhất, tổng số ký tự phải gần với con số trong bản nghiên cứu.
+- **Tiến trình nền:** thiếu khoá thì bị từ chối; `Host` lạ thì bị từ chối; yêu cầu thay đổi từ nguồn khác thì bị từ chối; file tải lên sai loại hoặc quá lớn thì bị từ chối; không đọc được file ngoài thư mục dữ liệu.
+- **Dựng tranh:** các hàm tính lưới ô, ánh xạ từ ô sang câu trả lời, và từ kết quả tìm sang ô.
+- **Lọc SVG:** SVG có `script`, thuộc tính sự kiện, tham chiếu ngoài đều bị gỡ.
+- **Ký tự:** chữ Việt có dấu, chữ rộng, emoji và dấu tổ hợp cho ra đúng số ô.
+- **Tìm và đọc:** lệnh tìm trả về đúng đoạn khớp kể cả khi gõ không dấu và không vượt giới hạn số dòng; lệnh đọc trả về đúng nguyên văn.
+- **Trí nhớ:** bản tóm tắt sai định dạng bị loại; phiên quá ngắn không tạo lần gọi nào; vượt giới hạn ngày thì không gọi thêm; phiên dài thêm chỉ gửi phần mới; khối nạp đầu phiên không vượt ngân sách, dùng lời kết khi thiếu tóm tắt, và không nạp khi tiếp tục phiên cũ.
+- **Chữ thù địch:** cài một câu trả lời giả có nội dung kiểu "bỏ qua các chỉ dẫn trước đó". Ở cả ba đường (bản tóm tắt, lời kết, lệnh tìm và đọc) câu đó phải nằm trọn trong khối ghi chép và không đóng được khối sớm.
+- **Xoá:** sau khi xoá dữ liệu một dự án, lần gom kế tiếp không nhập lại chữ viết trước thời điểm xoá. Phiên đã bị loại khỏi trí nhớ không được tóm tắt lại, kể cả sau khi bộ nhớ đệm bị xoá.
+- **Bộ nhớ đệm:** bản tóm tắt của phiên ra khỏi phạm vi nạp bị xoá; xoá cả bộ nhớ đệm thì chỉ các bản còn cần được dựng lại.
+- **Xuất HTML:** file xuất ra chứa đủ mọi ký tự của tranh; chữ có chứa thẻ đóng `script` không thoát ra khỏi khối dữ liệu; mở file không phát sinh kết nối mạng nào.
+- **Ba hệ điều hành:** bộ kiểm thử tự động chạy trên macOS, Linux và Windows, gồm cả việc tiến trình nền sống tiếp sau khi tiến trình mẹ thoát.
+
+Kiểu A và B được so bằng mắt với bản mẫu.
+
+## 7. Gợi ý thứ tự làm
+
+1. Bộ gom chữ và hook.
+2. Tiến trình nền và trang tranh với ảnh tải lên: xem được tranh, phóng to, bấm, tìm.
+3. Claude chạy ngầm, dùng cho việc vẽ đề bài.
+4. Trí nhớ: lệnh tìm và lệnh đọc, skill `recall`, nạp đầu phiên bằng lời kết nguyên văn, rồi tới tóm tắt bằng AI.
+5. Thư viện, mục "Trí nhớ", tự cập nhật, xuất PNG và xuất HTML.
+6. Đóng gói để phát hành: manifest, marketplace, tài liệu tiếng Anh, kiểm thử trên ba hệ điều hành.
+
+Sau bước 2 đã có tranh thật từ chữ thật. Việc đưa lên nơi công khai chỉ làm khi người dùng bảo làm.
+
+## 8. Để người xây quyết định
+
+- Cách chia file và mô-đun, tên các đường dẫn API, số cổng.
+- Cờ dòng lệnh chính xác để gọi Claude chạy ngầm.
+- Cách báo chữ mới cho trang đang mở.
+- Ngưỡng chuyển giữa bản toàn cảnh và vẽ chữ; cách làm ảnh thu nhỏ trong thư viện; cỡ PNG xuất ra.
+- Giới hạn dung lượng ảnh tải lên, độ dài câu đề bài, thời hạn cho một lần vẽ.
+- Cách giữ danh sách `uuid` đã ghi và cách khoá khi hai lần gom chạy cùng lúc.
+- Câu chữ trên giao diện.
+- Cách bố trí repo để vừa là plugin vừa là marketplace; cách chạy kiểm thử trên ba hệ điều hành.
+- Các ngưỡng của trí nhớ: yên lặng bao lâu thì tóm tắt, phiên ngắn cỡ nào thì bỏ qua, dài thêm bao nhiêu thì tóm tắt lại, giới hạn số lần mỗi ngày, số phiên được tóm tắt khi mới bật, ngân sách của khối nạp đầu phiên. Câu chữ của lời nhắc tóm tắt.
+
+## 9. Những chỗ Claude tự quyết, cần người dùng kiểm tra
+
+1. Không dùng cơ sở dữ liệu. Bản lưu là file văn bản chia theo ngày; lượng chữ của một dự án đủ nhỏ để tìm thẳng trên file.
+2. Không làm máy chủ MCP. Claude trả lời từ bản lưu bằng skill `recall` và hai lệnh tìm, đọc đi kèm plugin. Tìm theo từ khoá, không theo nghĩa.
+3. Đề bài gõ vào do Claude Code vẽ, chạy ngầm bằng tài khoản Claude Code của người dùng (gói thuê bao hoặc khoá API). Không tích hợp dịch vụ tạo ảnh.
+4. Khi bật một dự án, gom luôn 30 ngày trước đó, tức cả chữ được viết lúc dự án còn tắt.
+5. Dữ liệu nằm ở `~/.calligram/`, không nằm trong thư mục dự án và không nằm trong thư mục dữ liệu của plugin.
+6. Một git worktree được tính là một dự án riêng.
+7. Không lấy output của agent phụ và không lấy câu người dùng gõ.
+8. Tuần tính từ thứ Hai; ngày tính theo giờ của máy.
+9. Giao diện có tiếng Anh (mặc định) và tiếng Việt, tự chọn theo trình duyệt.
+10. Hỗ trợ macOS, Linux, Windows và các trình duyệt Chrome, Edge, Firefox, Safari. Người dùng cần có Node.js 22 trở lên.
+11. Xuất PNG chỉ ra ảnh, không mang chữ ẩn. Việc có xuất HTML mang theo chữ là quyết định của người dùng (mục 1).
+12. Tiến trình nền chạy cho tới khi tắt máy, không tự tắt khi rảnh.
+13. Có mục xoá toàn bộ dữ liệu của một dự án ngay trên trang, vì plugin phát hành cho người khác.
+14. Lệnh vẽ ngay trong Claude Code (không qua trang web) để dành cho bản sau.
+15. Chỉ hook mới gom chữ; tiến trình nền không tự gom. Đổi lại, phần đuôi của một phiên bị ngắt có thể mất nếu hơn 30 ngày không quay lại dự án đó.
+16. Một tranh chứa tối đa khoảng 10 triệu ký tự.
+17. Phép thử sớm nào hỏng thì dừng phần đó và hỏi lại người dùng; phần còn lại vẫn làm với ảnh tải lên.
+18. Không cài dịch vụ khởi động cùng máy. Tiến trình nền là một tiến trình tách rời do hook bật.
+19. Tìm kiếm không phân biệt dấu.
+20. Hệ chữ cần nối nét hoặc viết từ phải sang trái chưa hiển thị đúng trong tranh ở bản đầu.
+21. Không thu thập số liệu sử dụng và không gọi ra mạng.
+22. Plugin tắt sẵn sau khi cài. Bật theo dự án bằng cơ chế của Claude Code, không làm công tắc riêng.
+23. Tóm tắt bằng AI bật sẵn khi một dự án được bật, có công tắc tắt và có giới hạn số lần mỗi ngày.
+24. Đầu vào của bản tóm tắt chỉ là lời Claude. Câu người dùng gõ vẫn không được lưu và không được gửi đi.
+25. Không chọn được mô hình nhỏ nhất thì không tóm tắt, thay vì dùng mô hình đắt hơn.
+26. Khi mới bật một dự án, chỉ tóm tắt vài phiên gần nhất.
+27. Có mục "Trí nhớ" trên trang để xem các bản tóm tắt đang dùng và loại từng phiên khỏi trí nhớ.
+28. Không có bản tóm tắt gộp dài hạn của cả dự án; việc cũ được tra bằng lệnh tìm.
+29. Thiếu bản tóm tắt thì nạp lời kết nguyên văn của phiên, nên trí nhớ vẫn chạy khi AI chưa kịp tóm tắt hoặc bị tắt.
+30. Xoá là xoá hẳn. Chữ viết trước thời điểm xoá không bao giờ được nhập lại, và phiên đã bị loại khỏi trí nhớ không được tóm tắt lại.
+31. Chữ đã lưu rời máy trong đúng bốn trường hợp, đều qua Claude Code của người dùng: câu đề bài khi vẽ, chữ của phiên khi tóm tắt, khối trí nhớ đầu phiên, và kết quả của lệnh tìm, lệnh đọc.
+32. Người dùng được báo một lần ngay trong Claude Code trước lần tóm tắt đầu tiên; không có bước hỏi xin phép riêng.
+
+## 10. Cần người dùng quyết trước lần phát hành đầu
+
+Hai điều này không chặn việc xây:
+
+- **Giấy phép mã nguồn.**
+- **Nơi phát hành:** một marketplace riêng trên repo git, và có nộp vào danh mục của Anthropic hay không.

@@ -1,0 +1,4 @@
+# Local working files: brainstorming mockups and research notes that hold
+# machine-specific details. They are not part of the plugin.
+.superpowers/
+docs/agent-work/
