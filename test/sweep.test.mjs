@@ -289,3 +289,30 @@ test('archive and state are owner-only on POSIX', { skip: process.platform === '
   const p = projectPaths(sb.home, slug(sb));
   for (const x of [sb.home, path.join(sb.home, 'folders'), p.dir, p.replies, path.join(p.replies, readdirSync(p.replies)[0]), p.projectJson]) assert.equal(statSync(x).mode & 0o077, 0, x);
 });
+
+test('a transcript folder shared with another start directory: foreign sessions are not archived and not reopened', async (t) => {
+  const sb = T(t);
+  const other = path.join(sb.root, 'work', 'plain_');
+  mkdirSync(other, { recursive: true });
+  const mineF = writeTranscript(sb, FOLDER, 's1', [rec(1, 'mine', { cwd: sb.cwd })]);
+  const foreignF = writeTranscript(sb, FOLDER, 's2', [rec(2, 'foreign', { cwd: other })]);
+  const r1 = await run(sb);
+  assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.text), ['mine']);
+  assert.equal(r1.stats.foreignStart, 1);
+  const cur = loadCursors(projectPaths(sb.home, slug(sb)));
+  assert.equal(cur[`${FOLDER}/s2.jsonl`].foreign, true);
+  assert.equal(cur[`${FOLDER}/s1.jsonl`].startOk, true);
+  rmSync(foreignF); writeFileSync(foreignF, ''); // would be archived if it were read again
+  appendTranscript(foreignF, [rec(3, 'foreign again', { cwd: sb.cwd })]);
+  appendTranscript(mineF, [rec(4, 'mine two', { cwd: sb.cwd })]);
+  const r2 = await run(sb);
+  assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.text), ['mine', 'mine two']);
+  assert.equal(r2.stats.foreignStart, 0);
+});
+test('a transcript without any cwd is still archived and not marked', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'no cwd')]);
+  await run(sb);
+  assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.text), ['no cwd']);
+  assert.equal(loadCursors(projectPaths(sb.home, slug(sb)))[`${FOLDER}/s1.jsonl`].startOk, undefined);
+});
