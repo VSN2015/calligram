@@ -333,3 +333,14 @@ test('a data root that is a regular file is unsafe: nothing is written', async (
   assert.equal(readFileSync(sb.home, 'utf8'), 'x');
   assert.equal(ensurePrivateRoot(sb.home), false);
 });
+
+test('a line that makes processing throw is counted invalid and does not stall the rest of the file', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'before'), asst({ uuid: 'ux', ts: '+275760-09-13T00:00:00.000Z', text: 'edge' }), rec(3, 'after')]);
+  const r = await run(sb);
+  assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.text), ['before', 'after']);
+  assert.equal(r.stats.invalid, 1);
+  assert.match(readLogs(sb), /"event":"line_failed".*"code":"RangeError"/);
+  const r2 = await run(sb);
+  assert.equal(r2.stats.invalid, 0); // the cursor moved past the bad line
+});
