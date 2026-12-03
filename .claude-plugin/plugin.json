@@ -1,0 +1,6 @@
+{
+  "name": "calligram",
+  "version": "0.1.0",
+  "description": "Archives Claude's visible replies per project so they can be drawn later.",
+  "defaultEnabled": false
+}
