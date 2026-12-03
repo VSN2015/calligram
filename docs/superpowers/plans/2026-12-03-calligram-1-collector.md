@@ -2038,3 +2038,23 @@ If `source: "./calligram"` is rejected, adjust the temporary manifest only; repo
   4. **Never enabled.** In an unrelated `mkdir "$S/other"` (not a repo, plugin never enabled there), start a session. Expected: nothing is archived, no notice appears, `projects/` and `folders/` are unchanged (counts only).
 
   Also confirm in step 1 that `systemMessage` renders on SessionStart and Stop, and that the detached sweep survives Claude Code exiting (the archive line exists after exit). Report each expectation that fails; do not change code. A failure of check 2 or 3 means the on/off design has to go back to the user. Clean up: `claude plugin uninstall calligram@calligram-dev --scope local`, `claude plugin marketplace remove calligram-dev`, `git -C "$S/repo" worktree remove --force "$S/wt"`, `rm -rf "$S"; unset CALLIGRAM_HOME`.
+
+---
+
+## Amendments after the final review
+
+The whole-branch code review and the security review ran after Task 18. Their fixes were built in one wave (commits 46903f7 to 6b6d51d). Where a task above says otherwise, this section wins.
+
+- **Transcript folders are not unique per directory (Tasks 8 and 14).** Claude Code replaces every character that is not an ASCII letter or digit with `-`, so two directories can share one folder. `resolveBinding` returns the binding's `startDir`; the sweep reads a transcript file only when its first `cwd` equals that start directory (or it has no `cwd` yet), marks it `startOk` in its cursor entry, and marks any other file `{"offset":0,"foreign":true}` and never opens it again. New stat `foreignStart`. Cursor entries are now `{"offset":N}`, `{"offset":N,"startOk":true}` or `{"offset":0,"foreign":true}`.
+- **Data root (Tasks 2, 4, 14 and 16).** A `CALLIGRAM_HOME` that is not an absolute path is ignored. `ensurePrivateRoot(home)` in `lib/fsutil.mjs` creates the root, refuses one that is not a directory owned by the current user (POSIX) and removes group and other permission bits. On refusal the hook does nothing and the sweep returns `unsafe_home`.
+- **`.git` entries (Task 7).** A `.git` or `commondir` entry that is neither a directory nor a regular file of at most 4096 bytes, and a dangling `.git` symlink, are `bad_git_entry`.
+- **Masking (Task 11).** Pattern 2 is `/\bsk-[A-Za-z0-9_-]{32,}/g` plus a digit check. In pattern 17 the value is taken atomically and is at most 4096 characters long; `&` ends a value; `$` is allowed inside a value but not as its first character. Pattern 14 also matches `PGP PRIVATE KEY BLOCK`. Two more known gaps for the docs: a secret-named assignment longer than 4096 characters is not masked, and a password containing `&` is masked only up to it.
+- **Lock (Task 10).** The lock directory is created `0o700` and holds an `owner` token; only the owner removes it on release; no path waits without checking the deadline.
+- **Sweep errors (Task 14).** An exception without a string `code` on one line counts the line as `invalid`, logs `line_failed` and moves on; errors with a string `code` keep the file's old cursor.
+- **Hook (Tasks 16 and 17).** Stdin is decoded once over all bytes; `bin/hook.mjs` ignores stdout errors; a test pins the stdin time limit. Log lines are built as `{ ...fields, ts, event }`, so a caller's field can never replace `ts` or `event`.
+
+Left for later plans (also recorded in the spec):
+
+- Plan 2: show on the web page when the collector has stopped itself because project.json, removed.json, a binding or a `.git` entry is unreadable. Today only a log code records it.
+- Plan 5: deleting a project's data folder by hand while the plugin is on must count as a deletion; today the next sweep re-imports up to 30 days. Plan 5 must hold `state/sweep.lock` for every write it makes.
+- Plan 6 (docs): the masking gaps above and in Task 11; worktrees of a submodule or of a separate-git-dir repo become a second project; a second directory whose transcript folder name collides with a bound one is not captured; Windows was never run.

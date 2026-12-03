@@ -1,5 +1,5 @@
-<h2>Ba cách tô, bốn cỡ tranh</h2>
-<p class="subtitle">Chọn cỡ tranh rồi đổi cách tô để so. Bốn cỡ lấy từ số đo trên máy bạn trong 30 ngày qua: 14 nghìn chữ là một ngày làm việc thường gặp của một dự án, 128 nghìn là một tháng nhiều chữ, 856 nghìn là dự án nhiều chữ nhất, còn 8 triệu là nấc cao nhất của thang độ nét. Ở mọi cỡ và mọi mức phóng, tranh đều được vẽ bằng chữ theo cùng một cách tô. Khi chữ thật quá nhỏ, mỗi chữ trên màn hình đại diện cho một khối chữ thật ở đúng chỗ đó. Bấm "Tới mức đọc được chữ", hoặc cuộn chuột trên tranh và kéo để di chuyển. Chữ ở đây là chữ mẫu lặp lại.</p>
+<h2>Chữ mang màu hay nền mang màu</h2>
+<p class="subtitle">Chọn cỡ tranh rồi đổi cách tô để so. Bốn cỡ lấy từ số đo trên máy bạn trong 30 ngày qua: 14 nghìn chữ là một ngày làm việc thường gặp của một dự án, 128 nghìn là một tháng nhiều chữ, 856 nghìn là dự án nhiều chữ nhất, còn 8 triệu là nấc cao nhất của thang độ nét. Ở kiểu "Ô màu" có thêm thanh kéo "Độ đậm nền ô": ở 100% nền ô mang gần hết màu của tranh và chữ chỉ phủ lên trên; ở 0% nền đen hẳn và chỉ còn chữ mang màu; ở giữa là nền mờ với chữ sáng. Hãy kéo thử ở từng cỡ tranh. Khi chữ thật quá nhỏ, mỗi chữ trên màn hình đại diện cho một khối chữ thật ở đúng chỗ đó. Bấm "Tới mức đọc được chữ", hoặc cuộn chuột trên tranh và kéo để di chuyển. Chữ ở đây là chữ mẫu lặp lại.</p>
 
 <style>
   .zm-wrap { max-width:1180px; }
@@ -33,6 +33,9 @@
     <button type="button" data-mode="tile" class="on">Ô màu</button>
     <button type="button" data-mode="glow">Chữ phát sáng</button>
     <button type="button" data-mode="ink">Hai màu mực</button>
+    <label id="tintbox" style="display:inline-flex;align-items:center;gap:.5rem">Độ đậm nền ô:
+      <input type="range" id="tint" min="0" max="100" step="5" value="100" style="width:11rem;accent-color:var(--accent)">
+      <strong id="tintv">100%</strong></label>
   </div>
   <div class="zm-stage">
     <canvas id="zm" tabindex="0" aria-label="Tranh ghép chữ, phóng to thu nhỏ được"></canvas>
@@ -137,20 +140,27 @@
   // Khi chữ thật quá nhỏ, mỗi chữ trên màn hình đại diện cho một khối k x k chữ thật và lấy đúng chữ đầu khối.
   const cache = document.createElement('canvas'), cg = cache.getContext('2d');
   const hint = document.getElementById('hint');
-  let cached = null, timer = 0, mode = 'tile';
+  let cached = null, timer = 0, mode = 'tile', tint = 100;
 
   // Ô màu: mỗi ô có nền và chữ cùng tông; chữ đậm hơn nền ở chỗ sáng, sáng hơn nền ở chỗ tối.
   // Nền được bù lại sao cho trung bình của nền và nét chữ đúng bằng màu của tranh tại ô đó,
   // nên nhìn xa thấy đúng màu tranh, nhìn gần vẫn đọc được chữ.
   function paintTile(img, k, bw, bh, c0, r0, w, h) {
-    const d = img.data, ink = new Array(w * h);
+    const d = img.data, ink = new Array(w * h), t = tint / 100;   // t = 1: ô màu đầy; t = 0: chỉ còn chữ trên nền đen
     for (let i = 0, p = 0; i < w * h; i++, p += 4) {
       const R = d[p], G = d[p + 1], B = d[p + 2], L = (.2126 * R + .7152 * G + .0722 * B) / 255;
       let r, gg, b;
       if (L > .5) { r = R * .38; gg = G * .38; b = B * .38; }
       else { const a = .34 + .6 * L; r = R + (255 - R) * a; gg = G + (255 - G) * a; b = B + (255 - B) * a; }
+      // Nền ở mức đầy được bù để trung bình của nền và nét chữ đúng bằng màu tranh; t làm nền mờ dần về đen.
+      const tr = (R - COV * r) / (1 - COV) * t, tg = (G - COV * gg) / (1 - COV) * t, tb = (B - COV * b) / (1 - COV) * t;
+      if (L * t <= .5) {                                          // nền đủ tối: chữ sáng và mang màu của tranh
+        const gr = Math.max(boost(R), 30), gn = Math.max(boost(G), 28), gb = Math.max(boost(B), 54);
+        if (L > .5) { r = gr; gg = gn; b = gb; }
+        else { r = gr + (r - gr) * t; gg = gn + (gg - gn) * t; b = gb + (b - gb) * t; }
+      }
       ink[i] = 'rgb(' + (r | 0) + ',' + (gg | 0) + ',' + (b | 0) + ')';
-      d[p] = (R - COV * r) / (1 - COV); d[p + 1] = (G - COV * gg) / (1 - COV); d[p + 2] = (B - COV * b) / (1 - COV);
+      d[p] = tr; d[p + 1] = tg; d[p + 2] = tb;
     }
     sc.putImageData(img, 0, 0);
     g.imageSmoothingEnabled = false;                            // mỗi khối một ô màu phẳng, không nhoè
@@ -281,9 +291,14 @@
     document.querySelectorAll('.zm-bar button[data-size]').forEach(o => o.classList.toggle('on', o === b));
     setSize(+b.dataset.size); s = 0; clearTimeout(timer); resize();
   }));
+  document.getElementById('tint').addEventListener('input', e => {
+    tint = +e.target.value; document.getElementById('tintv').textContent = tint + '%';
+    clearTimeout(timer); crisp();
+  });
   document.querySelectorAll('.zm-bar button[data-mode]').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.zm-bar button[data-mode]').forEach(o => o.classList.toggle('on', o === b));
     mode = b.dataset.mode; clearTimeout(timer); crisp();
+    document.getElementById('tintbox').style.display = mode === 'tile' ? 'inline-flex' : 'none';
   }));
   addEventListener('resize', resize);
   resize();
