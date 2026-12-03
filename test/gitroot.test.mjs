@@ -83,3 +83,18 @@ test('projectSlug is base name plus 10 hex of SHA-256; same name, different path
   assert.match(projectSlug('/'), /^project-[0-9a-f]{10}$/);
   assert.equal(projectSlug('/a/' + 'x'.repeat(100)).length, 64 + 11);
 });
+test('a .git file larger than 4096 bytes is bad_git_entry and is never read', (t) => {
+  const sb = T(t); const d = dirs(sb.root, 'work', 'big');
+  writeFileSync(path.join(d, '.git'), 'gitdir: ' + 'x'.repeat(5000));
+  assert.deepEqual(resolveProjectRoot(d), { ok: false, code: 'bad_git_entry' });
+});
+test('a dangling .git symlink inside a real repo is bad_git_entry, not the outer repo', (t) => {
+  const sb = T(t); const outer = mkRepo(sb, 'outer'); const inner = dirs(outer, 'inner');
+  try { symlinkSync(path.join(sb.root, 'nowhere'), path.join(inner, '.git')); } catch { return t.skip('symlinks not allowed'); }
+  assert.deepEqual(resolveProjectRoot(inner), { ok: false, code: 'bad_git_entry' });
+});
+test('a .git symlink to a real directory still marks a repository root', (t) => {
+  const sb = T(t); const real = mkRepo(sb, 'real'); const d = dirs(sb.root, 'work', 'linked');
+  try { symlinkSync(path.join(real, '.git'), path.join(d, '.git')); } catch { return t.skip('symlinks not allowed'); }
+  assert.deepEqual(resolveProjectRoot(d), ok(d));
+});
