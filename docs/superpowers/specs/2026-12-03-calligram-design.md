@@ -545,6 +545,7 @@ Sau bước 2 đã có tranh thật từ chữ thật. Việc đưa lên nơi c�
 51. Giá trị gán cho một tên kết thúc bằng mật khẩu, secret, token hoặc một dạng khoá bí mật quen thuộc (như api key, secret key, private key, encryption key) được che dù nó là chuỗi hex hay UUID. Mã băm và UUID đứng riêng trong câu chữ thì không bị che. Tên chỉ kết thúc bằng chữ "key" chung chung, như `cache_key` hay `sort_key`, cũng không bị che, vì chữ đó xuất hiện quá nhiều trong mã bình thường.
 52. Cảnh báo không lấy được chữ chỉ bật sau ít nhất hai lần gom có dữ liệu mới và khi số bản ghi vượt một ngưỡng do người xây chọn, để phiên ngắn không gây báo nhầm. Dự án rất ít chữ vì thế được báo muộn hơn.
 53. Nhật ký có ghi tên thư mục dữ liệu của dự án, tức tên repo kèm mã băm, để biết dòng nào thuộc dự án nào. Nó không ghi đường dẫn và không ghi tên thư mục bản ghi phiên, vì tên đó chứa cả đường dẫn thư mục của người dùng.
+54. Worktree của một submodule, và worktree của một repo có thư mục git đặt riêng (`--separate-git-dir`), bị tính thành một dự án thứ hai thay vì gộp về repo của nó. Hai cách bố trí này hiếm; bản đầu chấp nhận và ghi rõ trong tài liệu. Cách bố trí phổ biến hơn, một bản clone trần kèm các worktree, vẫn gộp về một dự án.
 
 ## 10. Cần người dùng quyết trước lần phát hành đầu
 
