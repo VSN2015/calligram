@@ -21,6 +21,7 @@ Biến những gì Claude đã viết trong một dự án thành một bức tr
 - Tên phát hành là Calligram.
 - Có nút xuất tranh ra một file HTML mang theo chữ, để gửi cho người khác hoặc mang sang máy khác mà vẫn tra lại được history.
 - Claude tự nhớ lại đầu mỗi phiên như claude-mem, bằng cách tóm tắt mỗi phiên bằng AI, và làm việc đó theo cách tối ưu nhất.
+- Phiên mở trong git worktree vẫn gộp về repo gốc.
 - Thứ được lưu lâu dài là output raw, không phải bản tóm tắt. Bản tóm tắt chỉ là bộ nhớ đệm tạm dựng từ raw; Claude đề xuất cách này và người dùng đồng ý.
 
 **Lý do:** người dùng chưa nói rõ. Claude hiểu là: một kỷ vật nhìn được của công việc đã làm với AI, đồng thời là bản lưu nguyên văn duy nhất, vì claude-mem chỉ giữ bản tóm tắt và bản ghi gốc của Claude Code bị xoá sau 30 ngày.
@@ -139,6 +140,7 @@ Một lệnh chạy lại bao nhiêu lần cũng cho cùng kết quả. Nó nh�
 - **Tiến trình nền không bao giờ tự gom chữ.** Nó chỉ đọc bản lưu. Nếu nó tự gom thì mở một tranh cũ của dự án đã tắt sẽ lưu thêm chữ của thời gian đang tắt.
 - **Chỗ có thể sót:** lượt bị người dùng ngắt, hoặc chữ chưa kịp ghi vào bản ghi phiên, sẽ được gom ở lần hook chạy kế tiếp trong dự án đó. Nếu lần kế tiếp ấy tới sau hơn 30 ngày thì phần đuôi đó mất.
 - **Lần đầu bật:** gom luôn mọi thứ Claude Code còn giữ của dự án đó, tức tối đa 30 ngày trước.
+- **Mỗi lần gom chỉ đọc một thư mục bản ghi:** thư mục của phiên vừa kích hoạt hook. Chữ từ mọi worktree đều đổ về cùng một dự án, nhưng lịch sử cũ của một worktree khác chỉ được nhập khi có phiên mở ở worktree đó. Một worktree đã bị xoá trước lần gom đầu tiên của nó thì không gộp lại được.
 - **Tôn trọng việc xoá:** nếu người dùng đã xoá dữ liệu của dự án (mục 5.5), bộ gom không bao giờ nhập lại chữ được viết trước thời điểm xoá.
 
 Hook không bao giờ được làm chậm hay làm hỏng phiên: chạy nền, trả về ngay, lỗi thì ghi nhật ký và thoát êm.
@@ -267,7 +269,9 @@ Dùng cơ chế có sẵn của Claude Code: bật plugin cho riêng dự án n�
 
 - **Bật:** phiên kế tiếp trong dự án đó sẽ gom chữ, kể cả phần còn lại của 30 ngày trước.
 - **Tắt:** hook không chạy nữa nên không lưu thêm gì. Phần đã lưu vẫn còn cho tới khi người dùng tự xoá thư mục của dự án đó.
-- **Một dự án là** thư mục nơi Claude Code được mở. Một git worktree ở thư mục khác được tính là dự án khác.
+- **Một dự án là một repo git.** Phiên mở ở bất kỳ worktree hay thư mục con nào của repo đều gộp về cùng một kho chữ, một bộ tranh và một trí nhớ của repo gốc. Thư mục không thuộc repo git nào thì chính thư mục đó là dự án. Hai repo khác nhau không bao giờ dùng chung một thư mục dữ liệu, kể cả khi trùng tên.
+- **Bật trong worktree:** phiên mở trong một worktree chỉ được gom khi plugin đang bật cho phiên đó. Theo tài liệu của Claude Code, bật ở phạm vi dự án thì mọi worktree của repo đều có. Bật ở phạm vi cục bộ được kỳ vọng cũng vậy, vì từ bản 2.1.211 phiên trong worktree dùng file cài đặt cục bộ của repo gốc; điều này chưa ai thử thật. Phiên mở từ một thư mục con đọc cài đặt cục bộ của gốc repo nhưng không đọc file cài đặt dùng chung ở gốc, nên tài liệu của plugin khuyên bật ở phạm vi cục bộ.
+- **Phải thử thật:** phép thử tay của kế hoạch 1 xác nhận trường hợp worktree và thư mục con. Nếu plugin không tự bật ở đó thì phần bật tắt này phải được đưa lại cho người dùng quyết.
 
 ### 5.9 Nơi lưu dữ liệu
 
@@ -278,6 +282,7 @@ Mọi thứ nằm trong `~/.calligram/`, tức thư mục nhà của người d�
   token                         khoá bí mật của trang web
   worker.json                   cổng, mã tiến trình, phiên bản
   logs/
+  folders/                      sổ ghi: thư mục bản ghi phiên nào thuộc dự án nào
   projects/<slug>/
     project.json                đường dẫn, tên dự án, thời điểm xoá gần nhất, các phiên bị loại khỏi trí nhớ
     replies/2026-12-03.jsonl    bản lưu chữ, mỗi ngày một file
@@ -286,6 +291,8 @@ Mọi thứ nằm trong `~/.calligram/`, tức thư mục nhà của người d�
     subjects/<id>.svg|png|jpg   ảnh đề bài
     summaries/<session>.json    bộ nhớ đệm: bản tóm tắt của các phiên gần đây
 ```
+
+`<slug>` là tên của repo kèm một mã băm ngắn của đường dẫn repo, nên hai repo trùng tên vẫn có hai thư mục riêng.
 
 Ví dụ giả lập, một dòng trong `replies/2026-12-03.jsonl`:
 
@@ -406,7 +413,7 @@ Sau bước 2 đã có tranh thật từ chữ thật. Việc đưa lên nơi c�
 3. Đề bài gõ vào do Claude Code vẽ, chạy ngầm bằng tài khoản Claude Code của người dùng (gói thuê bao hoặc khoá API). Không tích hợp dịch vụ tạo ảnh.
 4. Khi bật một dự án, gom luôn 30 ngày trước đó, tức cả chữ được viết lúc dự án còn tắt.
 5. Dữ liệu nằm ở `~/.calligram/`, không nằm trong thư mục dự án và không nằm trong thư mục dữ liệu của plugin.
-6. Một git worktree được tính là một dự án riêng.
+6. Thư mục con của một repo cũng gộp về repo đó, giống worktree. Thư mục không thuộc repo git nào thì tự nó là một dự án.
 7. Không lấy output của agent phụ và không lấy câu người dùng gõ.
 8. Tuần tính từ thứ Hai; ngày tính theo giờ của máy.
 9. Giao diện có tiếng Anh (mặc định) và tiếng Việt, tự chọn theo trình duyệt.
