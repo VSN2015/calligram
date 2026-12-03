@@ -77,3 +77,9 @@ test('the main checkout and a linked worktree bind to one project; two repos wit
   assert.notEqual(a.slug, c.slug);
   assert.match(c.slug, /^app-[0-9a-f]{10}$/);
 });
+test('a transcript that cannot be read fails closed instead of falling back to the hook cwd', (t) => {
+  const sb = T(t); const b = mkRepo(sb, 'b');
+  const dir = path.join(sb.claude, 'projects', '-a', 's1.jsonl'); mkdirSync(dir, { recursive: true });
+  assert.deepEqual(resolveBinding(args(sb, '-a', { transcriptPath: dir, hookCwd: b })), { ok: false, reason: 'io_error' });
+  assert.equal(existsSync(bindingPath(sb.home, '-a')), false);
+});
