@@ -40,3 +40,7 @@ test('splitTranscriptPath handles POSIX and Windows paths and rejects bad input'
     { dir: 'C:\\Users\\u\\.claude\\projects\\C--Users-u-app', folder: 'C--Users-u-app', session: 'abc' });
   for (const bad of ['/a/../x.jsonl', 'x.jsonl', 'rel/dir/x.jsonl', '/a/b/x.txt', '', undefined, 7, {}]) assert.equal(splitTranscriptPath(bad), null, String(bad));
 });
+test('a relative CALLIGRAM_HOME is ignored', () => {
+  const abs = path.resolve('/h');
+  assert.equal(calligramHome({ CALLIGRAM_HOME: 'rel/dir' }, () => abs), path.join(abs, '.calligram'));
+});
