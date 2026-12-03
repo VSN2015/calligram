@@ -27,7 +27,7 @@ test('the start directory is the first cwd in the session transcript, not the ho
   const sb = T(t); const a = mkRepo(sb, 'a'), b = mkRepo(sb, 'b');
   const f = writeTranscript(sb, '-a', 's1', [{ type: 'mode' }, rec(1, a), rec(2, b)]);
   const r = resolveBinding(args(sb, '-a', { transcriptPath: f, hookCwd: b }));
-  assert.deepEqual(r, { ok: true, slug: slugOf(a), root: canonicalize(a), created: true });
+  assert.deepEqual(r, { ok: true, slug: slugOf(a), root: canonicalize(a), startDir: a, created: true });
   assert.deepEqual(JSON.parse(readFileSync(bindingPath(sb.home, '-a'), 'utf8')),
     { v: 1, folder: '-a', startDir: a, root: canonicalize(a), slug: slugOf(a) });
 });
