@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readdirSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeSandbox, FOLDER, ts, asst, writeTranscript, readArchive, readLogs, waitFor } from './helpers/sandbox.mjs';
+import { slugOf } from './helpers/gitfix.mjs';
+import { projectPaths } from '../lib/paths.mjs';
+import { noticeMessage } from '../lib/notice.mjs';
+
+const HOOK = fileURLToPath(new URL('../bin/hook.mjs', import.meta.url));
+const run = (sb, event, stdin, extraEnv = {}) => new Promise((resolve) => {
+  const started = Date.now();
+  const c = spawn(process.execPath, [HOOK, event], { env: { ...process.env, ...sb.env, ...extraEnv } });
+  let out = ''; c.stdout.on('data', (d) => (out += d)); c.stdin.end(stdin);
+  c.on('close', (code) => resolve({ code, out, ms: Date.now() - started }));
+});
+const payload = (sb) => JSON.stringify({ session_id: 's1', cwd: sb.cwd, hook_event_name: 'x', transcript_path: path.join(sb.claude, 'projects', FOLDER, 's1.jsonl') });
+const sweepsDone = (sb) => (readLogs(sb).match(/"event":"sweep_done"/g) ?? []).length;
+
+test('session-start returns at once with the notice, and a detached sweep archives the reply', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  writeTranscript(sb, FOLDER, 's1', [asst({ uuid: 'u1', ts: ts(1), text: 'hello from Claude' })]);
+  const r = await run(sb, 'session-start', payload(sb));
+  assert.equal(r.code, 0);
+  assert.ok(r.ms < 3000, `took ${r.ms} ms`);
+  const slug = slugOf(sb.cwd);
+  assert.deepEqual(JSON.parse(r.out), { systemMessage: noticeMessage(projectPaths(sb.home, slug).replies) });
+  await waitFor(() => readArchive(sb, slug).records.length === 1);
+  assert.equal(readArchive(sb, slug).records[0].text, 'hello from Claude');
+  await waitFor(() => sweepsDone(sb) === 1);
+  const again = await run(sb, 'stop', payload(sb));
+  assert.equal(again.out, '');
+  await waitFor(() => sweepsDone(sb) === 2);
+});
+test('garbage stdin and unknown events exit 0 with no output and no project files', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  for (const [event, stdin] of [['session-start', ''], ['session-start', 'not json'], ['stop', '{}'], ['bogus', payload(sb)], ['', payload(sb)]]) {
+    const r = await run(sb, event, stdin);
+    assert.equal(r.code, 0); assert.equal(r.out, '', `${event} ${stdin}`);
+  }
+  assert.ok(readdirSync(sb.root).every((d) => ['home', 'claude', 'userhome', 'work'].includes(d)));
+  assert.equal(existsSync(path.join(sb.home, 'projects')), false);
+});
+test('Node older than 22: session-start prints the install message, other events print nothing, exit 0, nothing written', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const old = { CALLIGRAM_TEST_NODE_MAJOR: '18' };
+  const a = await run(sb, 'session-start', payload(sb), old);
+  assert.equal(a.code, 0); assert.match(JSON.parse(a.out).systemMessage, /Node\.js 22/);
+  for (const ev of ['stop', 'session-end']) { const r = await run(sb, ev, payload(sb), old); assert.equal(r.code, 0); assert.equal(r.out, ''); }
+  assert.equal(existsSync(sb.home), false);
+});
+test('session-end on a new project sweeps but prints nothing', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  writeTranscript(sb, FOLDER, 's1', [asst({ uuid: 'u1', ts: ts(1), text: 'last words' })]);
+  const r = await run(sb, 'session-end', payload(sb));
+  assert.equal(r.code, 0); assert.equal(r.out, '');
+  await waitFor(() => readArchive(sb, slugOf(sb.cwd)).records.length === 1);
+  await waitFor(() => sweepsDone(sb) === 1);
+});
