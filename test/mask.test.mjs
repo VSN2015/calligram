@@ -75,3 +75,23 @@ test('masking is idempotent, keeps the length and counts every region', () => {
   assert.equal(once.text.startsWith('Mình dùng '), true);
   assert.equal(once.text.endsWith('\nxong 👋'), true);
 });
+test('a value ends at & so the next query parameter is masked on its own', () => {
+  const r = maskSecrets('?password=example123&api_key=' + A(20));
+  assert.equal(r.text, '?password=example123&api_key=' + '*'.repeat(20));
+  assert.equal(r.count, 1);
+});
+test('a value may contain $ but not start with it', () => {
+  assert.equal(maskSecrets('DB_PASSWORD=Tr0ub$dor99xyz').text, 'DB_PASSWORD=' + '*'.repeat(14));
+  for (const s of ['password=$DB_PASSWORD', 'password=${DB_PASSWORD}']) assert.deepEqual(maskSecrets(s), { text: s, count: 0 }, s);
+});
+test('a PGP private key block is masked whole, keeping line breaks', () => {
+  const pgp = ['-----BEGIN PGP PRIVATE KEY BLOCK-----', A(64), A(64, 'xY7'), '-----END PGP PRIVATE KEY BLOCK-----'].join('\n');
+  assert.equal(maskSecrets(`a\n${pgp}\nb`).text, `a\n${stars(pgp)}\nb`);
+});
+test('pathological input is handled in linear time', () => {
+  for (const s of ['sk-'.repeat(20000) + 'x', 'a_token='.repeat(8000) + '(']) {
+    const t0 = Date.now();
+    assert.equal(maskSecrets(s).count, 0);
+    assert.ok(Date.now() - t0 < 1000, `took ${Date.now() - t0} ms`);
+  }
+});
