@@ -115,7 +115,7 @@ Claude đề xuất cách 1. Người dùng chọn cách 2 và không nêu lý d
 
 ```
 Phiên Claude Code (dự án đang bật)
-        │  hook SessionStart, Stop
+        │  hook SessionStart, Stop, SessionEnd
         ▼
    Bộ gom chữ ───ghi───►  ~/.calligram/projects/<dự án>/replies/<ngày>.jsonl
                                         ▲ đọc
@@ -125,7 +125,7 @@ Trình duyệt ◄──HTTP cục bộ──►  Tiến trình nền ──ch�
 Phiên mới bắt đầu ──hook SessionStart──► đọc bản tóm tắt ──► nạp trí nhớ vào ngữ cảnh của Claude
 ```
 
-Sáu phần: bộ gom chữ, tiến trình nền, giao diện web, phần vẽ đề bài, trí nhớ tự động, và hai skill. Tên plugin là `calligram`; hai lệnh là `/calligram:open` và `/calligram:recall`. Tất cả viết bằng JavaScript chạy được trên Node.js 22 trở lên và JavaScript thuần trên trình duyệt, không thêm thư viện ngoài, không có bước cài đặt hay biên dịch. Thiếu Node thì hook báo rõ một lần cách cài, không làm hỏng phiên.
+Sáu phần: bộ gom chữ, tiến trình nền, giao diện web, phần vẽ đề bài, trí nhớ tự động, và hai skill. Tên plugin là `calligram`; hai lệnh là `/calligram:open` và `/calligram:recall`. Tất cả viết bằng JavaScript chạy được trên Node.js 22 trở lên và JavaScript thuần trên trình duyệt, không thêm thư viện ngoài, không có bước cài đặt hay biên dịch. Thiếu Node, hoặc Node cũ hơn bản 22, thì hook báo rõ cách cài ở đầu mỗi phiên cho tới khi sửa xong, và không làm hỏng phiên.
 
 ### 5.2 Bộ gom chữ
 
@@ -281,6 +281,7 @@ Mọi thứ nằm trong `~/.calligram/`, tức thư mục nhà của người d�
   projects/<slug>/
     project.json                đường dẫn, tên dự án, thời điểm xoá gần nhất, các phiên bị loại khỏi trí nhớ
     replies/2026-12-03.jsonl    bản lưu chữ, mỗi ngày một file
+    state/                      trạng thái riêng của bộ gom: vị trí đã đọc, dấu đã báo, khoá
     pictures/<id>.json          bản ghi tranh
     subjects/<id>.svg|png|jpg   ảnh đề bài
     summaries/<session>.json    bộ nhớ đệm: bản tóm tắt của các phiên gần đây
