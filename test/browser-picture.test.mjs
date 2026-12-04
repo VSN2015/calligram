@@ -118,3 +118,36 @@ test('hostile reply text stays text: the page contains no element created from i
   assert.doesNotMatch(out, /<img/i);
   assert.doesNotMatch(out, /onerror/i);
 });
+
+const withQ = (u, q) => `${u}&q=${encodeURIComponent(q)}`;
+const SEARCH_TEXT = ['Sửa lỗi một.', 'Rồi SỬA LỖI hai và sua loi ba.', 'x'.repeat(2000)];
+
+test('?q= runs a search on load and reports the count, accents and case ignored', { skip }, async (t) => {
+  const { sb, create, url } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, SEARCH_TEXT);
+  const out = await runPage(withQ(url(await create()), 'sua loi'));
+  assert.match(out, /data-state="ready"/);
+  assert.match(out, /data-matches="3"/);
+  assert.match(out, /<span id="find-count"[^>]*>3 matches</);
+});
+
+test('a query with no match says so, and a query of only spaces clears the search', { skip }, async (t) => {
+  const { sb, create, url } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, SEARCH_TEXT);
+  const id = await create();
+  const none = await runPage(withQ(url(id), 'zzzqqq'));
+  assert.match(none, /data-matches="0"/);
+  assert.ok(none.includes(`>${STRINGS.en['find.none']}<`));
+  const blank = await runPage(withQ(url(id), '   '));
+  assert.match(blank, /data-state="ready"/);
+  assert.match(blank, /data-matches="0"/);
+  assert.doesNotMatch(blank, /<span id="find-count"[^>]*>[^<]/);
+});
+
+test('a regex-looking query is searched literally and does not break the page', { skip }, async (t) => {
+  const { sb, create, url } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, SEARCH_TEXT);
+  const out = await runPage(withQ(url(await create()), '(('));
+  assert.match(out, /data-state="ready"/);
+  assert.match(out, /data-matches="0"/);
+});

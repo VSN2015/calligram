@@ -57,6 +57,11 @@ export const STRINGS = {
     'picture.hint.almost': 'Almost readable. Zoom in a little more.',
     'picture.removed': "This project's removed-text list cannot be read, so Calligram will not show any text. Check the project in Claude Code.",
     'picture.sharpness': 'Sharpness {level}',
+    'find.searching': 'Searching…',
+    'find.none': 'No matches',
+    'find.one': '1 match',
+    'find.count': '{n} matches',
+    'find.more': 'More than 100,000 matches',
     'sharpness.missing': '{n} more characters to sharpness {level}',
   },
   vi: {
@@ -115,6 +120,11 @@ export const STRINGS = {
     'picture.hint.almost': 'Gần đọc được. Phóng thêm một chút.',
     'picture.removed': 'Không đọc được danh sách chữ đã xoá của dự án này nên Calligram không hiển thị chữ nào. Hãy kiểm tra dự án trong Claude Code.',
     'picture.sharpness': 'Độ nét {level}',
+    'find.searching': 'Đang tìm…',
+    'find.none': 'Không có chỗ nào',
+    'find.one': '1 chỗ',
+    'find.count': '{n} chỗ',
+    'find.more': 'Nhiều hơn 100.000 chỗ',
     'sharpness.missing': 'còn {n} chữ nữa tới độ nét {level}',
   },
 };

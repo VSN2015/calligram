@@ -5,6 +5,8 @@ import { gridFor } from './grid.js';
 import { createSampler } from './sampler.js';
 import { createRenderer } from './renderer.js';
 import { sharpnessInfo, rightColumnFor } from './sharpness.js';
+import { buildSearchIndex, findMatches, toCellRanges } from './search.js';
+import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, DEBOUNCE_MS } from './find.js';
 import { replyView, keyAtPoint, hintText, DEFAULT_STYLE } from './reply.js';
 
 const locale = pickLocale(navigator.languages);
@@ -102,18 +104,21 @@ async function main() {
   press();
 
   // Reading a reply: untrusted text goes in through textContent only
-  let selected = null;
+  let selected = null, replyCells = null, cells = null, cur = -1;
+  // One place sets highlights so a reply and search matches coexist (the renderer ranks current > match > reply)
+  const paint = () => renderer.setHighlights({ reply: replyCells, ...highlightsFor(cells, cur) });
   const select = (key) => {
     selected = key;
     const column = rightColumnFor(selected);
     $('panel').hidden = column !== 'panel';
     $('ladder').hidden = column !== 'ladder';
-    if (!selected) return renderer.setHighlights({ reply: null, matches: null, current: null });
+    if (!selected) { replyCells = null; return paint(); }
     const v = replyView(data.blocks, groups, index, layout, selected, locale, t);
     $('meta').textContent = v.meta;
     $('reply').textContent = v.text;
     $('reply').scrollTop = 0;
-    renderer.setHighlights({ reply: v.cells, matches: null, current: null });
+    replyCells = v.cells;
+    paint();
   };
   $('panel-close').addEventListener('click', () => { select(null); canvas.focus(); });
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -152,6 +157,39 @@ async function main() {
   };
   canvas.addEventListener('keydown', (e) => { const f = KEYS[e.key]; if (f && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); f(); } });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected) select(null); });
+
+  // Search: the index folds lazily on the first query; older results are dropped
+  const si = buildSearchIndex(index);
+  const input = $('query'), prev = $('find-prev'), next = $('find-next');
+  let seq = 0, timer = null;
+  const show = (msg, n) => { $('find-count').textContent = msg; document.body.dataset.matches = String(n); prev.disabled = next.disabled = n === 0; };
+  const go = (dir) => {
+    cur = stepIndex(cur, cells?.length ?? 0, dir);
+    if (cur < 0) return;
+    paint();
+    renderer.centerOn(cells[cur]);
+  };
+  const search = (q) => {
+    const mine = ++seq;
+    if (isBlank(q)) { cells = null; cur = -1; paint(); return show('', 0); }
+    $('find-count').textContent = t('find.searching');
+    setTimeout(() => { // yield so "searching" paints before the slow first fold
+      if (mine !== seq) return;
+      const r = findMatches(si, q);
+      cells = toCellRanges(layout, r.ranges);
+      cur = -1;
+      paint();
+      show(countText(r.ranges.length, r.truncated, t), r.ranges.length);
+    }, 0);
+  };
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => search(input.value), DEBOUNCE_MS); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); } });
+  next.addEventListener('click', () => go(1));
+  prev.addEventListener('click', () => go(-1));
+  input.disabled = false;
+  show('', 0);
+  const q0 = queryFromSearch(location.search);
+  if (q0) { input.value = q0; search(q0); }
 
   $('stage').hidden = false;
   select(null);
