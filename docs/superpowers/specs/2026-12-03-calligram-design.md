@@ -299,6 +299,7 @@ Dùng cơ chế có sẵn của Claude Code: bật plugin cho riêng dự án n�
 - **Dời repo là thành dự án mới.** Đổi tên hoặc dời thư mục repo sẽ tạo một dự án mới; dữ liệu cũ vẫn còn dưới dự án cũ. Bản đầu không tự nối hai dự án lại.
 - **Bật trong worktree:** phiên mở trong một worktree chỉ được gom khi plugin đang bật cho phiên đó. Theo tài liệu của Claude Code, bật ở phạm vi dự án thì mọi worktree của repo đều có. Bật ở phạm vi cục bộ được kỳ vọng cũng vậy, vì từ bản 2.1.211 phiên trong worktree dùng file cài đặt cục bộ của repo gốc; điều này chưa ai thử thật. Phiên mở từ một thư mục con đọc cài đặt cục bộ của gốc repo nhưng không đọc file cài đặt dùng chung ở gốc, nên tài liệu của plugin khuyên bật ở phạm vi cục bộ.
 - **Phải thử thật:** phép thử tay của kế hoạch 1 xác nhận trường hợp worktree và thư mục con. Nếu plugin không tự bật ở đó thì phần bật tắt này phải được đưa lại cho người dùng quyết.
+- **Đã thử thật (Claude Code 2.1.336, macOS, ngày 2026-12-04):** bật plugin cho riêng một repo bằng `enabledPlugins` trong `.claude/settings.local.json` của repo gốc thì phiên ở repo, ở một worktree và ở một thư mục con đều được gom vào cùng một dự án; một thư mục ngoài repo không được gom. Với `defaultEnabled: false`, plugin nạp bằng `--plugin-dir` cũng tắt cho tới khi được bật. Tệp bản ghi phiên chỉ được tạo sau lúc hook bắt đầu phiên chạy; `--resume` ghi tiếp vào đúng tệp cũ, và phần nói trong lúc tắt không được gom. Chưa thử: `/clear` trong phiên tương tác, lời báo lần đầu hiện trên màn hình, Linux và Windows.
 
 ### 5.9 Nơi lưu dữ liệu
 
