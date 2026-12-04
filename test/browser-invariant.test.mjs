@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { findBrowser, NO_BROWSER, runPage, staticServer, extractResult } from './helpers/browser.mjs';
+
+const browser = findBrowser();
+const skip = !browser && NO_BROWSER;
+
+// Each test runs the page on its own server; nothing is shared between tests.
+async function run(t) {
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const srv = await staticServer(repoRoot);
+  t.after(srv.close);
+  return JSON.parse(extractResult(await runPage(`${srv.origin}/test/browser/invariant.html`)));
+}
+
+test('with every character replaced by a space, every pixel is the style background: overview, close zoom and thumbnail', { skip }, async (t) => {
+  const out = await run(t);
+  assert.deepEqual(out.errors, []);
+  assert.equal(out.cases.length, 9);                                       // 3 styles x (fit, close, thumb)
+  assert.deepEqual(out.cases.map((c) => `${c.style}/${c.view}`).sort(), ['fill', 'glow', 'paper'].flatMap((s) => ['close', 'fit', 'thumb'].map((v) => `${s}/${v}`)));
+  for (const c of out.cases) { assert.equal(c.differing, 0, `${c.style} ${c.view}`); assert.equal(c.flat, true); }
+});
+test('the same renders with text are not empty, so the check above is not vacuous', { skip }, async (t) => {
+  const out = await run(t);
+  assert.equal(out.controls.length, 9);
+  for (const c of out.controls) assert.ok(c.differing > c.pixels / 100, `${c.style} ${c.view}`);
+  assert.equal(out.tileDetected, true);                                    // a background tile is counted as a violation
+});
+test('the colour of a region does not change with zoom: one coarse sample equals the mean of fine samples', { skip }, async (t) => {
+  const out = await run(t);
+  assert.ok(out.colour.maxDelta >= 0 && out.colour.maxDelta <= 6, `maxDelta ${out.colour.maxDelta}`);   // per channel, 0..255
+});
+test('a fully transparent subject samples as white paper', { skip }, async (t) => {
+  const out = await run(t);
+  assert.deepEqual(out.transparent, { r: 255, g: 255, b: 255 });
+});
+test('the representative letter of a block is the first letter of that block', { skip }, async (t) => {
+  const out = await run(t);
+  assert.equal(out.repChar, true);       // with k > 1, the character drawn for block (bc, br) is layout.charAt(blockCell(cols, k, bc, br))
+});

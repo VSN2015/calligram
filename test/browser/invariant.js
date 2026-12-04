@@ -1,0 +1,89 @@
+import { buildTextIndex, layoutText } from '/web/js/text.js';
+import { gridFor } from '/web/js/grid.js';
+import { fitView, blockPlan, blockCell } from '/web/js/view.js';
+import { createSampler } from '/web/js/sampler.js';
+import { createRenderer, renderThumb } from '/web/js/renderer.js';
+import { STYLES } from '/web/js/paint.js';
+
+const errors = [];
+window.addEventListener('error', (e) => errors.push(String(e.message)));
+window.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+
+// The subject: red -> blue -> dark yellow gradient with a white disc. No pixel equals any style background.
+function subject(transparent) {
+  const c = document.createElement('canvas'); c.width = 800; c.height = 500;
+  if (transparent) return c;
+  const g = c.getContext('2d'), grad = g.createLinearGradient(0, 0, 800, 500);
+  grad.addColorStop(0, '#e03030'); grad.addColorStop(0.5, '#3050e0'); grad.addColorStop(1, '#a08a10');
+  g.fillStyle = grad; g.fillRect(0, 0, 800, 500);
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(400, 250, 140, 0, 7); g.fill();
+  return c;
+}
+
+const VI = 'Mình đã đọc xong cấu trúc dự án, lỗi xảy ra khi ảnh có chiều rộng lẻ. ';
+const index = buildTextIndex([{ text: VI.repeat(50) }, { text: '你好，世界！日本語のテキスト。😀🎉 ' + '漢字'.repeat(40) }]);
+const aspect = 1.6, cols = gridFor(index.cellsNeeded, aspect).cols;
+const layout = layoutText(index, cols);
+const noText = { cols: layout.cols, rows: layout.rows, charAt: () => ' ' };   // same cells, every character a space
+const sampler = createSampler(subject(false), 800, 500);
+
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function differing(canvas, bg) {
+  const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] !== bg[0] || d[i + 1] !== bg[1] || d[i + 2] !== bg[2]) n++;
+  return n;
+}
+function makeCanvas(w, h, attach) {
+  const c = document.createElement('canvas');
+  if (attach) { c.style.display = 'block'; c.style.width = w + 'px'; c.style.height = h + 'px'; document.body.append(c); } else { c.width = w; c.height = h; }
+  return c;
+}
+// Returns the canvas after drawing `source` in `style` at the given view.
+function render(source, style, view) {
+  if (view === 'thumb') { const c = makeCanvas(200, 125); renderThumb(c, { source, sampler, style }); return c; }
+  const c = makeCanvas(800, 500, true), r = createRenderer({ canvas: c, source, sampler, style, px: 1 });
+  r.resize();
+  if (view === 'close') { r.zoomBy(400, 250, 4); r.crisp(); }
+  return c;
+}
+
+const result = { cases: [], controls: [], colour: { maxDelta: -1 }, transparent: null, repChar: false, tileDetected: false, errors };
+try {
+  for (const style of Object.keys(STYLES)) for (const view of ['fit', 'close', 'thumb']) {
+    const bg = hex(STYLES[style].background);
+    const flat = differing(render(noText, style, view), bg);
+    result.cases.push({ style, view, flat: flat === 0, differing: flat });
+    const c = render(layout, style, view);
+    result.controls.push({ style, view, differing: differing(c, bg), pixels: c.width * c.height });
+  }
+
+  // The flat check must see a violation: a background tile under the (absent) text.
+  const bad = makeCanvas(200, 125), bg0 = hex(STYLES.fill.background), bgc = bad.getContext('2d');
+  bgc.fillStyle = STYLES.fill.background; bgc.fillRect(0, 0, 200, 125); bgc.fillStyle = '#123456'; bgc.fillRect(10, 10, 20, 20);
+  result.tileDetected = differing(bad, bg0) === 400;
+
+  // Colour of a region barely changes with zoom: one coarse sample against the mean of fine ones.
+  for (const [u0, v0, u1, v1] of [[0, 0, 1, 1], [0.25, 0.25, 0.75, 0.75], [0.6, 0.1, 0.9, 0.5]]) {
+    const coarse = sampler.region(u0, v0, u1, v1, 1, 1).data.slice(0, 3);
+    const fine = sampler.region(u0, v0, u1, v1, 40, 25).data, mean = [0, 0, 0];
+    for (let i = 0; i < fine.length; i += 4) for (let k = 0; k < 3; k++) mean[k] += fine[i + k] / 1000;
+    for (let k = 0; k < 3; k++) result.colour.maxDelta = Math.max(result.colour.maxDelta, Math.abs(coarse[k] - mean[k]));
+  }
+
+  const clear = createSampler(subject(true), 800, 500).region(0, 0, 1, 1, 1, 1).data;
+  result.transparent = { r: clear[0], g: clear[1], b: clear[2] };
+
+  // With k > 1 the letter drawn for block (bc, br) is the one at the block's first cell.
+  const proto = CanvasRenderingContext2D.prototype, orig = proto.fillText, calls = [];
+  proto.fillText = function (ch, x, y) { calls.push([ch, x, y]); return orig.call(this, ch, x, y); };
+  const c = makeCanvas(120, 70, true);
+  createRenderer({ canvas: c, source: layout, sampler, style: 'fill', px: 1 }).resize();
+  proto.fillText = orig;
+  const { view } = fitView(120, 70, layout.cols, layout.rows), plan = blockPlan(view, { cw: 120, ch: 70, px: 1, cols: layout.cols, rows: layout.rows });
+  result.repChar = plan.k > 1 && calls.length > 0 && calls.every(([ch, x, y]) => {
+    const bc = Math.floor((x - view.ox) / plan.bw), br = Math.floor((y - view.oy) / plan.bh);
+    return ch === layout.charAt(blockCell(layout.cols, plan.k, bc, br), false);
+  });
+} catch (e) { errors.push(String(e && e.stack || e)); }
+document.getElementById('result').textContent = JSON.stringify(result);
