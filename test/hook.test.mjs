@@ -34,9 +34,10 @@ test('stop shows the notice when the plugin was enabled mid-session', (t) => {
 });
 const markFile = (sb) => path.join(projectPaths(sb.home, slugOf(sb.cwd)).state, 'start', 's1.jsonl.json');
 test('session-start with source startup or resume (or none) writes a start mark before spawning; compact, clear and stop do not', (t) => {
-  for (const [event, source, want] of [['session-start', 'startup', true], ['session-start', 'resume', true], ['session-start', undefined, true],
-    ['session-start', 'compact', false], ['session-start', 'clear', false], ['stop', undefined, false]]) {
+  for (const [event, source, want, existing] of [['session-start', 'startup', true], ['session-start', 'resume', true], ['session-start', undefined, true],
+    ['session-start', 'compact', false], ['session-start', 'clear', true], ['session-start', 'clear', false, true], ['session-start', 'compact', false, false], ['stop', undefined, false]]) {
     const sb = makeSandbox(); t.after(sb.cleanup);
+    if (existing) writeTranscript(sb, FOLDER, 's1', []);
     let markAtSpawn = null;
     handleHook({ event, stdinText: JSON.stringify({ transcript_path: tpath(sb), cwd: sb.cwd, source }), env: sb.env, homedir: sb.homedir, now: () => new Date('2026-12-03T08:00:00.000Z'),
       spawnSweep: () => { markAtSpawn = existsSync(markFile(sb)); } });
