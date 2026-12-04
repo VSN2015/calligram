@@ -21,16 +21,19 @@ test('with every character replaced by a space, every pixel is the style backgro
   assert.equal(out.cases.length, 9);                                       // 3 styles x (fit, close, thumb)
   assert.deepEqual(out.cases.map((c) => `${c.style}/${c.view}`).sort(), ['fill', 'glow', 'paper'].flatMap((s) => ['close', 'fit', 'thumb'].map((v) => `${s}/${v}`)));
   for (const c of out.cases) { assert.equal(c.differing, 0, `${c.style} ${c.view}`); assert.equal(c.flat, true); }
+  const size = { fit: [800, 500], close: [800, 500], thumb: [200, 125] };                // a case that drew nothing would still be "flat"
+  for (const c of out.cases) assert.deepEqual([c.width, c.height], size[c.view], `${c.style} ${c.view}`);
 });
 test('the same renders with text are not empty, so the check above is not vacuous', { skip }, async (t) => {
   const out = await run(t);
   assert.equal(out.controls.length, 9);
   for (const c of out.controls) assert.ok(c.differing > c.pixels / 100, `${c.style} ${c.view}`);
+  assert.equal(out.unpaintedDetected, true);                               // an unpainted canvas is counted as a violation
   assert.equal(out.tileDetected, true);                                    // a background tile is counted as a violation
 });
 test('the colour of a region does not change with zoom: one coarse sample equals the mean of fine samples', { skip }, async (t) => {
   const out = await run(t);
-  assert.ok(out.colour.maxDelta >= 0 && out.colour.maxDelta <= 6, `maxDelta ${out.colour.maxDelta}`);   // per channel, 0..255
+  assert.ok(out.colour.maxDelta >= 0 && out.colour.maxDelta <= 3, `maxDelta ${out.colour.maxDelta}`);   // per channel, 0..255
 });
 test('a fully transparent subject samples as white paper', { skip }, async (t) => {
   const out = await run(t);

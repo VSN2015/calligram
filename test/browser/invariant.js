@@ -31,7 +31,7 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 function differing(canvas, bg) {
   const d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
   let n = 0;
-  for (let i = 0; i < d.length; i += 4) if (d[i] !== bg[0] || d[i + 1] !== bg[1] || d[i + 2] !== bg[2]) n++;
+  for (let i = 0; i < d.length; i += 4) if (d[i] !== bg[0] || d[i + 1] !== bg[1] || d[i + 2] !== bg[2] || d[i + 3] !== 255) n++;   // an unpainted (transparent) pixel is a violation too
   return n;
 }
 function makeCanvas(w, h, attach) {
@@ -48,12 +48,13 @@ function render(source, style, view) {
   return c;
 }
 
-const result = { cases: [], controls: [], colour: { maxDelta: -1 }, transparent: null, repChar: false, tileDetected: false, errors };
+const result = { cases: [], controls: [], colour: { maxDelta: -1 }, transparent: null, repChar: false, tileDetected: false, unpaintedDetected: false, errors };
 try {
   for (const style of Object.keys(STYLES)) for (const view of ['fit', 'close', 'thumb']) {
     const bg = hex(STYLES[style].background);
-    const flat = differing(render(noText, style, view), bg);
-    result.cases.push({ style, view, flat: flat === 0, differing: flat });
+    const cv = render(noText, style, view);
+    const flat = differing(cv, bg);
+    result.cases.push({ style, view, flat: flat === 0, differing: flat, width: cv.width, height: cv.height });
     const c = render(layout, style, view);
     result.controls.push({ style, view, differing: differing(c, bg), pixels: c.width * c.height });
   }
@@ -62,6 +63,10 @@ try {
   const bad = makeCanvas(200, 125), bg0 = hex(STYLES.fill.background), bgc = bad.getContext('2d');
   bgc.fillStyle = STYLES.fill.background; bgc.fillRect(0, 0, 200, 125); bgc.fillStyle = '#123456'; bgc.fillRect(10, 10, 20, 20);
   result.tileDetected = differing(bad, bg0) === 400;
+
+  // A canvas nothing was painted on (transparent black) must not pass as glow's black background.
+  const blank = makeCanvas(50, 40);
+  result.unpaintedDetected = differing(blank, hex(STYLES.glow.background)) === 2000;
 
   // Colour of a region barely changes with zoom: one coarse sample against the mean of fine ones.
   for (const [u0, v0, u1, v1] of [[0, 0, 1, 1], [0.25, 0.25, 0.75, 0.75], [0.6, 0.1, 0.9, 0.5]]) {

@@ -16,8 +16,8 @@ export function centerView(view, range, lim) {
 }
 
 const NONE = { reply: null, matches: null, current: null };
-function litFn(h, cols, rows, k) {
-  const sets = [h.reply, h.matches, h.current].map((r) => (r && r.length ? makeRangeSet(r) : null));
+export function litFn(h, cols, rows, k) {
+  const sets = [h.reply, h.matches, h.current ? [h.current] : null].map((r) => (r && r.length ? makeRangeSet(r) : null));
   if (!sets.some(Boolean)) return () => 0;
   return (bc, br) => {
     let lit = 0;
@@ -85,8 +85,7 @@ export function createRenderer({ canvas, source, sampler, style, px }) {
     changed();
   }
   const set = (v) => { view = v; draw(); };
-  const mid = () => [canvas.width / 2, canvas.height / 2];
-
+  
   Object.assign(r, {
     resize() {
       const w = Math.round(canvas.clientWidth * px), h = Math.round(canvas.clientHeight * px);
@@ -99,18 +98,18 @@ export function createRenderer({ canvas, source, sampler, style, px }) {
       draw();
     },
     fit() { if (!canvas.width || !canvas.height) return; const f = fitView(canvas.width, canvas.height, cols, rows); s0 = f.s0; cached = null; set(f.view); },
-    // x, y are canvas pixels (CSS pixels times px).
-    zoomBy(x, y, factor) { if (view) set(zoomView(view, x, y, factor, lim())); },
-    panBy(dx, dy) { if (view) set(clampView({ ...view, ox: view.ox + dx, oy: view.oy + dy }, canvas.width, canvas.height, cols, rows)); },
-    zoomToReading(x, y) { if (view) set(readingView(view, x ?? mid()[0], y ?? mid()[1], lim())); },
+    // Positions and distances are CSS pixels; the renderer owns px and scales them to canvas pixels.
+    zoomBy(x, y, factor) { if (view) set(zoomView(view, x * px, y * px, factor, lim())); },
+    panBy(dx, dy) { if (view) set(clampView({ ...view, ox: view.ox + dx * px, oy: view.oy + dy * px }, canvas.width, canvas.height, cols, rows)); },
+    zoomToReading(x, y) { if (view) set(readingView(view, x === undefined ? canvas.width / 2 : x * px, y === undefined ? canvas.height / 2 : y * px, lim())); },
     centerOn(range) { if (view && range) set(centerView(view, range, lim())); },
     setStyle(name) { style = name; cached = null; crisp(); },
     setHighlights(h) { highlights = h ?? NONE; cached = null; crisp(); },
-    cellAt: (x, y) => (view ? cellAt(view, x, y, { cols, rows }) : -1),
+    cellAt: (x, y) => (view ? cellAt(view, x * px, y * px, { cols, rows }) : -1),
     info() {
       const plan = last?.plan;
       return {
-        k: plan?.k ?? 1, scale: view && s0 ? view.s / s0 : 1, drawn: last?.drawn ?? 0,
+        px, k: plan?.k ?? 1, scale: view && s0 ? view.s / s0 : 1, drawn: last?.drawn ?? 0,
         visibleCells: last?.visibleCells ?? 0, totalCells: cols * rows, hint: plan ? hintFor(plan, view.s, px) : null,
       };
     },

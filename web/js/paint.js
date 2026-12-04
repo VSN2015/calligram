@@ -22,21 +22,17 @@ function eachGlyph(env, draw) {
     if (blank(ch)) continue;
     n++;
     const l = litAt(bc, br);
-    if (l) lit.push(ch, bc, br, l); else draw(ch, bc, br, data, (y * nc + x) * 4);
+    if (l) lit.push(ch, bc, br, l, (y * nc + x) * 4); else draw(ch, bc, br, data, (y * nc + x) * 4);
   }
   return { n, lit };
 }
 
-// Highlighting only recolours glyphs that are already drawn; nothing else is painted.
-function drawLit(env, lit, colours) {
-  const { g, bw, bh, ox, oy } = env;
-  g.font = 'bold ' + bh * 0.92 + 'px ' + FONT;
-  for (let i = 0; i < lit.length; i += 4) {
-    g.fillStyle = colours[lit[i + 3] - 1];
-    g.fillText(lit[i], ox + (lit[i + 1] + 0.5) * bw, oy + (lit[i + 2] + 0.54) * bh);
-  }
-}
+// Highlighting only recolours glyphs that are already drawn: each style draws a lit glyph exactly as it would
+// have drawn it (same font, same stroke) and passes only the colour. Lit entries are [ch, bc, br, lit, p].
+const LIT = 5;
+const pos = (env, bc, br) => [env.ox + (bc + 0.5) * env.bw, env.oy + (br + 0.54) * env.bh];
 
+const HI = { dark: ['#ffd24a', '#4fd8ff', '#ffffff'], paper: ['#b4540a', '#0b5fc4', '#d00030'] };
 const rgb = (r, g, b) => 'rgb(' + r + ',' + g + ',' + b + ')';
 
 function paintGlow(env) {
@@ -61,7 +57,11 @@ function paintGlow(env) {
   g.globalAlpha = 0.9; g.drawImage(pyr[1], 0, 0, w, h);
   g.globalAlpha = 0.7; g.drawImage(pyr[2], 0, 0, w, h);
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-  drawLit(env, lit, ['#ffd24a', '#4fd8ff', '#ffffff']);
+  g.font = 'bold ' + bh * 0.92 + 'px ' + FONT;
+  for (let i = 0; i < lit.length; i += LIT) {
+    g.fillStyle = HI.dark[lit[i + 3] - 1];
+    g.fillText(lit[i], ...pos(env, lit[i + 1], lit[i + 2]));
+  }
   return n;
 }
 
@@ -77,31 +77,52 @@ function paintFill(env) {
     const X = ox + (bc + 0.5) * bw, Y = oy + (br + 0.54) * bh;
     g.fillText(ch, X, Y); g.strokeText(ch, X, Y);
   });
-  drawLit(env, lit, ['#ffd24a', '#4fd8ff', '#ffffff']);
+  for (let i = 0; i < lit.length; i += LIT) {
+    g.fillStyle = g.strokeStyle = HI.dark[lit[i + 3] - 1];
+    const [X, Y] = pos(env, lit[i + 1], lit[i + 2]);
+    g.fillText(lit[i], X, Y); g.strokeText(lit[i], X, Y);
+  }
   return n;
 }
 
 const K = 6;
+const levelOf = (d, p) => Math.min(K - 1, Math.floor((1 - Math.pow((0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2]) / 255, 0.7)) * K));
+// Sets the font for a level and returns the stroke width (0 = no stroke; canvas ignores a lineWidth of 0, so never assign it).
+function setLevel(g, bh, i) {
+  const t = i / (K - 1);
+  g.font = (t > 0.3 ? 'bold ' : '') + bh * (0.45 + 0.75 * t) + 'px ' + FONT;
+  const lw = bh * 0.1 * Math.max(0, t - 0.5) * 2;
+  if (lw > 0) g.lineWidth = lw;
+  return lw;
+}
+
 function paintPaper(env) {
-  const { g, bw, bh, ox, oy } = env;
+  const { g, bh } = env;
   begin(env, '#f2eadb');
   const lv = Array.from({ length: K }, () => []);
-  const { n, lit } = eachGlyph(env, (ch, bc, br, d, p) => {
-    const dark = 1 - Math.pow((0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2]) / 255, 0.7);
-    lv[Math.min(K - 1, Math.floor(dark * K))].push(ch, bc, br);
-  });
-  g.fillStyle = g.strokeStyle = '#16122a'; g.lineJoin = 'round';
+  const { n, lit } = eachGlyph(env, (ch, bc, br, d, p) => { lv[levelOf(d, p)].push(ch, bc, br); });
+  g.lineJoin = 'round';
   for (let i = 0; i < K; i++) {
-    const t = i / (K - 1), b = lv[i];
+    const b = lv[i];
     if (!b.length) continue;
-    g.font = (t > 0.3 ? 'bold ' : '') + bh * (0.45 + 0.75 * t) + 'px ' + FONT;
-    g.lineWidth = bh * 0.1 * Math.max(0, t - 0.5) * 2;
+    g.fillStyle = g.strokeStyle = '#16122a';
+    const lw = setLevel(g, bh, i);
     for (let j = 0; j < b.length; j += 3) {
-      const X = ox + (b[j + 1] + 0.5) * bw, Y = oy + (b[j + 2] + 0.54) * bh;
-      g.fillText(b[j], X, Y); if (g.lineWidth) g.strokeText(b[j], X, Y);
+      const [X, Y] = pos(env, b[j + 1], b[j + 2]);
+      g.fillText(b[j], X, Y); if (lw > 0) g.strokeText(b[j], X, Y);
     }
   }
-  drawLit(env, lit, ['#b4540a', '#0b5fc4', '#d00030']);
+  const d = env.colors.data;
+  for (let i = 0; i < K; i++) {
+    let started = false, lw = 0;
+    for (let j = 0; j < lit.length; j += LIT) {
+      if (levelOf(d, lit[j + 4]) !== i) continue;
+      if (!started) { lw = setLevel(g, bh, i); started = true; }
+      g.fillStyle = g.strokeStyle = HI.paper[lit[j + 3] - 1];
+      const [X, Y] = pos(env, lit[j + 1], lit[j + 2]);
+      g.fillText(lit[j], X, Y); if (lw > 0) g.strokeText(lit[j], X, Y);
+    }
+  }
   return n;
 }
 
