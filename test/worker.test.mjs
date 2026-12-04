@@ -37,7 +37,7 @@ test('startWorker listens on loopback, writes worker.json and answers an authori
   assert.equal(workerLooksAlive(sb.home, '1.0.0'), true);
   assert.equal(workerLooksAlive(sb.home, '2.0.0'), false);
   assert.equal(DEFAULT_PORT, 47615);
-  if (process.platform !== 'win32') assert.match(readLogs(sb), /worker_started/);
+  assert.match(readLogs(sb), /worker_started/);
 });
 
 test('readWorkerInfo returns null for missing or corrupt files', async (t) => {

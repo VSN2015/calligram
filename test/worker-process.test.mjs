@@ -2,13 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { makeSandbox, waitFor } from './helpers/sandbox.mjs';
 import { readWorkerInfo, pingWorker } from '../lib/worker.mjs';
 import { readToken } from '../lib/token.mjs';
 import { pluginVersion } from '../lib/version.mjs';
 import { workerJsonPath } from '../lib/paths.mjs';
 
-const BIN = new URL('../bin/worker.mjs', import.meta.url).pathname;
+const BIN = fileURLToPath(new URL('../bin/worker.mjs', import.meta.url));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
 function setup(t) {
@@ -23,7 +24,11 @@ function setup(t) {
     try { await waitFor(() => [...pids].every((p) => !alive(p)), 5000); } catch { for (const p of pids) { try { process.kill(p, 'SIGKILL'); } catch { /* gone */ } } }
     sb.cleanup();
   });
-  const launch = (extra = {}) => spawn(process.execPath, [BIN], { env: { ...env, ...extra }, detached: true, stdio: 'ignore' });
+  const launch = (extra = {}) => {
+    const child = spawn(process.execPath, [BIN], { env: { ...env, ...extra }, detached: true, stdio: 'ignore' });
+    pids.add(child.pid);
+    return child;
+  };
   const ping = (info) => pingWorker({ port: info.port, token: readToken(sb.home) });
   return { sb, env, pids, launch, ping };
 }
@@ -49,6 +54,17 @@ test('a worker of another version is replaced by the new one; the old one exits'
   await waitFor(() => readWorkerInfo(sb.home)?.version === pluginVersion());
   assert.notEqual(readWorkerInfo(sb.home).pid, first);
   await waitFor(() => !alive(first));
+});
+
+test('a newer running worker is never replaced by an older plugin version', async (t) => {
+  const { sb, launch, ping } = setup(t);
+  launch({ CALLIGRAM_TEST_VERSION: '99.0.0' }).unref();
+  await waitFor(() => readWorkerInfo(sb.home)?.version === '99.0.0');
+  const info = readWorkerInfo(sb.home);
+  const code = await new Promise((r) => launch().on('exit', r));
+  assert.equal(code, 0);
+  assert.deepEqual(readWorkerInfo(sb.home), info);
+  assert.equal((await ping(info)).version, '99.0.0');
 });
 
 test('a second bin/worker.mjs of the same version exits at once and leaves the first running', async (t) => {

@@ -16,5 +16,5 @@ if (Number(process.versions.node.split('.')[0]) >= 22) {
       process.on('SIGINT', function () { w.stop(); });
       return w.stopped;
     });
-  }).catch(function () { /* nothing to report to */ });
+  }).catch(function () { process.exit(0); /* nothing to report to; no orphan may keep listening */ });
 }
