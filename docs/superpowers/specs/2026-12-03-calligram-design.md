@@ -291,8 +291,9 @@ Tìm không phân biệt hoa thường và không phân biệt dấu, dùng chun
 
 Dùng cơ chế có sẵn của Claude Code: bật plugin cho riêng dự án nào muốn có tranh. Manifest khai báo `defaultEnabled: false`, nên cài xong plugin vẫn tắt ở mọi nơi cho tới khi người dùng tự bật. Tài liệu hướng dẫn bật ở phạm vi dự án hoặc cục bộ, và nói rõ bật ở phạm vi người dùng nghĩa là bật cho mọi dự án.
 
-- **Bật:** phiên kế tiếp trong dự án đó sẽ gom chữ, kể cả phần còn lại của 30 ngày trước.
+- **Bật lần đầu:** phiên kế tiếp trong dự án đó sẽ gom chữ, kể cả phần còn lại của 30 ngày trước.
 - **Tắt:** hook không chạy nữa nên không lưu thêm gì. Phần đã lưu vẫn còn cho tới khi người dùng tự xoá thư mục của dự án đó.
+- **Tắt là không gom:** người dùng đã quyết rằng bật lại sau khi tắt không bao giờ gom những gì Claude nói trong lúc tắt. Sau lần bật đầu, bộ gom chỉ đọc phiên vừa gọi hook, và khi một phiên bắt đầu, phần bản ghi viết trước lúc đó không được gom, kể cả khi tiếp tục một phiên cũ.
 - **Một dự án là một repo git.** Phiên mở ở bất kỳ worktree hay thư mục con nào của repo đều gộp về cùng một kho chữ, một bộ tranh và một trí nhớ của repo gốc. Thư mục không thuộc repo git nào thì chính thư mục đó là dự án. Hai repo khác nhau không bao giờ dùng chung một thư mục dữ liệu, kể cả khi trùng tên.
 - **Thư mục nhà không được coi là repo.** Nếu gốc repo tìm được chính là thư mục nhà của người dùng, ví dụ một repo dotfiles, plugin coi như không có repo. Nếu không, mọi thư mục dưới thư mục nhà sẽ bị gộp thành một dự án.
 - **Dời repo là thành dự án mới.** Đổi tên hoặc dời thư mục repo sẽ tạo một dự án mới; dữ liệu cũ vẫn còn dưới dự án cũ. Bản đầu không tự nối hai dự án lại.
@@ -553,6 +554,7 @@ Sau bước 2 đã có tranh thật từ chữ thật. Việc đưa lên nơi c�
 58. Trong một phép gán, giá trị dài hơn 4.096 ký tự không được che; dấu `&` kết thúc giá trị, nên mật khẩu có chứa `&` chỉ được che tới trước dấu đó.
 59. Một dòng bản ghi phiên làm bộ gom gặp lỗi lạ bị bỏ qua và được đếm là dòng hỏng, để các câu trả lời sau nó vẫn được lưu.
 60. Bộ gom không kiểm tra rằng đường dẫn bản ghi phiên do Claude Code đưa vào nằm đúng trong thư mục cấu hình của Claude Code. Chỉ Claude Code ghi được dữ liệu đầu vào của hook, và một phép kiểm tra quá chặt có thể âm thầm làm dừng việc gom; sẽ xem lại sau khi thử thật.
+61. Vì "tắt là không gom", một worktree hay thư mục con được mở lần đầu sau lần bật đầu không được nhập lịch sử cũ của nó; chỉ phiên từ đó trở đi được gom. Câu trả lời cuối của phiên đang chạy đúng lúc plugin được bật giữa chừng cũng không được gom. Ngược lại, nếu bật plugin giữa một phiên đã từng được gom trước đó, rồi phiên ấy được tiếp tục trong lúc tắt, thì phần nói lúc tắt của phiên đó vẫn bị gom: không có hook nào báo lúc phiên được tiếp tục. Muốn chắc chắn, hãy bật lại plugin rồi mở phiên mới.
 
 ## 10. Cần người dùng quyết trước lần phát hành đầu
 
