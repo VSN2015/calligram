@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calligram</title>
+  <link rel="stylesheet" href="/app/app.css">
+  <script type="module" src="/app/js/picture-page.js"></script>
+</head>
+<body class="picture-page">
+  <header class="bar">
+    <a id="back" href="/" data-i18n="picture.back"></a>
+    <span id="title"></span>
+    <span id="styles" role="group" data-i18n-label="picture.styles">
+      <button type="button" data-style="glow" aria-pressed="false" data-i18n="style.glow"></button>
+      <button type="button" data-style="fill" aria-pressed="false" data-i18n="style.fill"></button>
+      <button type="button" data-style="paper" aria-pressed="false" data-i18n="style.paper"></button>
+    </span>
+    <span id="zoom" role="group" data-i18n-label="picture.zoom">
+      <button type="button" id="zoom-in" data-i18n="picture.zoomIn"></button>
+      <button type="button" id="zoom-out" data-i18n="picture.zoomOut"></button>
+      <button type="button" id="zoom-fit" data-i18n="picture.fit"></button>
+      <button type="button" id="zoom-read" data-i18n="picture.reading"></button>
+    </span>
+    <span id="find">
+      <input type="search" id="query" data-i18n-label="picture.search" disabled>
+      <button type="button" id="find-prev" data-i18n="picture.prev" disabled></button>
+      <button type="button" id="find-next" data-i18n="picture.next" disabled></button>
+    </span>
+  </header>
+  <p id="notice" role="status" hidden></p>
+  <p id="stopped" role="status" hidden></p>
+  <p id="message" role="status" data-i18n="picture.loading"></p>
+  <p id="back2" hidden><a href="/" data-i18n="picture.back"></a></p>
+  <div id="layout">
+    <div id="stage" hidden>
+      <p id="hint" class="hint" aria-live="polite"></p>
+      <canvas id="picture" role="img" tabindex="0" data-i18n-label="picture.canvas"></canvas>
+      <p id="sharpness" class="hint"></p>
+    </div>
+    <aside id="side">
+      <div id="ladder"></div>
+      <section id="panel" hidden>
+        <h2 data-i18n="picture.reply"></h2>
+        <p id="meta" class="hint"></p>
+        <div id="reply"></div>
+        <button type="button" id="panel-close" data-i18n="picture.close"></button>
+      </section>
+    </aside>
+  </div>
+</body>
+</html>
