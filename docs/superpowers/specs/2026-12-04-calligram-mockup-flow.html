@@ -2,6 +2,7 @@
 <p class="subtitle">Chữ không nằm trên lưới ô mà chạy thành từng dòng cong theo hướng của hình: theo lọn tóc, theo viền mắt, khoé miệng. Chỗ tối thì dòng chữ sát nhau, chữ nhỏ và đậm; chỗ sáng thì dòng thưa, chữ to và mảnh; chỗ rất sáng để trống. Nền là giấy phẳng một màu; bấm "Bỏ hết chữ" thì không còn gì. Ảnh đề bài mặc định là một chân dung vẽ đơn giản; tải ảnh của bạn lên để thử, ảnh chân dung có đường nét rõ là hợp nhất. Cuộn chuột trên tranh để phóng, kéo để di chuyển. Nút "Nét vẽ tay" bật chữ in hoa viết tay, hẹp ngang, mỗi chữ lệch và nghiêng một chút, mỗi từ một cỡ, dòng ngắn đổi hướng, chữ được chồng lên nhau ở chỗ tối và nét mực dày lên theo độ tối; tắt đi để so với bản máy. Chữ in hoa chỉ là cách hiển thị, chữ gốc không đổi. Đề bài "Thành phố" là một cảnh tự vẽ: nhà có hàng cửa sổ nên chữ chạy thành hàng ngang, cạnh nhà thẳng đứng nên chữ dựng đứng theo cạnh. Nền mặc định là đen với chữ phát sáng (quầng sáng lấy từ chính các nét chữ); cũng có thể chọn giấy hoặc xanh trời. Nền nào cũng phẳng một màu, màu chỉ nằm ở nền phẳng và ở chữ. Chữ ở đây là chữ mẫu lặp lại.</p>
 
 <style>
+  @font-face { font-family:'Amatic SC'; font-weight:700; src:url('fonts/AmaticSC-Bold.ttf') format('truetype'); }   /* SIL OFL 1.1, xem fonts/AmaticSC-OFL.txt */
   .fl-wrap { max-width:1180px; }
   .fl-bar { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; margin-bottom:.8rem; font-size:.85rem; color:var(--text-secondary); }
   .fl-bar button, .fl-bar label.btn { font:inherit; color:var(--text-primary); background:var(--bg-secondary); border:1px solid var(--border); border-radius:999px; padding:.3rem .9rem; cursor:pointer; }
@@ -48,7 +49,7 @@
   const SAMPLE = `Mình đã đọc xong cấu trúc dự án. Phần vẽ nằm trong src/render, còn dữ liệu phiên làm việc được đọc từ các tệp JSONL. Lỗi bạn gặp xảy ra khi ảnh có chiều rộng lẻ: phép chia làm tròn xuống nên cột cuối cùng bị bỏ trống. Mình sửa bằng cách tính số cột từ chiều rộng thật rồi mới suy ra kích thước ô. Đã chạy lại bộ kiểm thử, 42 trên 42 đều qua. Tiếp theo mình thêm bước gộp các bản ghi có cùng message.id, vì mỗi bản ghi chỉ chứa một khối nội dung. Bạn có thể phóng to để đọc lại từng câu theo đúng thứ tự thời gian. Lệnh npm test vẫn xanh.`;
   const TXT = Array.from(SAMPLE.normalize('NFC').replace(/\s+/g, ' ').trim() + ' ');
   const TXTU = TXT.map(c => c.toUpperCase().normalize('NFC'));   // vẽ tay: chữ in hoa như người viết tay, chỉ đổi lúc hiển thị
-  const HAND_FONT = '"Bradley Hand","Chalkboard SE","Segoe Print","Comic Neue",cursive';
+  const HAND_FONT = '"Amatic SC",cursive';                    // phông kèm theo, đủ chữ tiếng Việt, giống nhau trên mọi máy
   let HAND = true;
 
   const src = document.createElement('canvas'); src.width = AW; src.height = AH;
@@ -256,7 +257,7 @@
       for (;;) {
         const c = T[ti % T.length];
         if (HAND && c === ' ') ws = .72 + rnd() * .7;           // mỗi từ một cỡ, như người viết tay
-        const p = at(s), f = sepAt(p[0], p[1]) * (HAND ? 1.25 * ws * (.9 + rnd() * .2) : 1.15), w = adv(c) * f * (HAND ? .78 : 1);
+        const p = at(s), f = sepAt(p[0], p[1]) * (HAND ? 1.25 * ws * (.9 + rnd() * .2) : 1.15), w = adv(c) * f;
         if (s + w > total) break;
         const m = at(s + w / 2);
         if (c !== ' ') {
@@ -317,7 +318,7 @@
     g.fillStyle = PAPER; g.fillRect(0, 0, cv.width, cv.height);
     if (noText || !GL) { cached = null; return; }
     layer.width = cv.width; layer.height = cv.height;
-    const { X, Y, A, S, C, B } = GL, m = 40 * px, sq = HAND ? .78 : 1;
+    const { X, Y, A, S, C, B } = GL, m = 40 * px, sq = 1;
     lg.imageSmoothingEnabled = true;
     for (let i = 0; i < X.length; i++) {
       const x = ox + X[i] * s, y = oy + Y[i] * s;
@@ -420,6 +421,7 @@
   });
   window.__zoomTo = (k, fx = .5, fy = .45) => { zoomAt(cv.width * fx, cv.height * fy, k); crisp(); };   // chỉ để kiểm thử bản mẫu
   addEventListener('resize', resize);
-  paintPortrait(sg); analyse(); resize(); rebuild();
+  paintPortrait(sg); analyse(); resize();
+  document.fonts.load('700 48px "Amatic SC"').then(rebuild, rebuild);   // đo bề rộng chữ phải đợi phông nạp xong
 })();
 </script>
