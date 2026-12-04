@@ -68,3 +68,22 @@ test('fold: case, accents and đ go away, in NFC and NFD alike', () => {
   assert.equal(foldText('Sủa lõi'), 'sua loi');
   assert.equal(foldGrapheme('ế'), 'e');
 });
+test('fold: final sigma folds the same per grapheme and per text', () => {
+  assert.equal(foldText('ΟΔΟΣ'), Array.from('ΟΔΟΣ', foldGrapheme).join(''));
+  assert.equal(foldText('ΟΔΟΣ'), 'οδοσ');
+});
+test('blockRange and layoutText cope with odd input', () => {
+  const ix = buildTextIndex([{ text: 'a' }, { text: '' }, { text: 'b' }]);
+  assert.deepEqual([ix.blockRange(2), ix.blockRange(1), ix.blockRange(9)], [[2, 3], null, null]);
+  assert.equal(layoutText(ix, NaN).cols, 1);
+});
+test('splitGraphemes: mixed long text equals Intl.Segmenter; clusters across run edges stay whole', () => {
+  const bits = ['Việt', ' — ', '’x“', 'é', '😀', '👨‍👩‍👧', '🇻🇳🇯🇵', '한', 'a\r\nb', '؀a', 'á́', '→…', 'ế'];
+  let s = '', seed = 7;
+  for (let i = 0; i < 3000; i++) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; s += bits[seed % bits.length]; }
+  assert.deepEqual(splitGraphemes(s), REF(s));
+  const ix = buildTextIndex([{ text: s }]);
+  const g = REF(ix.text);
+  assert.equal(ix.n, g.length);
+  assert.equal(ix.graphemeAt(5), g[5]); assert.equal(ix.graphemeAt(ix.n - 1), g[g.length - 1]);
+});

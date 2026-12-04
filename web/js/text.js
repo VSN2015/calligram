@@ -2,13 +2,34 @@
 // Pure (no DOM), so Node can import it.
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-// Precomposed Latin only: no combining mark, ZWJ, variation selector, surrogate, CR or LF, so one code unit = one grapheme.
-const SIMPLE = /^[ -˿Ḁ-ỿ]*$/;
+// Precomposed Latin only: no combining mark, ZWJ, variation selector, surrogate, CR or LF, so one code unit = one grapheme,
+// and a break between two such characters is guaranteed.
+// Also the common typographic punctuation (U+2010-2027, 2030-203A: dashes, quotes, ellipsis) and arrows (2190-21FF), which Claude's text is full of.
+const isSimple = (c) => (c >= 0x20 && c <= 0x2FF) || (c >= 0x1E00 && c <= 0x1EFF) || (c >= 0x2010 && c <= 0x2027) || (c >= 0x2030 && c <= 0x203A) || (c >= 0x2190 && c <= 0x21FF);
+
+// Calls emit(start, end) with the code-unit span of each grapheme, in order. Simple characters followed by a simple
+// character are emitted directly; any other stretch goes to Intl.Segmenter up to the first simple character that is
+// followed by another simple one (a sure break), so clusters stay intact and the result equals segmenting the whole.
+function scan(text, emit) {
+  const len = text.length;
+  let pos = 0;
+  while (pos < len) {
+    if (isSimple(text.charCodeAt(pos)) && (pos + 1 >= len || isSimple(text.charCodeAt(pos + 1)))) { emit(pos, pos + 1); pos++; continue; }
+    let end = pos;
+    while (end < len) {
+      const here = isSimple(text.charCodeAt(end));
+      end++;
+      if (here && (end >= len || isSimple(text.charCodeAt(end)))) break;
+    }
+    for (const x of segmenter.segment(text.slice(pos, end))) emit(pos + x.index, pos + x.index + x.segment.length);
+    pos = end;
+  }
+}
 
 export function splitGraphemes(s) {
-  // shortcut: a string with any non-simple char takes the slow path whole, split per paragraph if that is ever too slow.
-  if (SIMPLE.test(s)) return Array.from(s);
-  return Array.from(segmenter.segment(s), (x) => x.segment);
+  const out = [];
+  scan(s, (a, b) => out.push(s.slice(a, b)));
+  return out;
 }
 
 const WIDE = [[0x1100, 0x115F], [0x2E80, 0x303E], [0x3040, 0xA4CF], [0xAC00, 0xD7A3], [0xF900, 0xFAFF], [0xFE30, 0xFE6F], [0xFF00, 0xFF60], [0xFFE0, 0xFFE6], [0x20000, 0x3FFFD]];
@@ -36,22 +57,24 @@ function floorSearch(get, len, x) {
 // block for blockOf, but blockRange leaves it out.
 export function buildTextIndex(blocks) {
   const parts = [], origin = [];
+  const kOf = new Int32Array(blocks.length).fill(-1);
   blocks.forEach((b, i) => {
     const t = b.text.replace(/\s+/g, ' ').trim();
-    if (t) { parts.push(t); origin.push(i); }
+    if (t) { kOf[i] = parts.length; parts.push(t); origin.push(i); }
   });
   const text = parts.join(' ');
-  const gs = splitGraphemes(text);
-  const n = gs.length;
-  const wide = new Uint8Array(n), unitOf = new Uint32Array(n + 1);
-  let u = 0, cellsNeeded = 0;
-  for (let g = 0; g < n; g++) {
-    unitOf[g] = u;
-    u += gs[g].length;
-    wide[g] = cellWidth(gs[g]) - 1;
-    cellsNeeded += wide[g] + 1;
-  }
-  unitOf[n] = u;
+  // Filled while segmenting; no per-grapheme strings are kept (10M graphemes must not become 10M objects).
+  const unitBuf = new Uint32Array(text.length + 1), wideBuf = new Uint8Array(text.length);
+  let n = 0, cellsNeeded = 0;
+  scan(text, (a, b) => {
+    unitBuf[n] = a;
+    const c = text.charCodeAt(a);
+    const w = b - a === 1 && (c < 0xA9 || c >= 0x1E00 && c <= 0x1EFF) ? 0 : cellWidth(text.slice(a, b)) - 1;
+    wideBuf[n++] = w;
+    cellsNeeded += w + 1;
+  });
+  unitBuf[n] = text.length;
+  const unitOf = unitBuf.slice(0, n + 1), wide = wideBuf.slice(0, n); // slice copies, so the big buffers can go
   // first grapheme whose start unit is >= the unit
   const gAt = (unit) => floorSearch((g) => unitOf[g], n + 1, unit - 1) + 1;
   const starts = [], ends = [];
@@ -63,20 +86,20 @@ export function buildTextIndex(blocks) {
   }
   return {
     text, n, wide, unitOf, cellsNeeded,
-    graphemeAt: (g) => gs[g],
+    graphemeAt: (g) => text.slice(unitOf[g], unitOf[g + 1]),
     blockOf(g) {
       if (!(g >= 0 && g < n)) return -1;
       return origin[floorSearch((k) => starts[k], starts.length, g)];
     },
     blockRange(b) {
-      const k = origin.indexOf(b);
+      const k = kOf[b] ?? -1;
       return k < 0 ? null : [starts[k], ends[k]];
     },
   };
 }
 
 export function layoutText(index, cols) {
-  cols = Math.max(1, Math.floor(cols));
+  cols = Math.max(1, Math.floor(cols) || 1); // NaN and 0 fall back to one column
   const n = index.n;
   const w = (g) => (cols < 2 ? 1 : index.wide[g] + 1); // shortcut: one column cannot hold a wide char, so it counts as 1
   const cellOf = new Uint32Array(n);
