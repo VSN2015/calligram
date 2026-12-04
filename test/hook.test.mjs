@@ -5,7 +5,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { makeSandbox, FOLDER, ts, asst, writeTranscript, readLogs } from './helpers/sandbox.mjs';
 import { mkRepo, mkWorktree, slugOf } from './helpers/gitfix.mjs';
-import { handleHook, readStdin, HOOK_EVENTS } from '../lib/hook.mjs';
+import { handleHook, readStdin, HOOK_EVENTS, sweepArgs } from '../lib/hook.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { noticeMessage } from '../lib/notice.mjs';
 import { ensureDir, writeJsonAtomic } from '../lib/fsutil.mjs';
@@ -23,7 +23,7 @@ test('session-start spawns one sweep for the session and shows the notice once',
   const dir = projectPaths(sb.home, slugOf(sb.cwd)).replies;
   const r1 = call(sb, 'session-start', input(sb), spawns);
   assert.deepEqual(JSON.parse(r1.stdout), { systemMessage: noticeMessage(dir) });
-  assert.deepEqual(spawns, [{ transcriptPath: tpath(sb), cwd: sb.cwd, env: sb.env }]);
+  assert.deepEqual(spawns, [{ transcriptPath: tpath(sb), cwd: sb.cwd, env: sb.env, event: 'session-start' }]);
   const r2 = call(sb, 'session-start', input(sb), spawns);
   assert.equal(r2.stdout, ''); assert.equal(spawns.length, 2);
 });
@@ -31,6 +31,11 @@ test('stop shows the notice when the plugin was enabled mid-session', (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
   assert.match(JSON.parse(call(sb, 'stop', input(sb)).stdout).systemMessage, /saving Claude's replies/);
   assert.equal(call(sb, 'stop', input(sb)).stdout, '');
+});
+test('the detached sweep gets --start on session-start only', () => {
+  const a = (event) => sweepArgs({ transcriptPath: '/x/y.jsonl', cwd: '/w', event });
+  assert.deepEqual(a('session-start').slice(1), ['/x/y.jsonl', '--cwd', '/w', '--start']);
+  assert.deepEqual(a('stop').slice(1), ['/x/y.jsonl', '--cwd', '/w']);
 });
 test('session-end spawns a sweep but never prints or marks the notice', (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];

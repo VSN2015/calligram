@@ -344,3 +344,52 @@ test('a line that makes processing throw is counted invalid and does not stall t
   const r2 = await run(sb);
   assert.equal(r2.stats.invalid, 0); // the cursor moved past the bad line
 });
+
+// off means off: sessions that ran while the plugin was off are never captured
+const tp = (sb, name) => path.join(sb.claude, 'projects', FOLDER, `${name}.jsonl`);
+test('an existing project: a sweep triggered by one file does not open the other files', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]);
+  await run(sb, { transcriptPath: tp(sb, 's1') }); // first sweep creates the project
+  writeTranscript(sb, FOLDER, 's2', [rec(2, 'ran while off')]);
+  const r = await run(sb, { transcriptPath: tp(sb, 's1') });
+  assert.deepEqual(pick(r.stats, ['files', 'written', 'notTriggered']), { files: 1, written: 0, notTriggered: 1 });
+  assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.uuid), ['u1']);
+  assert.equal(`${FOLDER}/s2.jsonl` in loadCursors(projectPaths(sb.home, slug(sb))), false);
+});
+test('untriggered files keep their cursor entries', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]); writeTranscript(sb, FOLDER, 's2', [rec(2, 'two')]);
+  await run(sb, { transcriptPath: tp(sb, 's1') }); // backfill reads both
+  const before = loadCursors(projectPaths(sb.home, slug(sb)))[`${FOLDER}/s2.jsonl`];
+  await run(sb, { transcriptPath: tp(sb, 's1') });
+  assert.deepEqual(loadCursors(projectPaths(sb.home, slug(sb)))[`${FOLDER}/s2.jsonl`], before);
+});
+test('the first-ever sweep triggered by one file still archives every file', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]); writeTranscript(sb, FOLDER, 's2', [rec(2, 'two')]);
+  const r = await run(sb, { transcriptPath: tp(sb, 's1') });
+  assert.deepEqual(pick(r.stats, ['written', 'notTriggered']), { written: 2, notTriggered: 0 });
+});
+test('a new triggering file in an existing project: replies from before now() are not archived, later ones are', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]);
+  await run(sb, { transcriptPath: tp(sb, 's1') });
+  const f = writeTranscript(sb, FOLDER, 's2', [rec(2, 'while off'), rec(3, 'also off')]);
+  const r = await run(sb, { transcriptPath: f, now: () => new Date(ts(10)) });
+  assert.deepEqual(pick(r.stats, ['written', 'beforeEnable', 'repliesSeen']), { written: 0, beforeEnable: 2, repliesSeen: 2 });
+  appendTranscript(f, [JSON.stringify(rec(11, 'after'))], { finalNewline: true });
+  const r2 = await run(sb, { transcriptPath: f, now: () => new Date(ts(12)) });
+  assert.deepEqual(pick(r2.stats, ['written', 'beforeEnable']), { written: 1, beforeEnable: 0 });
+  assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.uuid), ['u1', 'u11']);
+  assert.equal(loadCursors(projectPaths(sb.home, slug(sb)))[`${FOLDER}/s2.jsonl`].since, ts(10));
+});
+test('sessionStart on a known file skips replies written since its stored offset that predate now()', async (t) => {
+  const sb = T(t);
+  const f = writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]);
+  await run(sb, { transcriptPath: f });
+  appendTranscript(f, [JSON.stringify(rec(2, 'while off'))], { finalNewline: true });
+  const r = await run(sb, { transcriptPath: f, sessionStart: true, now: () => new Date(ts(10)) });
+  assert.deepEqual(pick(r.stats, ['written', 'beforeEnable']), { written: 0, beforeEnable: 1 });
+  assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.uuid), ['u1']);
+});

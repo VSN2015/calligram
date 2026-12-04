@@ -13,7 +13,7 @@ const init = (o = {}) => ({ slug: 'app-0123456789', root: '/work/app', folder: '
 
 test('creates project.json from the root and folder when missing, handling POSIX and Windows roots', (t) => {
   const p = mk(t);
-  assert.deepEqual(loadProject(p, init()), { ok: true, forgetBeforeMs: null });
+  assert.deepEqual(loadProject(p, init()), { ok: true, forgetBeforeMs: null, created: true });
   assert.deepEqual(created(p), { v: 1, slug: 'app-0123456789', path: '/work/app', name: 'app', folders: ['-work-app'] });
   const w = mk(t, 'w'); loadProject(w, init({ slug: 'w', root: 'C:\\work\\win-app' }));
   assert.equal(created(w).name, 'win-app');
@@ -22,7 +22,7 @@ test('never rewrites an existing project.json that already lists the folder; ret
   const p = mk(t);
   const body = JSON.stringify({ v: 1, slug: 'x', path: '/old', name: 'old', folders: ['-work-app'], forgetBefore: '2026-12-03T07:00:00.000Z' });
   writeFileSync(p.projectJson, body);
-  assert.deepEqual(loadProject(p, init()), { ok: true, forgetBeforeMs: Date.parse('2026-12-03T07:00:00.000Z') });
+  assert.deepEqual(loadProject(p, init()), { ok: true, forgetBeforeMs: Date.parse('2026-12-03T07:00:00.000Z'), created: false });
   assert.equal(readFileSync(p.projectJson, 'utf8'), body);
 });
 test('records a new feeding folder once and preserves every other field', (t) => {

@@ -29,6 +29,13 @@ test('a transcript file path works the same way', async (t) => {
   const { code, out } = await runCli(sb, [f, '--cwd', sb.cwd]);
   assert.equal(code, 0); assert.equal(JSON.parse(out).stats.written, 2);
 });
+test('--start before or after the positional argument is accepted and does not change the swept file', async (t) => {
+  for (const mk of [(f, sb) => ['--start', f, '--cwd', sb.cwd], (f, sb) => [f, '--start', '--cwd', sb.cwd], (f, sb) => [f, '--cwd', '--start', sb.cwd].filter((a, k) => k !== 2), (f, sb) => [f, '--cwd', sb.cwd, '--start']]) {
+    const sb = makeSandbox(); t.after(sb.cleanup); const f = fixture(sb, 2);
+    const { code, out } = await runCli(sb, mk(f, sb));
+    assert.equal(code, 0); assert.equal(JSON.parse(out).stats.written, 2);
+  }
+});
 test('two sweeps started at the same moment, including the first binding, do not duplicate', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup); fixture(sb, 300);
   const results = await Promise.all([runCli(sb, [FOLDER, '--cwd', sb.cwd]), runCli(sb, [FOLDER, '--cwd', sb.cwd])]);
