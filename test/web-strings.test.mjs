@@ -20,6 +20,11 @@ test('makeT substitutes parameters and returns the key itself when it is unknown
   assert.equal(makeT('en')('sharpness.missing', { n: 5, level: 3 }), '5 more characters to sharpness 3');
   assert.equal(makeT('vi')('sharpness.missing', { n: 5, level: 3 }), 'còn 5 chữ nữa tới độ nét 3');
   assert.equal(makeT('en')('no.such.key'), 'no.such.key');
+  assert.equal(makeT('en')('constructor'), 'constructor');
+  STRINGS.en['t.proto'] = 'x{constructor}';
+  try { assert.equal(makeT('en')('t.proto'), 'x{constructor}'); } finally { delete STRINGS.en['t.proto']; }
+  assert.equal(makeT('en')('sharpness.missing', { n: 1 }), '1 more characters to sharpness {level}');
+  assert.equal(makeT('en')('sharpness.missing', { n: 1, level: 'constructor' }), '1 more characters to sharpness constructor');
 });
 
 test('applyStrings sets text, aria-label, placeholder and title from the data attributes', () => {

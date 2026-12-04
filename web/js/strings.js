@@ -19,8 +19,8 @@ export function pickLocale(languages) {
 
 export function makeT(locale) {
   return (key, params = {}) => {
-    const s = STRINGS[locale]?.[key];
-    return s === undefined ? key : s.replace(/\{(\w+)\}/g, (m, n) => (n in params ? String(params[n]) : m));
+    const s = Object.hasOwn(STRINGS[locale] ?? {}, key) ? STRINGS[locale][key] : undefined;
+    return s === undefined ? key : s.replace(/\{(\w+)\}/g, (m, n) => (Object.hasOwn(params, n) ? String(params[n]) : m));
   };
 }
 
