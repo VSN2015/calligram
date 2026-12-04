@@ -4,8 +4,8 @@ import { buildTextIndex, layoutText, groupReplies } from './text.js';
 import { gridFor } from './grid.js';
 import { createSampler } from './sampler.js';
 import { createRenderer } from './renderer.js';
-import { toCellRanges } from './search.js';
 import { sharpnessInfo, rightColumnFor } from './sharpness.js';
+import { replyView, keyAtPoint, hintText, DEFAULT_STYLE } from './reply.js';
 
 const locale = pickLocale(navigator.languages);
 const t = makeT(locale);
@@ -13,7 +13,6 @@ const $ = (id) => document.getElementById(id);
 const seg = encodeURIComponent;
 const RANGE = { day: 'range.day', week: 'range.week', month: 'range.month', all: 'range.all' };
 const CLICK_PX = 4, PING_MS = 10000, STEP = 1.25, PAN = 60;
-const DEFAULT_STYLE = 'glow'; // equals DEFAULT_STYLE in lib/pictures.mjs; the record normally carries its own style
 
 const params = new URLSearchParams(location.search);
 const slug = params.get('p'), id = params.get('i');
@@ -25,8 +24,9 @@ const stop = (state, msg, back = false) => {
   say(msg);
   $('stage').hidden = true;
   $('back2').hidden = !back;
+  $('styles').hidden = $('zoom').hidden = true;
 };
-const failure = (e) => stop(`error:${e.code ?? 'unknown'}`, t(e.status === 401 ? 'err.auth' : 'err.generic'));
+const failure = (e) => stop(`error:${e.code ?? 'unknown'}`, t(e.status === 401 ? 'err.auth' : e.code === 'removed_unreadable' ? 'picture.removed' : 'err.generic'));
 
 async function showStatus() {
   try {
@@ -91,8 +91,8 @@ async function main() {
   $('sharpness').textContent = t('picture.sharpness', { level: info.level });
 
   renderer.onChange = () => {
-    const h = renderer.info().hint;
-    $('hint').textContent = h?.kind === 'represent' ? t('picture.hint.represent', { n: h.perBlock }) : h?.kind === 'almost' ? t('picture.hint.almost') : '';
+    const text = hintText(renderer.info().hint, t);
+    if ($('hint').textContent !== text) $('hint').textContent = text; // aria-live: write only on change
   };
 
   // Paint style: not saved, so reopening follows the picture record again
@@ -109,26 +109,19 @@ async function main() {
     $('panel').hidden = column !== 'panel';
     $('ladder').hidden = column !== 'ladder';
     if (!selected) return renderer.setHighlights({ reply: null, matches: null, current: null });
-    const blocks = groups.blocksOf(selected);
-    const first = data.blocks[blocks[0]];
-    $('meta').textContent = `${new Date(first.ts).toLocaleString(locale)} · ${t('picture.session', { id: String(first.session ?? '').slice(0, 8) })}`;
-    $('reply').textContent = blocks.map((b) => data.blocks[b].text).join('\n\n');
-    const ranges = blocks.map((b) => index.blockRange(b)).filter(Boolean); // ascending, as the range set needs
-    renderer.setHighlights({ reply: ranges.length ? toCellRanges(layout, ranges) : null, matches: null, current: null });
+    const v = replyView(data.blocks, groups, index, layout, selected, locale, t);
+    $('meta').textContent = v.meta;
+    $('reply').textContent = v.text;
+    $('reply').scrollTop = 0;
+    renderer.setHighlights({ reply: v.cells, matches: null, current: null });
   };
-  $('panel-close').addEventListener('click', () => select(null));
+  $('panel-close').addEventListener('click', () => { select(null); canvas.focus(); });
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const clickAt = (x, y) => {
-    const cell = renderer.cellAt(x, y);
-    if (cell < 0 || cell >= layout.cols * layout.rows) return;
-    const g = layout.graphemeAtCell(cell);
-    const b = g < 0 ? -1 : index.blockOf(g);
-    if (b >= 0) select(groups.keyOf(b)); // an empty cell or the area outside keeps things as they are
-  };
+  const clickAt = (x, y) => { const k = keyAtPoint(renderer, layout, index, groups, x, y); if (k !== null) select(k); }; // empty cell or outside: unchanged
 
   // Pointer: a drag pans; a press that moves under 4 px is a click
   let drag = null;
-  canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture?.(e.pointerId); });
+  canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture?.(e.pointerId); });
   canvas.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
@@ -154,6 +147,7 @@ async function main() {
   $('zoom-read').addEventListener('click', actions.reading);
   const KEYS = {
     '+': actions.zoomIn, '=': actions.zoomIn, '-': actions.zoomOut, 0: actions.fit,
+    Enter: () => clickAt(...mid()), ' ': () => clickAt(...mid()),
     ArrowLeft: () => renderer.panBy(PAN, 0), ArrowRight: () => renderer.panBy(-PAN, 0), ArrowUp: () => renderer.panBy(0, PAN), ArrowDown: () => renderer.panBy(0, -PAN),
   };
   canvas.addEventListener('keydown', (e) => { const f = KEYS[e.key]; if (f && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); f(); } });

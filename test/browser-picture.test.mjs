@@ -87,7 +87,9 @@ test('a blocked collector shows the not-saving banner', { skip }, async (t) => {
   writeFileSync(p.removed, '{ not json');
   const out = await runPage(url(id));
   assert.ok(out.includes("Calligram is not saving this project's text"));
-  assert.match(out, /removed_unreadable/);
+  assert.match(out, /<p id="notice"[^>]*>[^<]*removed_unreadable/);
+  assert.ok(out.includes(STRINGS.en['picture.removed']));
+  assert.match(out, /<span id="styles"[^>]*hidden|<span id="zoom"[^>]*hidden/);
 });
 
 test('a stopped worker shows the banner while the picture stays', { skip }, async (t) => {
