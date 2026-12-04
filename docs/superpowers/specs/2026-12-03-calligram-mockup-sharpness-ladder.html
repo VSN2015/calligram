@@ -1,7 +1,9 @@
 <h2>Thang độ nét: chỉ hiện các nấc trong tầm với</h2>
-<p class="subtitle">Thang chỉ cao hơn chỗ tranh đang đứng hai nấc, nên không bao giờ có một dãy nấc trống ở trên. Kéo thanh trượt để thấy thang mọc thêm nấc khi tranh nét lên. Chữ ở đây là chữ mẫu.</p>
+<p class="subtitle">Thang chỉ cao hơn chỗ tranh đang đứng hai nấc, nên không bao giờ có một dãy nấc trống ở trên. Kéo thanh trượt để thấy thang mọc thêm nấc khi tranh nét lên. Chữ ở đây là chữ mẫu. Có thể đổi sang kiểu "Chữ chạy theo nét" để xem tranh và các ảnh nhỏ của thang theo kiểu chữ chạy thành dòng cong theo hướng của hình; kiểu này chỉ thiết kế tới khoảng 128 nghìn chữ, nên từ nấc 4 trở lên tranh vẫn là 128 nghìn chữ (trang có ghi chú) và mỗi lần đổi nấc có thể chờ chừng một giây.</p>
 
 <style>
+  @font-face { font-family:'Amatic SC'; font-weight:700; src:url('fonts/AmaticSC-Bold.ttf') format('truetype'); }   /* SIL OFL 1.1, xem fonts/AmaticSC-OFL.txt */
+  .sc-note { font-size:.8rem; color:var(--text-secondary); margin:-1rem 0 1.5rem; min-height:1em; }
   .sc-wrap { max-width:1180px; }
   .sc-bar { display:flex; flex-wrap:wrap; gap:.6rem 1.2rem; align-items:center; margin-bottom:1rem; font-size:.85rem; color:var(--text-secondary); }
   .sc-bar input[type=range] { width:340px; }
@@ -53,6 +55,9 @@
     <button type="button" data-size="s" class="on">Nhỏ</button>
     <button type="button" data-size="m">Vừa</button>
     <button type="button" data-size="">Như lúc nãy</button>
+    <span>Kiểu chữ:</span>
+    <button type="button" data-style="grid" class="on">Chữ theo lưới ô</button>
+    <button type="button" data-style="flow">Chữ chạy theo nét</button>
   </div>
 
   <div class="sc-stage">
@@ -63,6 +68,7 @@
     </div>
   </div>
   <div class="sc-line" id="line"></div>
+  <div class="sc-note" id="flownote"></div>
 
   <div class="options">
     <div class="option" data-choice="thang-co-nho" onclick="toggleSelect(this)"><div class="letter">1</div><div class="content"><h3>Cỡ nhỏ</h3><p>Thước mảnh; chỉ nấc đang ở và nấc kế tiếp có ảnh, các nấc khác chỉ ghi số.</p></div></div>
@@ -71,6 +77,7 @@
   </div>
 </div>
 
+<script src="calligram-flow.js"></script>
 <script>
 (function () {
   const W = 1600, H = 1000, SW = 800, SH = 500;
@@ -142,8 +149,20 @@
   }
   const boost = c => Math.round(255 * Math.pow(c / 255, .62));
 
+  // Chữ chạy theo nét: phân tích ở 480 x 300, dựng tối đa FLOW_MAX chữ cho mỗi số chữ (nhớ lại để không dựng lặp), vẽ bằng bộ máy dùng chung.
+  let flow = false, flowAn = null, flowTimer = 0, thumbTick = 0;
+  const flowSets = new Map(), FW = 480, FH = 300;
+  function flowSet(n) {
+    const m = Math.min(n, CalligramFlow.FLOW_MAX);
+    if (!flowAn) { const c = document.createElement('canvas'); c.width = FW; c.height = FH; c.getContext('2d').drawImage(src, 0, 0, FW, FH); flowAn = CalligramFlow.analyse(c, { inkFromBright: true }); }
+    if (!flowSets.has(m)) flowSets.set(m, CalligramFlow.build(flowAn, SAMPLE, m, { hand: true }));
+    return flowSets.get(m);
+  }
+  const flowDraw = (g, n) => CalligramFlow.draw(g, flowSet(n), flowAn, { ox: 0, oy: 0, s: g.canvas.width / FW, px: 1 }, { background: '#000', glow: true, noText: false });
+
   // Vừa khít chữ: lưới có đúng N ô. Quá nhiều chữ thì vẽ bản toàn cảnh, mỗi ô một chấm màu.
   function drawPicture() {
+    if (flow) return flowDraw(cv.getContext('2d'), N);
     const g = cv.getContext('2d'), { cw, ch, cols, rows, ox, oy } = grid(N, W, H), t = sample(cols, rows);
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#07060b'; g.fillRect(0, 0, W, H);
@@ -172,11 +191,14 @@
     const state = document.createElement('em');
     label.append(name, need, state);
     rung.append(c, label); rungs.append(rung);
-    rung._draw = () => { g.imageSmoothingEnabled = cols >= 176; g.drawImage(sample(cols, rows), 0, 0, 176, 110); };
+    rung._cap = cap;
+    rung._draw = () => { if (flow) return flowDraw(g, cap); g.imageSmoothingEnabled = cols >= 176; g.drawImage(sample(cols, rows), 0, 0, 176, 110); };
   });
 
   function update() {
-    drawPicture();
+    if (flow) { clearTimeout(flowTimer); flowTimer = setTimeout(drawPicture, 150); } else drawPicture();   // kiểu chạy theo nét dựng chậm: đợi tay dừng
+    const note = $('flownote');
+    note.textContent = flow && N > CalligramFlow.FLOW_MAX ? 'Kiểu chạy theo nét chỉ dựng tới ' + fmt(CalligramFlow.FLOW_MAX) + ' chữ; tranh này vẫn là ' + fmt(CalligramFlow.FLOW_MAX) + ' chữ, không phải ' + fmt(N) + '.' : '';
     $('nval').textContent = fmt(N) + ' chữ';
     let level = 0;
     while (level < 7 && N >= LEVELS[level]) level++;
@@ -212,8 +234,18 @@
     requestAnimationFrame(() => { pending = false; update(); });
   });
   addEventListener('resize', update);
-  document.querySelectorAll('.sc-bar button').forEach(b => b.addEventListener('click', () => {
-    document.querySelectorAll('.sc-bar button').forEach(o => o.classList.toggle('on', o === b));
+  document.querySelectorAll('.sc-bar button[data-style]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.sc-bar button[data-style]').forEach(o => o.classList.toggle('on', o === b));
+    flow = b.dataset.style === 'flow';
+    const go = () => {                                      // dựng từng ảnh nhỏ một lượt riêng để trang không đứng hình
+      const tk = ++thumbTick, list = [...rungs.children];
+      const next = i => { if (tk !== thumbTick || i >= list.length) return; list[i]._draw(); setTimeout(() => next(i + 1), 0); };
+      update(); setTimeout(() => next(0), 200);
+    };
+    if (flow) document.fonts.load('700 48px "Amatic SC"').then(go, go); else go();
+  }));
+  document.querySelectorAll('.sc-bar button[data-size]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.sc-bar button[data-size]').forEach(o => o.classList.toggle('on', o === b));
     $('ladder').className = 'sc-ladder ' + b.dataset.size;
     update();
   }));

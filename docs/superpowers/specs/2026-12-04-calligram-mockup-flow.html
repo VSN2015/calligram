@@ -1,5 +1,5 @@
 <h2>Chữ chạy theo nét: bản mẫu thử</h2>
-<p class="subtitle">Chữ không nằm trên lưới ô mà chạy thành từng dòng cong theo hướng của hình: theo lọn tóc, theo viền mắt, khoé miệng. Chỗ tối thì dòng chữ sát nhau, chữ nhỏ và đậm; chỗ sáng thì dòng thưa, chữ to và mảnh; chỗ rất sáng để trống. Nền là giấy phẳng một màu; bấm "Bỏ hết chữ" thì không còn gì. Ảnh đề bài mặc định là một chân dung vẽ đơn giản; tải ảnh của bạn lên để thử, ảnh chân dung có đường nét rõ là hợp nhất. Cuộn chuột trên tranh để phóng, kéo để di chuyển. Nút "Nét vẽ tay" bật chữ in hoa viết tay, hẹp ngang, mỗi chữ lệch và nghiêng một chút, mỗi từ một cỡ, dòng ngắn đổi hướng, chữ được chồng lên nhau ở chỗ tối và nét mực dày lên theo độ tối; tắt đi để so với bản máy. Chữ in hoa chỉ là cách hiển thị, chữ gốc không đổi. Đề bài "Thành phố" là một cảnh tự vẽ: nhà có hàng cửa sổ nên chữ chạy thành hàng ngang, cạnh nhà thẳng đứng nên chữ dựng đứng theo cạnh. Nền mặc định là đen với chữ phát sáng (quầng sáng lấy từ chính các nét chữ); cũng có thể chọn giấy hoặc xanh trời. Nền nào cũng phẳng một màu, màu chỉ nằm ở nền phẳng và ở chữ. Chữ ở đây là chữ mẫu lặp lại.</p>
+<p class="subtitle">Chữ không nằm trên lưới ô mà chạy thành từng dòng cong theo hướng của hình: theo lọn tóc, theo viền mắt, khoé miệng. Chỗ tối thì dòng chữ sát nhau, chữ nhỏ và đậm; chỗ sáng thì dòng thưa, chữ to và mảnh; chỗ rất sáng để trống. Nền là giấy phẳng một màu; bấm "Bỏ hết chữ" thì không còn gì. Ảnh đề bài mặc định là một chân dung vẽ đơn giản; tải ảnh của bạn lên để thử, ảnh chân dung có đường nét rõ là hợp nhất. Cuộn chuột trên tranh để phóng, kéo để di chuyển. Nút "Nét vẽ tay" bật chữ in hoa viết tay, hẹp ngang, mỗi chữ lệch và nghiêng một chút, mỗi từ một cỡ, dòng ngắn đổi hướng, chữ được chồng lên nhau ở chỗ tối và nét mực dày lên theo độ tối; tắt đi để so với bản máy. Chữ in hoa chỉ là cách hiển thị, chữ gốc không đổi. Đề bài "Thành phố" là một cảnh tự vẽ: nhà có hàng cửa sổ nên chữ chạy thành hàng ngang, cạnh nhà thẳng đứng nên chữ dựng đứng theo cạnh. Nền mặc định là đen với chữ phát sáng (quầng sáng lấy từ chính các nét chữ); cũng có thể chọn giấy hoặc xanh trời. Nền nào cũng phẳng một màu, màu chỉ nằm ở nền phẳng và ở chữ. Trên nền đen thì ngược lại: chỗ sáng của hình có chữ dày, chỗ tối để trống; đổi nền thì tranh được dựng lại. Chữ ở đây là chữ mẫu lặp lại.</p>
 
 <style>
   @font-face { font-family:'Amatic SC'; font-weight:700; src:url('fonts/AmaticSC-Bold.ttf') format('truetype'); }   /* SIL OFL 1.1, xem fonts/AmaticSC-OFL.txt */
@@ -41,16 +41,13 @@
   <div class="fl-info" id="info"></div>
 </div>
 
+<script src="calligram-flow.js"></script>
 <script>
 (function () {
   const AW = 400, AH = 500;                                     // không gian của tranh và của phép phân tích ảnh
-  const FONT = '"Avenir Next Condensed","Arial Narrow","Roboto Condensed","Helvetica Neue",sans-serif';
-  let PAPER = '#000000', GLOW = true; const THR = .035;        // THR: sáng hơn mức này thì để giấy trống
+  let PAPER = '#000000', GLOW = true, GL = null;                // GL: bộ chữ đã dựng
   const SAMPLE = `Mình đã đọc xong cấu trúc dự án. Phần vẽ nằm trong src/render, còn dữ liệu phiên làm việc được đọc từ các tệp JSONL. Lỗi bạn gặp xảy ra khi ảnh có chiều rộng lẻ: phép chia làm tròn xuống nên cột cuối cùng bị bỏ trống. Mình sửa bằng cách tính số cột từ chiều rộng thật rồi mới suy ra kích thước ô. Đã chạy lại bộ kiểm thử, 42 trên 42 đều qua. Tiếp theo mình thêm bước gộp các bản ghi có cùng message.id, vì mỗi bản ghi chỉ chứa một khối nội dung. Bạn có thể phóng to để đọc lại từng câu theo đúng thứ tự thời gian. Lệnh npm test vẫn xanh.`;
-  const TXT = Array.from(SAMPLE.normalize('NFC').replace(/\s+/g, ' ').trim() + ' ');
-  const TXTU = TXT.map(c => c.toUpperCase().normalize('NFC'));   // vẽ tay: chữ in hoa như người viết tay, chỉ đổi lúc hiển thị
-  const HAND_FONT = '"Amatic SC",cursive';                    // phông kèm theo, đủ chữ tiếng Việt, giống nhau trên mọi máy
-  let HAND = true;
+  let HAND = true, AN = null;                                    // AN: kết quả phân tích ảnh (bộ máy nằm trong calligram-flow.js)
 
   const src = document.createElement('canvas'); src.width = AW; src.height = AH;
   const sg = src.getContext('2d', { willReadFrequently: true });
@@ -130,159 +127,8 @@
   }
   const SCENES = { portrait: paintPortrait, city: paintCity };
 
-  // Phân tích ảnh: độ tối D, và hướng nét (vuông góc với hướng đổi sáng), làm mượt để dòng chữ cong đều.
-  let D, TX, TY, SRC;
-  // Bảng màu của chữ: sắc màu của ảnh, đẩy xa khỏi màu xám; trên nền đen thì sáng rực, trên nền sáng thì đậm như mực.
-  // Bảng này chỉ được tô vào bên trong nét chữ, nên bỏ chữ đi thì không còn màu nào.
-  const field = document.createElement('canvas'); field.width = AW; field.height = AH;
-  function buildField() {
-    const fg = field.getContext('2d'), im = fg.createImageData(AW, AH), o = im.data;
-    for (let p = 0; p < o.length; p += 4) {
-      const v = [SRC[p], SRC[p + 1], SRC[p + 2]], m = Math.max(v[0], v[1], v[2], 1), lo = Math.min(v[0], v[1], v[2]), k = m - lo < 8 ? 0 : .6;
-      for (let c = 0; c < 3; c++) { const h = Math.max(0, Math.min(1, (v[c] - lo * k) / (m - lo * k))); o[p + c] = GLOW ? 40 + h * 217 : h * 107; }
-      o[p + 3] = 255;
-    }
-    fg.putImageData(im, 0, 0);
-  }
-  function blur(a, r, passes) {
-    let s = a;
-    for (let p = 0; p < passes; p++) {
-      const t = new Float32Array(a.length), u = new Float32Array(a.length);
-      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
-        let sum = 0, n = 0;
-        for (let k = -r; k <= r; k++) { const xx = x + k; if (xx >= 0 && xx < AW) { sum += s[y * AW + xx]; n++; } }
-        t[y * AW + x] = sum / n;
-      }
-      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
-        let sum = 0, n = 0;
-        for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < AH) { sum += t[yy * AW + x]; n++; } }
-        u[y * AW + x] = sum / n;
-      }
-      s = u;
-    }
-    return s;
-  }
-  function analyse() {
-    const d = SRC = sg.getImageData(0, 0, AW, AH).data, n = AW * AH, L = new Float32Array(n);
-    for (let i = 0; i < n; i++) L[i] = (.2126 * d[i * 4] + .7152 * d[i * 4 + 1] + .0722 * d[i * 4 + 2]) / 255;
-    const Lb = blur(L, 1, 2);
-    D = new Float32Array(n);
-    let E = new Float32Array(n), F = new Float32Array(n), G = new Float32Array(n);
-    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
-      const i = y * AW + x, xl = Math.max(0, x - 1), xr = Math.min(AW - 1, x + 1), yu = Math.max(0, y - 1), yd = Math.min(AH - 1, y + 1);
-      D[i] = Math.min(1, Math.max(0, (1 - L[i] - .06) / .86));
-      const gx = Lb[y * AW + xr] - Lb[y * AW + xl], gy = Lb[yd * AW + x] - Lb[yu * AW + x];
-      E[i] = gx * gx; F[i] = gx * gy; G[i] = gy * gy;
-    }
-    E = blur(E, 4, 3); F = blur(F, 4, 3); G = blur(G, 4, 3);
-    TX = new Float32Array(n); TY = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const th = .5 * Math.atan2(2 * F[i], E[i] - G[i] - 1e-4) + Math.PI / 2;   // 1e-4: chỗ phẳng thì chữ nằm ngang
-      TX[i] = Math.cos(th); TY[i] = Math.sin(th);
-    }
-    buildField();
-  }
-  const idx = (x, y) => (Math.min(AH - 1, Math.max(0, y | 0))) * AW + Math.min(AW - 1, Math.max(0, x | 0));
-  const dark = (x, y) => D[idx(x, y)];
-
-  // Rải dòng chữ: hạt giống quét từ trên xuống, mỗi dòng đi theo hướng nét cho tới khi chạm dòng khác, ra khỏi vùng tối hoặc quá dài.
-  function trace(s0) {
-    const sepAt = (x, y) => s0 * (.5 + 1.5 * Math.pow(1 - dark(x, y), 1.6));
-    let seed = 3; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const cell = .5 * s0, gw = Math.ceil(AW / cell), gh = Math.ceil(AH / cell), grid = new Array(gw * gh);
-    const add = (x, y) => { const k = ((y / cell) | 0) * gw + ((x / cell) | 0); (grid[k] || (grid[k] = [])).push(x, y); };
-    const near = (x, y, r) => {
-      const c0 = Math.max(0, ((x - r) / cell) | 0), c1 = Math.min(gw - 1, ((x + r) / cell) | 0);
-      const r0 = Math.max(0, ((y - r) / cell) | 0), r1 = Math.min(gh - 1, ((y + r) / cell) | 0), rr = r * r;
-      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
-        const b = grid[cy * gw + cx]; if (!b) continue;
-        for (let j = 0; j < b.length; j += 2) { const dx = b[j] - x, dy = b[j + 1] - y; if (dx * dx + dy * dy < rr) return true; }
-      }
-      return false;
-    };
-    function walk(x, y, sx, sy) {
-      const out = []; let len = 0, px = sx, py = sy;
-      const maxLen = sepAt(x, y) * (HAND ? 22 + rnd() * 18 : 90);
-      for (let k = 0; k < 4000 && len < maxLen; k++) {
-        const sep = sepAt(x, y), h = sep * .4;
-        let i = idx(x, y), tx = TX[i], ty = TY[i]; if (tx * px + ty * py < 0) { tx = -tx; ty = -ty; }
-        const mx = x + tx * h / 2, my = y + ty * h / 2;
-        i = idx(mx, my); let ux = TX[i], uy = TY[i]; if (ux * tx + uy * ty < 0) { ux = -ux; uy = -uy; }
-        const nx = x + ux * h, ny = y + uy * h;
-        if (nx < 0 || ny < 0 || nx >= AW || ny >= AH || dark(nx, ny) < THR || near(nx, ny, sepAt(nx, ny) * (HAND ? .72 - .32 * dark(nx, ny) : .75))) break;
-        out.push(nx, ny); x = nx; y = ny; px = ux; py = uy; len += h;
-      }
-      return out;
-    }
-    const lines = [], sd = .5 * s0;
-    for (let y0 = sd / 2; y0 < AH; y0 += sd) for (let x0 = sd / 2; x0 < AW; x0 += sd) {
-      const x = HAND ? Math.min(AW - 1, x0 + (rnd() - .5) * sd) : x0, y = HAND ? Math.min(AH - 1, y0 + (rnd() - .5) * sd) : y0;
-      if (dark(x, y) < THR) continue;
-      const sep = sepAt(x, y);
-      if (near(x, y, sep * .9)) continue;
-      const i = idx(x, y), f = walk(x, y, TX[i], TY[i]), b = walk(x, y, -TX[i], -TY[i]);
-      const pts = [];
-      for (let j = b.length - 2; j >= 0; j -= 2) pts.push(b[j], b[j + 1]);
-      pts.push(x, y); for (let j = 0; j < f.length; j++) pts.push(f[j]);
-      let len = 0; for (let j = 2; j < pts.length; j += 2) len += Math.hypot(pts[j] - pts[j - 2], pts[j + 1] - pts[j - 1]);
-      if (len < sep * 3) continue;
-      for (let j = 0; j < pts.length; j += 2) add(pts[j], pts[j + 1]);
-      lines.push(pts);
-    }
-    return { lines, sepAt };
-  }
-
-  // Đặt chữ dọc từng dòng, theo thứ tự thời gian; dòng nào cũng đọc từ trái sang phải.
-  const mg = document.createElement('canvas').getContext('2d'), advCache = new Map();
-  const adv = c => { const key = (HAND ? 'h' : 'm') + c; let w = advCache.get(key); if (w === undefined) { mg.font = '700 100px ' + (HAND ? HAND_FONT : FONT); w = mg.measureText(c).width / 100; advCache.set(key, w); } return w; };
-  let GL = null;
-  function layout(lines, sepAt) {
-    const X = [], Y = [], A = [], S = [], C = [], B = [], T = HAND ? TXTU : TXT;
-    let ti = 0, seed = 5, ws = 1;
-    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    for (let pts of lines) {
-      if (pts[pts.length - 2] < pts[0]) { const r = []; for (let j = pts.length - 2; j >= 0; j -= 2) r.push(pts[j], pts[j + 1]); pts = r; }
-      const cum = [0];
-      for (let j = 2; j < pts.length; j += 2) cum.push(cum[cum.length - 1] + Math.hypot(pts[j] - pts[j - 2], pts[j + 1] - pts[j - 1]));
-      const total = cum[cum.length - 1];
-      let seg = 0;
-      const at = s => {                                        // điểm và hướng tại độ dài s dọc dòng
-        while (seg < cum.length - 2 && cum[seg + 1] < s) seg++;
-        while (seg > 0 && cum[seg] > s) seg--;
-        const j = seg * 2, t = (s - cum[seg]) / ((cum[seg + 1] - cum[seg]) || 1);
-        const dx = pts[j + 2] - pts[j], dy = pts[j + 3] - pts[j + 1];
-        return [pts[j] + dx * t, pts[j + 1] + dy * t, Math.atan2(dy, dx)];
-      };
-      let s = 0;
-      for (;;) {
-        const c = T[ti % T.length];
-        if (HAND && c === ' ') ws = .72 + rnd() * .7;           // mỗi từ một cỡ, như người viết tay
-        const p = at(s), f = sepAt(p[0], p[1]) * (HAND ? 1.25 * ws * (.9 + rnd() * .2) : 1.15), w = adv(c) * f;
-        if (s + w > total) break;
-        const m = at(s + w / 2);
-        if (c !== ' ') {
-          const a = m[2] + (HAND ? (rnd() - .5) * .22 : 0), off = HAND ? (rnd() - .5) * .16 * f : 0;
-          X.push(m[0] - Math.sin(m[2]) * off); Y.push(m[1] + Math.cos(m[2]) * off); A.push(a); S.push(f); C.push(c); B.push(dark(m[0], m[1]));
-        }
-        ti++; s += w * (HAND ? .98 : 1.03);
-      }
-    }
-    return { X, Y, A, S, C, B, count: ti, lines: lines.length };
-  }
-
-  function build(N, key) {
-    const t0 = performance.now();
-    let ink = 0; for (let i = 0; i < D.length; i++) if (D[i] >= THR) ink++;
-    let s0 = s0Memo.get(key) || Math.sqrt(ink / (N * 1.1)), r;
-    for (let it = 0; it < 5; it++) {                            // chỉnh khoảng cách dòng cho tới khi số chữ khớp trong 3%
-      const t = trace(s0); r = layout(t.lines, t.sepAt);
-      if (Math.abs(r.count - N) / N < .03) break;
-      s0 *= Math.sqrt(r.count / N);
-    }
-    s0Memo.set(key, s0);
-    r.ms = Math.round(performance.now() - t0); r.target = N;
-    return r;
-  }
+  const analyse = () => { AN = CalligramFlow.analyse(src, { inkFromBright: GLOW }); };   // nền đen: chỗ sáng chữ dày
+  function build(N) { return CalligramFlow.build(AN, SAMPLE, N, { hand: HAND }); }
 
   const cv = document.getElementById('fl'), g = cv.getContext('2d');
   let px = 1, s = 1, s0v = 1, ox = 0, oy = 0, noText = false, size = 14000, raf = 0;
@@ -298,55 +144,13 @@
     g.drawImage(cache, ox - cached.ox * f, oy - cached.oy * f, cv.width * f, cv.height * f);
     clearTimeout(timer); timer = setTimeout(crisp, 150);
   }
-  // Mỗi chữ cái được vẽ sẵn một lần thành hình trắng (vẽ chữ xoay trực tiếp rất chậm), rồi chỉ dán lại.
-  const sprites = new Map();
-  function sprite(c, wt, P) {                                   // wt: 0 thường, 1 đậm, 2 và 3 đậm có viền dày dần
-    const key = (HAND ? 'h' : 'm') + wt + P + c; let sp = sprites.get(key); if (sp) return sp;
-    const t = document.createElement('canvas'), tg = t.getContext('2d'), font = (HAND || wt ? '700 ' : '500 ') + P + 'px ' + (HAND ? HAND_FONT : FONT);
-    tg.font = font;
-    const w = Math.ceil(tg.measureText(c).width + P * .4), h = Math.ceil(P * 1.6);
-    t.width = w; t.height = h;
-    tg.font = font; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillStyle = tg.strokeStyle = '#fff'; tg.lineJoin = 'round';
-    tg.fillText(c, w / 2, h / 2);
-    if (wt >= 2) { tg.lineWidth = P * (wt === 3 ? .1 : .05); tg.strokeText(c, w / 2, h / 2); }   // chỗ càng tối nét mực càng dày
-    sp = { t, w, h, P }; sprites.set(key, sp); return sp;
-  }
-  const layer = document.createElement('canvas'), lg = layer.getContext('2d');
   function crisp() {
     clearTimeout(timer);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-    g.fillStyle = PAPER; g.fillRect(0, 0, cv.width, cv.height);
+    CalligramFlow.draw(g, GL, AN, { ox, oy, s, px }, { background: PAPER, glow: GLOW, noText: noText });
     if (noText || !GL) { cached = null; return; }
-    layer.width = cv.width; layer.height = cv.height;
-    const { X, Y, A, S, C, B } = GL, m = 40 * px, sq = 1;
-    lg.imageSmoothingEnabled = true;
-    for (let i = 0; i < X.length; i++) {
-      const x = ox + X[i] * s, y = oy + Y[i] * s;
-      if (x < -m || y < -m || x > cv.width + m || y > cv.height + m) continue;
-      const em = S[i] * s, wt = HAND ? (B[i] > .7 ? 3 : B[i] > .45 ? 2 : 1) : (B[i] > .55 ? 1 : 0);
-      const sp = sprite(C[i], wt, em < 12 ? 16 : em < 36 ? 48 : 128);
-      const k = em / sp.P, ca = Math.cos(A[i]) * k, sa = Math.sin(A[i]) * k;
-      lg.setTransform(ca * sq, sa * sq, -sa, ca, x, y);       // chữ viết tay được bóp hẹp ngang
-      lg.drawImage(sp.t, -sp.w / 2, -sp.h / 2);
-    }
-    lg.setTransform(1, 0, 0, 1, 0, 0);
-    lg.globalCompositeOperation = 'source-in';                  // tô màu chỉ vào bên trong nét chữ
-    lg.drawImage(field, ox, oy, AW * s, AH * s);
-    lg.globalCompositeOperation = 'source-over';
-    g.drawImage(layer, 0, 0);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    if (GLOW) {                                                 // quầng sáng: lớp chữ thu nhỏ một nửa mỗi bước rồi cộng sáng trở lại
-      let from = cv;
-      for (const t of pyr) { t.width = Math.ceil(from.width / 2); t.height = Math.ceil(from.height / 2); t.getContext('2d').drawImage(from, 0, 0, t.width, t.height); from = t; }
-      g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true;
-      g.globalAlpha = .55; g.drawImage(pyr[1], 0, 0, cv.width, cv.height);
-      g.globalAlpha = .4; g.drawImage(pyr[2], 0, 0, cv.width, cv.height);
-      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-    }
     cache.width = cv.width; cache.height = cv.height; cg.drawImage(cv, 0, 0);
     cached = { s, ox, oy };
   }
-  const pyr = [0, 0, 0].map(() => document.createElement('canvas'));
   const redraw = () => { if (!raf) raf = requestAnimationFrame(draw); };
   function resize() {
     px = window.devicePixelRatio || 1;
@@ -360,14 +164,13 @@
   }
   const info = document.getElementById('info');
   let sceneKey = 'portrait', upN = 0;
-  const s0Memo = new Map();                                    // khoảng cách dòng đã dò, theo đề bài, cỡ tranh và kiểu nét
   function rebuild() {
     info.textContent = 'Đang dựng tranh…';
     const btns = document.querySelectorAll('.fl-bar button, .fl-bar label');
     btns.forEach(b => { b.disabled = true; b.style.opacity = .45; b.style.pointerEvents = 'none'; });
     document.body.style.cursor = 'progress';
     requestAnimationFrame(() => setTimeout(() => {            // để dòng "Đang dựng" kịp hiện trước khi tính
-      GL = build(size, sceneKey + '|' + size + '|' + HAND);
+      GL = build(size);
       btns.forEach(b => { b.disabled = false; b.style.opacity = ''; b.style.pointerEvents = ''; });
       document.body.style.cursor = '';
       cached = null;
@@ -406,7 +209,8 @@
   }));
   document.querySelectorAll('.fl-bar button[data-bg]').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.fl-bar button[data-bg]').forEach(o => o.classList.toggle('on', o === b));
-    PAPER = b.dataset.bg; GLOW = !!b.dataset.glow; buildField(); cv.style.background = PAPER; cached = null; redraw();
+    const was = GLOW; PAPER = b.dataset.bg; GLOW = !!b.dataset.glow; cv.style.background = PAPER; cached = null;
+    if (was !== GLOW) { analyse(); rebuild(); } else redraw();   // mật độ chữ phụ thuộc nền đen hay sáng
   }));
   document.getElementById('up').addEventListener('change', e => {
     const f = e.target.files[0]; if (!f) return;
