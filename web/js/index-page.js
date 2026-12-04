@@ -1,5 +1,6 @@
 import { applyStrings, makeT, pickLocale } from './strings.js';
 import { getJson, postImage, MAX_UPLOAD_BYTES } from './api.js';
+import { warningText } from './warn.js';
 
 const locale = pickLocale(navigator.languages);
 const t = makeT(locale);
@@ -18,9 +19,10 @@ async function loadProject(slug) {
   const stale = () => $('project').value !== slug;
   const status = await getJson(`/api/projects/${seg(slug)}/status`);
   if (stale()) return;
-  const reasons = [...status.blocked, ...(status.health?.status === 'degraded' && status.health.reason ? [status.health.reason] : [])];
-  const degraded = status.blocked.length > 0 || status.health?.status === 'degraded';
-  notice(degraded ? `${t('warn.notSaving')}: ${reasons.join(', ') || t('warn.degraded')}` : '');
+  const warning = warningText(status, t);
+  const degraded = warning !== '';
+  $('warning').textContent = warning; // its own element: a transient notice never wipes it
+  $('warning').hidden = !degraded;
   let pictures = null;
   try { pictures = await getJson(`/api/projects/${seg(slug)}/pictures`); } catch (e) { if (!degraded) notice(t('err.generic') + ` (${e.code})`); }
   if (stale()) return;

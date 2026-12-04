@@ -40,15 +40,16 @@ function makeCanvas(w, h, attach) {
   return c;
 }
 // Returns the canvas after drawing `source` in `style` at the given view.
-function render(source, style, view) {
+function render(source, style, view, highlights) {
   if (view === 'thumb') { const c = makeCanvas(200, 125); renderThumb(c, { source, sampler, style }); return c; }
   const c = makeCanvas(800, 500, true), r = createRenderer({ canvas: c, source, sampler, style, px: 1 });
   r.resize();
   if (view === 'close') { r.zoomBy(400, 250, 4); r.crisp(); }
+  if (highlights) r.setHighlights(highlights);
   return c;
 }
 
-const result = { cases: [], controls: [], colour: { maxDelta: -1 }, transparent: null, repChar: false, tileDetected: false, unpaintedDetected: false, errors };
+const result = { cases: [], controls: [], lit: [], litControls: [], colour: { maxDelta: -1 }, transparent: null, repChar: false, tileDetected: false, unpaintedDetected: false, errors };
 try {
   for (const style of Object.keys(STYLES)) for (const view of ['fit', 'close', 'thumb']) {
     const bg = hex(STYLES[style].background);
@@ -57,6 +58,15 @@ try {
     result.cases.push({ style, view, flat: flat === 0, differing: flat, width: cv.width, height: cv.height });
     const c = render(layout, style, view);
     result.controls.push({ style, view, differing: differing(c, bg), pixels: c.width * c.height });
+  }
+
+  // Reply, match and current highlights on a text-free picture: still one flat colour, fully opaque (differing() counts alpha < 255).
+  const all = [[0, layout.cols * layout.rows]], hl = { reply: all, matches: all, current: all[0] };
+  for (const style of Object.keys(STYLES)) for (const view of ['fit', 'close']) {
+    const bg = hex(STYLES[style].background), cv = render(noText, style, view, hl);
+    result.lit.push({ style, view, differing: differing(cv, bg) });
+    const c = render(layout, style, view, hl);
+    result.litControls.push({ style, view, differing: differing(c, bg), pixels: c.width * c.height });
   }
 
   // The flat check must see a violation: a background tile under the (absent) text.

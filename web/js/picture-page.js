@@ -8,6 +8,7 @@ import { sharpnessInfo, rightColumnFor } from './sharpness.js';
 import { sharpnessLine, renderLadder } from './ladder.js';
 import { buildSearchIndex, findMatches, toCellRanges } from './search.js';
 import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, goTo, applyGo, DEBOUNCE_MS } from './find.js';
+import { warningText } from './warn.js';
 import { replyView, keyAtPoint, hintText, DEFAULT_STYLE } from './reply.js';
 
 const locale = pickLocale(navigator.languages);
@@ -34,11 +35,9 @@ const failure = (e) => stop(`error:${e.code ?? 'unknown'}`, t(e.status === 401 ?
 async function showStatus() {
   try {
     const s = await getJson(`/api/projects/${seg(slug)}/status`);
-    const reasons = [...s.blocked, ...(s.health?.status === 'degraded' && s.health.reason ? [s.health.reason] : [])];
-    if (s.blocked.length > 0 || s.health?.status === 'degraded') {
-      $('notice').textContent = `${t('warn.notSaving')}: ${reasons.join(', ') || t('warn.degraded')}`;
-      $('notice').hidden = false;
-    }
+    const warning = warningText(s, t);
+    $('warning').textContent = warning;
+    $('warning').hidden = warning === '';
   } catch { /* the page itself reports failures; a missing banner is not one */ }
 }
 

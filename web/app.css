@@ -29,6 +29,7 @@ button { padding: 0.4rem 1rem; }
 #ladder .rung { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 0.2rem; opacity: 0.4; }
 #ladder .rung.reached { opacity: 1; }
 #ladder .rung.next { opacity: 0.8; }
+#ladder .rung.current { opacity: 1; }
 #ladder .rung strong { font-size: 0.68rem; font-weight: 500; }
 #ladder .rung em { font-style: normal; color: Highlight; white-space: nowrap; }
 #ladder .rung canvas { border: 2px solid transparent; border-radius: 5px; box-sizing: content-box; }

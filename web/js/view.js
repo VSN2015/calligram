@@ -53,6 +53,6 @@ export function cellAt(view, x, y, g) {
 }
 
 export function hintFor(plan, s, px) {
-  if (plan.k > 1) return { kind: 'represent', perBlock: plan.k * plan.k, zoomMore: plan.k };
+  if (plan.k > 1) return { kind: 'represent', perBlock: plan.k * plan.k, zoomMore: Math.ceil(plan.k * READ_CSS_PX / REP_CSS_PX) }; // k reaches the 5 px size; the hint promises the 15 px reading size
   return s / px < 10 ? { kind: 'almost' } : null;
 }

@@ -60,7 +60,7 @@ test('one reading step takes any zoom level to readable text; an already readabl
   assert.equal(readingView({ ...r, s: 45 }, 800, 500, lim).s, 45);            // already bigger: never shrunk
 });
 test('hintFor says how many characters each letter stands for, then nudges, then is silent', () => {
-  assert.deepEqual(hintFor({ k: 4 }, 1.2, 1), { kind: 'represent', perBlock: 16, zoomMore: 4 });
+  assert.deepEqual(hintFor({ k: 4 }, 1.2, 1), { kind: 'represent', perBlock: 16, zoomMore: 12 }); // k=4 reaches 5 px letters; 15 px reading size is 3x further
   assert.deepEqual(hintFor({ k: 1 }, 7, 1), { kind: 'almost' });
   assert.equal(hintFor({ k: 1 }, 15, 1), null);
 });

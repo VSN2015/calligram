@@ -18,6 +18,9 @@ async function up(t) {
   writeFileSync(join(webDir, 'picture.html'), '<!doctype html><title>picture</title>');
   writeFileSync(join(webDir, 'js', 'a.js'), '// A_JS');
   writeFileSync(join(webDir, 'app.css'), 'body{}');
+  writeFileSync(join(webDir, 'a.js'), '// A_JS root'); // the target of /app/js/%2e%2e%2fa.js if '..' were not refused
+  if (process.platform !== 'win32') // Windows cannot create these names; elsewhere they make the reserved-name refusal observable
+    for (const f of ['CON.js', 'NUL.css', 'lpt2.js', join('js', 'COM1.js')]) writeFileSync(join(webDir, f), '// A_JS reserved');
   writeFileSync(join(sb.root, 'secret.txt'), 'SECRET');
   const s = await startTestServer(sb, { webDir });
   t.after(async () => { await s.close(); sb.cleanup(); });

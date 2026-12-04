@@ -68,3 +68,9 @@ test('sessionMedian: three sessions of 10, 20 and 30 chars give 20; fewer than t
   writeReplies(sb, 'a', '2026-12-03', [{ text: 'z'.repeat(15), session: 'C' }, { text: 'z'.repeat(15), session: 'C' }]);
   assert.equal(sessionMedian(p), 20);
 });
+test('sessionMedian leaves out blocks the exclude callback drops (removed replies)', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  writeReplies(sb, 'a', '2026-12-02', [{ text: 'x'.repeat(10), session: 'A' }, { text: 'y'.repeat(20), session: 'B' }, { text: 'z'.repeat(30), session: 'C' }, { text: 'GONE'.repeat(100), session: 'D' }]);
+  assert.equal(sessionMedian(p), 30);
+  assert.equal(sessionMedian(p, { exclude: (b) => b.text.startsWith('GONE') }), 20);
+});

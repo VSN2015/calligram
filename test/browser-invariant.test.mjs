@@ -24,6 +24,14 @@ test('with every character replaced by a space, every pixel is the style backgro
   const size = { fit: [800, 500], close: [800, 500], thumb: [200, 125] };                // a case that drew nothing would still be "flat"
   for (const c of out.cases) assert.deepEqual([c.width, c.height], size[c.view], `${c.style} ${c.view}`);
 });
+test('with reply, match and current highlights set and no letters, every pixel is still the one flat colour', { skip }, async (t) => {
+  const out = await run(t);
+  assert.deepEqual(out.errors, []);
+  assert.equal(out.lit.length, 6);
+  for (const c of out.lit) assert.equal(c.differing, 0, `${c.style} ${c.view}`);
+  assert.equal(out.litControls.length, 6);                                 // with letters the highlighted render is not empty
+  for (const c of out.litControls) assert.ok(c.differing > c.pixels / 100, `${c.style} ${c.view}`);
+});
 test('the same renders with text are not empty, so the check above is not vacuous', { skip }, async (t) => {
   const out = await run(t);
   assert.equal(out.controls.length, 9);

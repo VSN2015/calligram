@@ -49,7 +49,7 @@ test('the start page lists projects and pictures, and warns when the collector i
   const b = await page('&p=beta');
   assert.match(b, /data-state="ready"/);
   assert.match(b, /Calligram is not saving this project's text/);
-  assert.match(b, /removed_unreadable/);
+  assert.ok(b.includes(STRINGS.en['blocked.removed_unreadable']));
 });
 
 test('a project name that looks like markup is shown as text', { skip }, async (t) => {
@@ -75,7 +75,9 @@ test('a project whose project.json is unreadable still shows the not-saving warn
   const out = await page('&p=broken');
   assert.match(out, /data-state="ready"/);
   assert.match(out, /Calligram is not saving this project's text/);
-  assert.match(out, /project_unreadable/);
+  assert.ok(out.includes(STRINGS.en['blocked.project_unreadable']));
+  assert.doesNotMatch(out, /project_unreadable/);
+  assert.match(out, /<p id="warning"(?![^>]*hidden)/);
 });
 
 test('when the API refuses the page (401) it says to open Calligram again', { skip }, async (t) => {

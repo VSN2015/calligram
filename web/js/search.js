@@ -17,18 +17,18 @@ export function buildSearchIndex(index) {
 function fold(index) {
   const { text, n, unitOf } = index;
   const foldOff = new Uint32Array(n + 1);
-  const chunks = [];
-  let cur = '', len = 0;
+  const chunks = [], pieces = []; // joined per CHUNK pieces: a growing `cur +=` rope keeps ~10M cons nodes alive until the final join
+  let len = 0;
   for (let g = 0; g < n; g++) {
     foldOff[g] = len;
     const a = unitOf[g], b = unitOf[g + 1];
     const c = text.charCodeAt(a);
     const piece = b - a === 1 && c < 128 ? ASCII[c] : foldGrapheme(text.slice(a, b));
-    cur += piece; len += piece.length;
-    if (cur.length >= CHUNK) { chunks.push(cur); cur = ''; }
+    pieces.push(piece); len += piece.length;
+    if (pieces.length >= CHUNK) { chunks.push(pieces.join('')); pieces.length = 0; }
   }
   foldOff[n] = len;
-  chunks.push(cur);
+  chunks.push(pieces.join(''));
   return { folded: chunks.join(''), foldOff, n };
 }
 
