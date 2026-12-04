@@ -61,6 +61,12 @@ test('malformed targets are 400 and never accepted as a k login', async (t) => {
     assert.equal(r.headers['set-cookie'], undefined, p);
     assert.equal(r.headers.location, undefined, p);
   }
+  for (const p of [`/\\localhost/?k=${s.token}`, '/\\LOCALHOST:80/app/js/a.js', '/\\@localhost/picture']) {
+    const r = await s.req({ path: p, auth: !p.includes('k=') });
+    assert.equal(r.status, 400, p);
+    assert.equal(r.headers['set-cookie'], undefined, p);
+  }
+  assert.equal((await s.req({ path: `/\\localhost/?k=${s.token}`, auth: false })).status, 400);
   for (const p of ['/\\evil.example/', '//x']) assert.equal((await s.req({ path: p })).status, 400, p);
   assert.equal((await s.req({ path: `/\\evil.example/?k=${s.token}`, auth: false })).status, 400);
 });
@@ -83,7 +89,7 @@ test('static serving: content types, and no way out of webDir', async (t) => {
   assert.equal((await s.req({ path: '/app/js/a.js' })).headers['content-type'], 'text/javascript; charset=utf-8');
   assert.equal((await s.req({ path: '/app/app.css' })).headers['content-type'], 'text/css; charset=utf-8');
   assert.equal((await s.req({ path: '/picture' })).headers['content-type'], 'text/html; charset=utf-8');
-  for (const p of ['/app/../secret.txt', '/app/%2e%2e/secret.txt', '/app/js/..%2f..%2fsecret.txt', '/app//etc/passwd', '/app/js/a.js%00.css', '/app/js/', '/app/js/a.txt', '/app/js\\..\\..\\secret.txt', '/app/index.html']) {
+  for (const p of ['/app/../secret.txt', '/app/%2e%2e/secret.txt', '/app/js/..%2f..%2fsecret.txt', '/app//etc/passwd', '/app/js/a.js%00.css', '/app/js/', '/app/js/a.txt', '/app/js\\..\\..\\secret.txt', '/app/index.html', '/app/js/%2e%2e%2fa.js', '/app/CON.js', '/app/NUL.css', '/app/js/COM1.js', '/app/lpt2.js']) {
     const r = await s.req({ path: p }); assert.ok(r.status === 404 || r.status === 400, p); assert.doesNotMatch(r.text, /A_JS|SECRET/, p);
   }
 });
@@ -107,4 +113,9 @@ test('ping reports the version and pid; an unknown /api path is a JSON 404 witho
   const r = await s.req({ path: '/api/nope/deeper' });
   assert.equal(r.status, 404); assert.deepEqual(r.json(), { error: 'not_found' });
   assert.equal((await s.req({ method: 'POST', path: '/api/nope' })).status, 404);
+});
+test('guard rejections of /api paths are not cacheable', async (t) => {
+  const s = await up(t);
+  for (const r of [await s.req({ path: '/api/ping', auth: false }), await s.req({ path: '/api/ping', headers: { host: 'evil.example' } }), await s.req({ method: 'OPTIONS', path: '/api/ping' })])
+    assert.equal(r.headers['cache-control'], 'no-store');
 });
