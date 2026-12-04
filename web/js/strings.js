@@ -63,6 +63,13 @@ export const STRINGS = {
     'find.count': '{n} matches',
     'find.more': 'More than 100,000 matches',
     'sharpness.missing': '{n} more characters to sharpness {level}',
+    'sharpness.sketch': 'Sketch',
+    'sharpness.sessions': 'about {n} more sessions',
+    'sharpness.session1': 'about 1 more session',
+    'sharpness.top': 'highest level',
+    'ladder.label': 'Sharpness ladder',
+    'ladder.here': 'you are here',
+    'ladder.next': 'next',
   },
   vi: {
     'app.name': 'Calligram',
@@ -126,6 +133,13 @@ export const STRINGS = {
     'find.count': '{n} chỗ',
     'find.more': 'Nhiều hơn 100.000 chỗ',
     'sharpness.missing': 'còn {n} chữ nữa tới độ nét {level}',
+    'sharpness.sketch': 'Bản phác',
+    'sharpness.sessions': 'khoảng {n} phiên nữa',
+    'sharpness.session1': 'khoảng 1 phiên nữa',
+    'sharpness.top': 'nấc cao nhất',
+    'ladder.label': 'Thang độ nét',
+    'ladder.here': 'đang ở đây',
+    'ladder.next': 'kế tiếp',
   },
 };
 

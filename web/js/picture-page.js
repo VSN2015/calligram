@@ -5,6 +5,7 @@ import { gridFor } from './grid.js';
 import { createSampler } from './sampler.js';
 import { createRenderer } from './renderer.js';
 import { sharpnessInfo, rightColumnFor } from './sharpness.js';
+import { sharpnessLine, renderLadder } from './ladder.js';
 import { buildSearchIndex, findMatches, toCellRanges } from './search.js';
 import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, goTo, applyGo, DEBOUNCE_MS } from './find.js';
 import { replyView, keyAtPoint, hintText, DEFAULT_STYLE } from './reply.js';
@@ -90,7 +91,8 @@ async function main() {
   const renderer = createRenderer({ canvas, source: layout, sampler, style });
   const info = sharpnessInfo(index.n, { ongoing: data.ongoing, sessionMedian: data.sessionMedian });
   document.body.dataset.level = String(info.level);
-  $('sharpness').textContent = t('picture.sharpness', { level: info.level });
+  $('sharpness-line').textContent = sharpnessLine(info, t, locale);
+  const drawLadder = () => renderLadder($('ladder'), { n: index.n, index, sampler, style, aspect: sampler.aspect, t });
 
   renderer.onChange = () => {
     const text = hintText(renderer.info().hint, t);
@@ -100,7 +102,7 @@ async function main() {
   // Paint style: not saved, so reopening follows the picture record again
   const buttons = [...document.querySelectorAll('#styles button')];
   const press = () => buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === style)));
-  for (const b of buttons) b.addEventListener('click', () => { style = b.dataset.style; renderer.setStyle(style); press(); });
+  for (const b of buttons) b.addEventListener('click', () => { style = b.dataset.style; renderer.setStyle(style); press(); drawLadder(); });
   press();
 
   // Reading a reply: untrusted text goes in through textContent only
@@ -199,6 +201,7 @@ async function main() {
 
   $('stage').hidden = false;
   select(null);
+  drawLadder();
   renderer.resize();
   new ResizeObserver(() => renderer.resize()).observe(canvas); // resize() ignores a zero-size canvas
   await status;

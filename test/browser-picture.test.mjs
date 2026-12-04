@@ -154,3 +154,50 @@ test('a regex-looking query is searched literally and does not break the page', 
   assert.match(out, /data-matches="0"/);
   assert.ok(out.includes(`>${STRINGS.en['find.none']}<`)); // the search ran and finished; it did not throw
 });
+
+// Whole text of a day with an exact grapheme count (replies are joined by one space).
+const sized = (...lens) => lens.map((n, i) => ({ text: 'x'.repeat(n), session: `s${i}` }));
+const N9000 = sized(4000, 2500, 2498); // 9000 graphemes with the two joining spaces; session median 2500
+
+test('the ladder shows rungs up to two above the picture, marks current and next, and gives only those two a thumbnail', { skip }, async (t) => {
+  const { sb, create, url } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, [{ text: 'x'.repeat(9000) }]);
+  const out = await runPage(url(await create()));
+  assert.match(out, /data-level="2"/);
+  assert.equal(out.match(/<li class="rung /g).length, 4);
+  for (const c of ['reached', 'current', 'next', 'upcoming']) assert.equal(out.match(new RegExp(`<li class="rung ${c}"`, 'g')).length, 1, c);
+  assert.equal(out.match(/<canvas[^>]*class="thumb"/g).length, 2);
+  assert.match(out, /data-drawn="2"/);
+  assert.ok(out.includes('you are here') && out.includes('>next<'));
+  assert.match(out, /<aside id="side">\s*<div id="ladder"(?![^>]*hidden)/);
+});
+test('the sharpness line gives the level, the characters still missing and the sessions estimate', { skip }, async (t) => {
+  const { sb, create, url } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, N9000);
+  const out = await runPage(url(await create()));
+  assert.match(out, /<p id="sharpness-line"[^>]*>Sharpness 2 · 23,000 more characters to sharpness 3 · about 10 more sessions</);
+});
+test('without enough history the line gives no sessions estimate', { skip }, async (t) => {
+  const { sb, create, url } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, [{ text: 'x'.repeat(9000) }]);
+  const out = await runPage(url(await create()));
+  assert.match(out, /<p id="sharpness-line"[^>]*>Sharpness 2 · 23,000 more characters to sharpness 3</);
+  assert.doesNotMatch(out, /more sessions/);
+});
+test('a picture of a past day only states the level it reached', { skip }, async (t) => {
+  const { sb, s, url } = await up(t);
+  writeReplies(sb, 'alpha', '2026-01-02', [{ text: 'x'.repeat(9000) }]);
+  const made = await s.req({ method: 'POST', path: '/api/projects/alpha/pictures?range=day&anchor=2026-01-02&style=fill', body: makePng(320, 200) });
+  const out = await runPage(url(made.json().id));
+  assert.match(out, /<p id="sharpness-line"[^>]*>Sharpness 2</);
+  assert.doesNotMatch(out, /more characters/);
+});
+test('a sketch (under 2000 characters) says sketch and the next level is 1', { skip }, async (t) => {
+  const { sb, create, url } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, [{ text: 'x'.repeat(700) }]);
+  const out = await runPage(url(await create()));
+  assert.match(out, /<p id="sharpness-line"[^>]*>Sketch · 1,300 more characters to sharpness 1</);
+  assert.equal(out.match(/<li class="rung /g).length, 2);
+  assert.doesNotMatch(out, /<li class="rung current"/);
+  assert.equal(out.match(/<canvas[^>]*class="thumb"/g).length, 1);
+});

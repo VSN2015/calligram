@@ -14,7 +14,7 @@ const read = (f) => readFileSync(f, 'utf8');
 const rel = (f) => path.relative(WEB, f);
 
 // Pure modules that must load in Node without a DOM. Later tasks add theirs here.
-const PURE = ['fold', 'text', 'grid', 'view', 'search', 'sharpness', 'strings', 'sampler', 'paint', 'renderer', 'api', 'reply', 'find'];
+const PURE = ['fold', 'text', 'grid', 'view', 'search', 'sharpness', 'strings', 'sampler', 'paint', 'renderer', 'api', 'reply', 'find', 'ladder'];
 
 // Each rule is a function so the same code runs on web/ and on in-memory samples.
 const markupViolations = (js) => [
