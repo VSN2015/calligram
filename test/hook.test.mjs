@@ -141,3 +141,30 @@ test('readStdin keeps a multi-byte character that is split across two chunks', a
   const cut = b.indexOf(0xc3) + 1;
   assert.equal(await readStdin(Readable.from([b.subarray(0, cut), b.subarray(cut)], { objectMode: false }), 1000), '{"a":"é"}');
 });
+
+const wcall = (sb, event, stdinText, extra) => handleHook({ event, stdinText, env: sb.env, homedir: sb.homedir, spawnSweep: () => {}, ...extra });
+test('session-start starts the worker once when none is alive, and only then', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const started = [];
+  const run = (event, alive) => wcall(sb, event, input(sb), { env: { ...sb.env, CALLIGRAM_NO_WORKER: undefined },
+    spawnWorker: (a) => started.push(a), workerAlive: () => alive });
+  run('session-start', false); assert.equal(started.length, 1);
+  run('session-start', true); assert.equal(started.length, 1);
+  run('stop', false); run('session-end', false); assert.equal(started.length, 1);
+});
+test('no worker is started for bad input, a failed binding, or when CALLIGRAM_NO_WORKER is set', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const started = [];
+  writeTranscript(sb, '-bad', 's1', [{ type: 'mode' }, rec(1, path.join(sb.root, 'work', 'bad'))]);
+  const extra = { env: { ...sb.env, CALLIGRAM_NO_WORKER: undefined }, spawnWorker: (a) => started.push(a), workerAlive: () => false };
+  wcall(sb, 'session-start', 'not json', extra);
+  const bad = path.join(sb.root, 'work', 'bad'); mkdirSync(bad); writeFileSync(path.join(bad, '.git'), 'nonsense');
+  wcall(sb, 'session-start', input(sb, { folder: '-bad' }), extra);
+  wcall(sb, 'session-start', input(sb), { ...extra, env: sb.env });
+  assert.equal(started.length, 0);
+});
+test('a worker that cannot be spawned is logged and never breaks the hook', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const r = wcall(sb, 'session-start', input(sb), { env: { ...sb.env, CALLIGRAM_NO_WORKER: undefined },
+    spawnWorker: () => { throw Object.assign(new Error('x'), { code: 'EACCES' }); }, workerAlive: () => false });
+  assert.match(JSON.parse(r.stdout).systemMessage, /saving Claude's replies/);
+  assert.match(readLogs(sb), /"code":"EACCES".*"event":"worker_spawn_failed"/);
+});
