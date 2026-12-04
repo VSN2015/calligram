@@ -37,7 +37,7 @@ Biến những gì Claude đã viết trong một dự án thành một bức tr
 
 1. Với dự án đang bật, giữ lại vĩnh viễn các câu trả lời nhìn thấy được của Claude, nguyên văn, kèm thời điểm và phiên. Trường hợp hiếm có thể sót được nêu ở mục 5.2.
 2. Có một trang web cục bộ để tạo tranh: chọn dự án, khoảng thời gian, kiểu, và đề bài (gõ một câu để AI vẽ, hoặc tải ảnh lên).
-3. Tranh giữ chữ theo đúng thứ tự thời gian, theo kiểu A hoặc B như bản mẫu, và đổi kiểu được ngay trên trang.
+3. Tranh giữ chữ theo đúng thứ tự thời gian, theo một trong ba cách tô (mục 5.6), và đổi cách tô được ngay trên trang.
 4. Phóng to thu nhỏ được từ toàn cảnh tới mức đọc rõ chữ, với tranh tới khoảng 10 triệu ký tự.
 5. Bấm vào một chỗ trên tranh thì hiện nguyên văn câu trả lời ở đó, kèm ngày giờ và phiên. Gõ từ khoá thì những chỗ khớp sáng lên trên tranh.
 6. Ở một phiên Claude Code sau, Claude trả lời được câu hỏi về lịch sử dự án từ bản lưu, có dẫn ngày và phiên.
@@ -110,7 +110,7 @@ Những điểm chi phối thiết kế:
 - **Máy phát triển:** Node 22.17, Claude Code 2.1.335, macOS. Máy của người dùng khác có thể chưa có Node.
 - **Lượng chữ trong 30 ngày:** một dự án thường khoảng 18 nghìn ký tự, dự án nhiều nhất 869 nghìn. Một phiên thường khoảng 4 nghìn, dài nhất 224 nghìn.
 
-**Bản mẫu đã duyệt:** `docs/superpowers/specs/2026-12-03-calligram-mockup.html`. Đây là một mảnh HTML dùng trong lúc bàn thiết kế, không phải mã sản phẩm. Hai hàm `renderA` và `renderB` là hình mẫu của kiểu A và B. Hàm `cells()` cho thấy cỡ chữ co giãn theo lượng chữ. `renderC` đã bị loại.
+**Bản mẫu đã duyệt:** `docs/superpowers/specs/2026-12-03-calligram-mockup.html`. Đây là một mảnh HTML dùng trong lúc bàn thiết kế, không phải mã sản phẩm. Hai hàm `renderA` và `renderB` là hình mẫu của kiểu A và B. Hàm `cells()` cho thấy cỡ chữ co giãn theo lượng chữ. `renderC` đã bị loại. Cách tô của kiểu A và B nay được thay bằng ba cách tô trong bản mẫu `docs/superpowers/specs/2026-12-04-calligram-mockup-text-only.html` (mục 5.6).
 
 ## 4. Các cách đã cân nhắc
 
@@ -245,7 +245,11 @@ Lần đầu một dự án có dữ liệu, trang nói rõ đã nhập bao nhi�
 
 Tranh được vẽ trên canvas ngay trong trình duyệt, từ chữ của khoảng thời gian đã chọn và ảnh đề bài.
 
-- **Kiểu A và B** theo đúng `renderA` và `renderB` của bản mẫu.
+- **Nguyên tắc bất biến: chữ tạo nên hình, không phải chữ đặt lên tranh.** Mọi cách tô, mọi kiểu, mọi mức phóng và cả ảnh thu nhỏ đều phải giữ nguyên tắc này; nó đứng trên mọi lựa chọn thẩm mỹ khác.
+  - Bỏ hết chữ đi thì không còn thấy tranh hay hình gì: chỉ còn một nền phẳng, một màu, giống nhau ở mọi chỗ.
+  - Màu sắc chỉ nằm ở màu của chữ. Nền không mang màu của ảnh đề bài: không ô màu, không khối mực, không vệt màu, không ảnh mờ phía sau.
+  - Hiệu ứng nào cũng chỉ được dựng từ chính các nét chữ đã vẽ, như quầng sáng của kiểu chữ phát sáng.
+- **Ba cách tô, người dùng đã chọn ngày 2026-12-04**, theo bản mẫu `docs/superpowers/specs/2026-12-04-calligram-mockup-text-only.html`, đổi qua lại được ngay trên trang: **chữ phát sáng** (`paintGlow`: chữ màu trên nền đen, kèm quầng sáng lấy từ chính các chữ), **chữ đậm lấp ô** (`paintFill`: chữ màu to hơn ô một chút, có viền cùng màu, trên nền tối) và **chữ mực trên giấy** (`paintPaper`: chữ mực trên nền giấy, chỗ càng tối chữ càng to và đậm; thay cho kiểu B). Ba cách này thay cho kiểu A và B của bản mẫu cũ: kiểu A, tức chữ màu trên nền tối, bị bỏ vì nhìn xa quá tối, và kiểu B có khối mực trái nguyên tắc trên. Cả ba đã qua phép thử "bỏ hết chữ" ở toàn cảnh và ở mức phóng gần.
 - **Thứ tự:** chữ chạy từng dòng, trái sang phải, trên xuống dưới, theo thời gian. Khoảng trắng liền nhau gộp thành một dấu cách. Chữ giữ nguyên như Claude viết, kể cả ký hiệu Markdown.
 - **Cỡ chữ theo lượng chữ:** lưới vừa khít số chữ. Ít chữ thì chữ to và tranh thô, nhiều chữ thì chữ nhỏ và tranh mịn, như `cells()`.
 - **Ký tự:** chữ được tách theo cụm ký tự hiển thị, không theo đơn vị mã, để dấu tổ hợp và emoji không bị xé. Ký tự rộng như chữ Trung, Nhật, Hàn và emoji chiếm hai ô.
@@ -256,7 +260,8 @@ Tranh được vẽ trên canvas ngay trong trình duyệt, từ chữ của kho
 - **Ảnh thu nhỏ cũng vẽ bằng chữ:** ảnh thu nhỏ trong thư viện và trên thang độ nét dùng cùng cách vẽ này, không dùng ảnh đề bài thu nhỏ lại.
 - **Tới thẳng mức đọc được:** một nút, và thao tác nhấp đúp vào tranh, đưa thẳng tới mức chữ đọc được tại chỗ đó. Khi chưa hiện đủ từng chữ, ngay trên tranh có một dòng nhắc mỗi chữ đang đại diện cho bao nhiêu chữ và cần phóng thêm mấy lần.
 - **Hai cách đã bị bác:** người dùng đã thử một bản vẽ ảnh thật ở mức toàn cảnh và bác vì không thấy chữ, rồi thử một bản vẽ vệt màu ở mức giữa và bác vì màu lệch giữa các mức.
-- **Cách tô đang chờ người dùng chọn:** người dùng đã xem bản chữ màu trên nền tối ở 8 triệu chữ và chê chưa đẹp, vì nhìn xa tranh bị tối. Bản mẫu phóng to hiện cho so ba cách tô ở bốn cỡ tranh (14 nghìn, 128 nghìn, 856 nghìn và 8 triệu chữ): ô màu (mỗi ô có nền cùng tông với chữ, và trung bình của nền với nét chữ đúng bằng màu tranh tại ô đó), chữ phát sáng (chữ màu trên nền đen kèm quầng sáng lấy từ chính các chữ), và hai màu mực. Ở kiểu ô màu, phần lớn màu của tranh nằm ở nền ô, chữ chỉ phủ lên trên; chỉ kiểu chữ phát sáng là tranh hiện lên hoàn toàn nhờ chữ. Bản mẫu vì thế có thêm thanh kéo "độ đậm nền ô", từ 0% (chỉ chữ mang màu) tới 100% (nền mang gần hết màu), để người dùng chọn điểm dừng. Cách tô cuối cùng được ghi vào đây khi người dùng chọn. Việc này không ảnh hưởng tới kế hoạch 1.
+- **Cách tô thứ tư, chữ chạy theo nét, người dùng chốt ngày 2026-12-04**, theo bản mẫu `docs/superpowers/specs/2026-12-04-calligram-mockup-flow.html`. Chữ không nằm trên lưới ô mà chạy thành từng dòng theo hướng nét của ảnh (lọn tóc, viền mắt, cạnh nhà): chỗ tối dòng sát nhau, chữ nhỏ, đậm và được chồng lên nhau; chỗ sáng dòng thưa, chữ to; chỗ rất sáng để trống. Nét vẽ tay: chữ in hoa (chỉ là cách hiển thị, chữ gốc không đổi), hẹp ngang, mỗi chữ lệch và nghiêng một chút, mỗi từ một cỡ, nét dày dần theo độ tối. Mỗi chữ mang sắc màu của ảnh tại chỗ đó; mặc định nền đen với chữ phát sáng (quầng sáng lấy từ chính các nét chữ), ngoài ra có nền giấy và nền xanh trời, nền nào cũng phẳng một màu. Cách vẽ: mỗi chữ cái được vẽ sẵn một lần thành hình trắng rồi dán lại, sau đó tô màu một lượt chỉ vào bên trong nét chữ; vẽ chữ xoay trực tiếp chậm tới mức làm đơ trang. Đã đo: 14 nghìn chữ dựng 0,2 giây, vẽ 57 ms; 128 nghìn chữ dựng khoảng 1 giây, vẽ 0,3 giây; phép thử "bỏ hết chữ" chỉ còn màu nền. Còn mở: (1) phông viết tay Bradley Hand chỉ có trên macOS và thiếu 22 trên 71 chữ hoa tiếng Việt có dấu (như Ơ, Ư, Ữ), cần chọn giữa kèm một phông viết tay có đủ tiếng Việt, chấp nhận khác nhau giữa các máy, hoặc tự vẽ nét chữ; (2) phóng xa với chữ đại diện, bấm vào chữ để xem nguyên văn, và cỡ tranh trên 128 nghìn chữ chưa được thiết kế cho cách tô này; (3) chưa chọn cách tô mặc định.
+- **Vì sao chọn ba cách này:** người dùng chê bản chữ màu trên nền tối ở 8 triệu chữ vì nhìn xa bị tối. Kiểu ô màu sửa được chỗ đó nhưng đặt phần lớn màu vào nền ô nên trái nguyên tắc, và đã bị bỏ cùng thanh kéo "độ đậm nền ô". Đo ở 8 triệu chữ, toàn cảnh, độ sáng trung bình (0–255): chữ màu trên nền tối 31, chữ phát sáng 63, chữ đậm lấp ô 55, chữ mực trên giấy 147. Việc này không ảnh hưởng tới kế hoạch 1.
 - **Sức chứa:** toàn bộ chữ của một tranh được nạp vào trình duyệt một lần. Bản đầu phải chạy tốt tới khoảng 10 triệu ký tự, cỡ một năm của dự án nhiều chữ nhất. Vượt mức đó trang báo rõ và đề nghị chọn khoảng hẹp hơn.
 - **Tỉ lệ khung:** theo ảnh đề bài.
 - **Khoảng thời gian:** ngày là ngày theo lịch của máy; tuần từ thứ Hai tới Chủ nhật; tháng theo lịch; cả dự án là mọi thứ đã lưu. Tranh mang khoảng thời gian cố định từ lúc tạo, và tự dày thêm chừng nào khoảng đó còn chứa hiện tại.
@@ -434,7 +439,7 @@ Người dùng đã xem bản mẫu `docs/superpowers/specs/2026-12-03-calligram
 
 **Năm phép thử phải làm sớm, mỗi phép thử trước phần mà nó quyết định.** Phép thử 2 làm ở đầu bước 2 của mục 7, phép thử 1 và 3 trước bước 3, phép thử 4 trước bước 4, phép thử 5 trước bước 5.
 
-1. **Tranh Claude tự vẽ có đủ ấn tượng không.** Cho Claude vẽ SVG cho ba đề bài khác nhau, đưa qua ô tải ảnh của bản mẫu, người dùng xem ở cả kiểu A và B. Xem từng đề bài ở 2.000 và 8.000 chữ; nếu ở 2.000 chữ còn quá thô để nhận ra đề bài thì nâng ngưỡng của độ nét 1.
+1. **Tranh Claude tự vẽ có đủ ấn tượng không.** Cho Claude vẽ SVG cho ba đề bài khác nhau, đưa qua ô tải ảnh của bản mẫu, người dùng xem ở cả ba cách tô. Xem từng đề bài ở 2.000 và 8.000 chữ; nếu ở 2.000 chữ còn quá thô để nhận ra đề bài thì nâng ngưỡng của độ nét 1.
 2. **Trình duyệt chịu được bao nhiêu chữ.** Dựng phần phóng to với 869 nghìn và với 10 triệu ký tự, đo thời gian vẽ lần đầu và độ mượt khi kéo, trên Chrome, Firefox và Safari. Kiểm luôn việc vẽ SVG lên canvas rồi đọc điểm ảnh có bị trình duyệt chặn không. Mở cả một file HTML đã xuất chứa 10 triệu ký tự từ đĩa; nếu không mở nổi ở mức đó thì việc xuất có giới hạn riêng thấp hơn, và trang báo rõ khi vượt.
 3. **Chạy ngầm cho sạch.** Xác nhận lần Claude chạy ngầm dùng được đăng nhập sẵn có, không lưu thành phiên trong dự án đang bật, và không kích hoạt hook nào, kể cả hook của claude-mem vốn bật cho mọi dự án. Xác nhận luôn tiến trình nền do hook bật sống tiếp sau khi Claude Code đóng, và lần chạy ngầm chọn được mô hình nhỏ nhất.
 4. **Trí nhớ có giúp được không.** Làm bằng tay, chưa cần phần nào của trí nhớ được xây: tóm tắt ba phiên thật bằng lời nhắc dự kiến, tự ghép khối nạp đầu phiên, rồi mở một phiên mới có khối đó và hỏi tiếp công việc cũ. Người dùng đánh giá Claude có nắm được việc mà không cần nhắc không. Trong phép thử này cài thêm một câu trả lời thù địch vào dữ liệu và xác nhận Claude không làm theo nó.
@@ -467,7 +472,9 @@ Người dùng đã xem bản mẫu `docs/superpowers/specs/2026-12-03-calligram
 - **Xuất HTML:** file xuất ra chứa đủ mọi ký tự của tranh; chữ có chứa thẻ đóng `script` không thoát ra khỏi khối dữ liệu; mở file không phát sinh kết nối mạng nào.
 - **Ba hệ điều hành:** bộ kiểm thử tự động chạy trên macOS, Linux và Windows, gồm cả việc tiến trình nền sống tiếp sau khi tiến trình mẹ thoát.
 
-Kiểu A và B được so bằng mắt với bản mẫu.
+- **Chữ tạo nên hình:** với mỗi kiểu và mỗi cách tô, vẽ lại tranh với mọi ký tự thay bằng dấu cách. Mọi điểm ảnh của kết quả phải cùng một màu nền, ở toàn cảnh, ở mức phóng gần, và ở ảnh thu nhỏ.
+
+Ba cách tô được so bằng mắt với bản mẫu `docs/superpowers/specs/2026-12-04-calligram-mockup-text-only.html`.
 
 ## 7. Gợi ý thứ tự làm
 

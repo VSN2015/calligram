@@ -1,0 +1,425 @@
+<h2>Chữ chạy theo nét: bản mẫu thử</h2>
+<p class="subtitle">Chữ không nằm trên lưới ô mà chạy thành từng dòng cong theo hướng của hình: theo lọn tóc, theo viền mắt, khoé miệng. Chỗ tối thì dòng chữ sát nhau, chữ nhỏ và đậm; chỗ sáng thì dòng thưa, chữ to và mảnh; chỗ rất sáng để trống. Nền là giấy phẳng một màu; bấm "Bỏ hết chữ" thì không còn gì. Ảnh đề bài mặc định là một chân dung vẽ đơn giản; tải ảnh của bạn lên để thử, ảnh chân dung có đường nét rõ là hợp nhất. Cuộn chuột trên tranh để phóng, kéo để di chuyển. Nút "Nét vẽ tay" bật chữ in hoa viết tay, hẹp ngang, mỗi chữ lệch và nghiêng một chút, mỗi từ một cỡ, dòng ngắn đổi hướng, chữ được chồng lên nhau ở chỗ tối và nét mực dày lên theo độ tối; tắt đi để so với bản máy. Chữ in hoa chỉ là cách hiển thị, chữ gốc không đổi. Đề bài "Thành phố" là một cảnh tự vẽ: nhà có hàng cửa sổ nên chữ chạy thành hàng ngang, cạnh nhà thẳng đứng nên chữ dựng đứng theo cạnh. Nền mặc định là đen với chữ phát sáng (quầng sáng lấy từ chính các nét chữ); cũng có thể chọn giấy hoặc xanh trời. Nền nào cũng phẳng một màu, màu chỉ nằm ở nền phẳng và ở chữ. Chữ ở đây là chữ mẫu lặp lại.</p>
+
+<style>
+  .fl-wrap { max-width:1180px; }
+  .fl-bar { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; margin-bottom:.8rem; font-size:.85rem; color:var(--text-secondary); }
+  .fl-bar button, .fl-bar label.btn { font:inherit; color:var(--text-primary); background:var(--bg-secondary); border:1px solid var(--border); border-radius:999px; padding:.3rem .9rem; cursor:pointer; }
+  .fl-bar button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .fl-stage { display:flex; gap:1rem; align-items:flex-start; flex-wrap:wrap; }
+  canvas#fl { display:block; width:min(100%, 760px); aspect-ratio:4/5; border-radius:12px; background:#000; cursor:grab; touch-action:none; }
+  canvas#fl.drag { cursor:grabbing; }
+  .fl-src { font-size:.8rem; color:var(--text-secondary); }
+  .fl-src canvas { display:block; width:160px; border:1px solid var(--border); border-radius:8px; margin-top:.3rem; }
+  .fl-info { margin-top:.7rem; font-size:.95rem; font-weight:600; }
+</style>
+
+<div class="fl-wrap">
+  <div class="fl-bar">
+    <span>Đề bài:</span>
+    <button type="button" data-scene="portrait" class="on">Chân dung</button>
+    <button type="button" data-scene="city">Thành phố</button>
+    <span>Nền:</span>
+    <button type="button" data-bg="#000000" data-glow="1" class="on">Đen, chữ phát sáng</button>
+    <button type="button" data-bg="#fbf8f1">Giấy</button>
+    <button type="button" data-bg="#a9c6f2">Xanh trời</button>
+  </div>
+  <div class="fl-bar">
+    <span>Cỡ tranh:</span>
+    <button type="button" data-size="14000" class="on">14 nghìn chữ</button>
+    <button type="button" data-size="128000">128 nghìn chữ</button>
+    <label class="btn">Tải ảnh lên <input type="file" id="up" accept="image/*" hidden></label>
+    <button type="button" id="hand" class="on">Nét vẽ tay: bật</button>
+    <button type="button" id="notext">Bỏ hết chữ</button>
+    <button type="button" id="fit">Về toàn cảnh</button>
+  </div>
+  <div class="fl-stage">
+    <canvas id="fl" tabindex="0" aria-label="Tranh chữ chạy theo nét, phóng to thu nhỏ được"></canvas>
+    <div class="fl-src">Ảnh đề bài (chỉ để so, không vẽ vào tranh)<div id="srcbox"></div></div>
+  </div>
+  <div class="fl-info" id="info"></div>
+</div>
+
+<script>
+(function () {
+  const AW = 400, AH = 500;                                     // không gian của tranh và của phép phân tích ảnh
+  const FONT = '"Avenir Next Condensed","Arial Narrow","Roboto Condensed","Helvetica Neue",sans-serif';
+  let PAPER = '#000000', GLOW = true; const THR = .035;        // THR: sáng hơn mức này thì để giấy trống
+  const SAMPLE = `Mình đã đọc xong cấu trúc dự án. Phần vẽ nằm trong src/render, còn dữ liệu phiên làm việc được đọc từ các tệp JSONL. Lỗi bạn gặp xảy ra khi ảnh có chiều rộng lẻ: phép chia làm tròn xuống nên cột cuối cùng bị bỏ trống. Mình sửa bằng cách tính số cột từ chiều rộng thật rồi mới suy ra kích thước ô. Đã chạy lại bộ kiểm thử, 42 trên 42 đều qua. Tiếp theo mình thêm bước gộp các bản ghi có cùng message.id, vì mỗi bản ghi chỉ chứa một khối nội dung. Bạn có thể phóng to để đọc lại từng câu theo đúng thứ tự thời gian. Lệnh npm test vẫn xanh.`;
+  const TXT = Array.from(SAMPLE.normalize('NFC').replace(/\s+/g, ' ').trim() + ' ');
+  const TXTU = TXT.map(c => c.toUpperCase().normalize('NFC'));   // vẽ tay: chữ in hoa như người viết tay, chỉ đổi lúc hiển thị
+  const HAND_FONT = '"Bradley Hand","Chalkboard SE","Segoe Print","Comic Neue",cursive';
+  let HAND = true;
+
+  const src = document.createElement('canvas'); src.width = AW; src.height = AH;
+  const sg = src.getContext('2d', { willReadFrequently: true });
+  document.getElementById('srcbox').append(src);
+
+  // Chân dung mẫu, vẽ bằng nét: tóc xoăn tối, mặt sáng có bóng, mắt mũi miệng rõ nét.
+  function paintPortrait(c) {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, AW, AH);
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    c.fillStyle = '#3b2212';
+    c.beginPath(); c.ellipse(200, 230, 168, 192, 0, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(200, 385, 180, 120, 0, 0, 7); c.fill();
+    c.lineCap = 'round';
+    for (let i = 0; i < 320; i++) {                              // lọn tóc: nét cong sáng tối xen nhau
+      const a = rnd() * Math.PI * 2, r = 115 + rnd() * 80, x = 200 + Math.cos(a) * r, y = 260 + Math.sin(a) * r * 1.15;
+      c.strokeStyle = rnd() < .5 ? '#1f0f06' : '#8a5028'; c.lineWidth = 1.5 + rnd() * 3.5;
+      const k = 18 + rnd() * 34;
+      c.beginPath(); c.moveTo(x, y);
+      c.bezierCurveTo(x + Math.cos(a + 1.3) * k, y + Math.sin(a + 1.3) * k, x + Math.cos(a + 2.6) * k, y + Math.sin(a + 2.6) * k + 10, x + Math.cos(a) * 12, y + Math.sin(a) * 12 + k * .7);
+      c.stroke();
+    }
+    c.fillStyle = '#e2c3a8'; c.fillRect(162, 360, 76, 90);        // cổ
+    c.fillStyle = '#16244a';                                       // áo
+    c.beginPath(); c.moveTo(30, 500); c.quadraticCurveTo(70, 432, 168, 430); c.lineTo(232, 430); c.quadraticCurveTo(330, 432, 370, 500); c.fill();
+    const f = c.createRadialGradient(185, 240, 20, 200, 262, 150);
+    f.addColorStop(0, '#fff1e4'); f.addColorStop(.7, '#e8c9ae'); f.addColorStop(1, '#a07658');
+    c.fillStyle = f; c.beginPath(); c.ellipse(200, 265, 105, 135, 0, 0, 7); c.fill();
+    c.fillStyle = '#3b2212';                                       // tóc mái
+    c.beginPath(); c.moveTo(95, 235); c.bezierCurveTo(108, 118, 255, 98, 306, 212); c.bezierCurveTo(258, 158, 168, 150, 95, 235); c.fill();
+    c.strokeStyle = '#2a1608'; c.lineWidth = 7;                     // lông mày
+    c.beginPath(); c.moveTo(135, 216); c.quadraticCurveTo(160, 200, 188, 212); c.stroke();
+    c.beginPath(); c.moveTo(212, 212); c.quadraticCurveTo(240, 200, 265, 216); c.stroke();
+    for (const ex of [162, 238]) {                                 // mắt
+      c.fillStyle = '#fff'; c.beginPath(); c.ellipse(ex, 241, 21, 9, 0, 0, 7); c.fill();
+      c.fillStyle = '#1d4f86'; c.beginPath(); c.arc(ex, 241, 7.5, 0, 7); c.fill();
+      c.strokeStyle = '#1e1e1e'; c.lineWidth = 3; c.beginPath(); c.ellipse(ex, 241, 22, 10, 0, Math.PI, 0); c.stroke();
+    }
+    c.strokeStyle = '#9a6a50'; c.lineWidth = 3;                    // mũi
+    c.beginPath(); c.moveTo(196, 252); c.quadraticCurveTo(190, 290, 180, 300); c.quadraticCurveTo(200, 312, 220, 300); c.stroke();
+    c.fillStyle = '#9a1f2e';                                       // miệng
+    c.beginPath(); c.moveTo(158, 336); c.quadraticCurveTo(200, 368, 242, 336); c.quadraticCurveTo(200, 346, 158, 336); c.fill();
+    c.strokeStyle = '#b0444e'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(164, 334); c.quadraticCurveTo(200, 322, 236, 334); c.stroke();
+  }
+
+  // Thành phố tự vẽ, không theo thành phố thật: trời sáng để trống, nhà xám với hàng cửa sổ tối, viền nhà đậm.
+  function paintCity(c) {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, AW, AH);
+    let seed = 21; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const block = (x, top, w, tone, kind) => {
+      c.fillStyle = tone; c.fillRect(x, top, w, AH - top);
+      c.fillStyle = 'rgba(150,80,0,.6)';
+      if (kind === 'rows') for (let y = top + 8; y < AH; y += 11) c.fillRect(x + 3, y, w - 6, 4);
+      else for (let xx = x + 5; xx < x + w - 4; xx += 9) c.fillRect(xx, top + 6, 3, AH - top);
+      c.strokeStyle = '#151515'; c.lineWidth = 2.5; c.strokeRect(x, top, w, AH - top);
+    };
+    // lớp sau: tháp cao
+    block(18, 150, 70, '#6f86c0', 'cols');
+    c.fillStyle = '#4f66a8'; c.beginPath(); c.moveTo(18, 150); c.lineTo(53, 92); c.lineTo(88, 150); c.fill(); c.stroke();
+    block(118, 120, 60, '#9a7cc4', 'rows');
+    c.fillStyle = '#7a4fb0'; c.beginPath(); c.moveTo(118, 120); c.lineTo(148, 60); c.lineTo(178, 120); c.fill(); c.stroke();
+    c.strokeStyle = '#151515'; c.lineWidth = 2; c.beginPath(); c.moveTo(148, 60); c.lineTo(148, 18); c.stroke();
+    block(248, 190, 58, '#6fb0b0', 'cols');
+    c.fillStyle = '#4f66a8'; c.beginPath(); c.moveTo(256, 190); c.lineTo(277, 160); c.lineTo(298, 190); c.fill(); c.stroke();
+    block(338, 70, 52, '#8aa0d8', 'cols');
+    // lớp trước: nhà thấp, toà có mái vòm
+    let x = 0;
+    while (x < AW) {
+      const w = 34 + rnd() * 46, top = 250 + rnd() * 90;
+      block(x, top, w, rnd() < .5 ? '#8a6fb0' : '#4f7fa0', rnd() < .6 ? 'rows' : 'cols');
+      x += w + 2;
+    }
+    block(186, 230, 48, '#d8b070', 'rows');
+    c.fillStyle = '#c99a3a'; c.beginPath(); c.ellipse(210, 230, 24, 26, 0, Math.PI, 0); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(210, 204); c.lineTo(210, 170); c.stroke();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(210, 262, 9, 0, 7); c.fill(); c.stroke();   // đồng hồ
+  }
+  const SCENES = { portrait: paintPortrait, city: paintCity };
+
+  // Phân tích ảnh: độ tối D, và hướng nét (vuông góc với hướng đổi sáng), làm mượt để dòng chữ cong đều.
+  let D, TX, TY, SRC;
+  // Bảng màu của chữ: sắc màu của ảnh, đẩy xa khỏi màu xám; trên nền đen thì sáng rực, trên nền sáng thì đậm như mực.
+  // Bảng này chỉ được tô vào bên trong nét chữ, nên bỏ chữ đi thì không còn màu nào.
+  const field = document.createElement('canvas'); field.width = AW; field.height = AH;
+  function buildField() {
+    const fg = field.getContext('2d'), im = fg.createImageData(AW, AH), o = im.data;
+    for (let p = 0; p < o.length; p += 4) {
+      const v = [SRC[p], SRC[p + 1], SRC[p + 2]], m = Math.max(v[0], v[1], v[2], 1), lo = Math.min(v[0], v[1], v[2]), k = m - lo < 8 ? 0 : .6;
+      for (let c = 0; c < 3; c++) { const h = Math.max(0, Math.min(1, (v[c] - lo * k) / (m - lo * k))); o[p + c] = GLOW ? 40 + h * 217 : h * 107; }
+      o[p + 3] = 255;
+    }
+    fg.putImageData(im, 0, 0);
+  }
+  function blur(a, r, passes) {
+    let s = a;
+    for (let p = 0; p < passes; p++) {
+      const t = new Float32Array(a.length), u = new Float32Array(a.length);
+      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+        let sum = 0, n = 0;
+        for (let k = -r; k <= r; k++) { const xx = x + k; if (xx >= 0 && xx < AW) { sum += s[y * AW + xx]; n++; } }
+        t[y * AW + x] = sum / n;
+      }
+      for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+        let sum = 0, n = 0;
+        for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < AH) { sum += t[yy * AW + x]; n++; } }
+        u[y * AW + x] = sum / n;
+      }
+      s = u;
+    }
+    return s;
+  }
+  function analyse() {
+    const d = SRC = sg.getImageData(0, 0, AW, AH).data, n = AW * AH, L = new Float32Array(n);
+    for (let i = 0; i < n; i++) L[i] = (.2126 * d[i * 4] + .7152 * d[i * 4 + 1] + .0722 * d[i * 4 + 2]) / 255;
+    const Lb = blur(L, 1, 2);
+    D = new Float32Array(n);
+    let E = new Float32Array(n), F = new Float32Array(n), G = new Float32Array(n);
+    for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) {
+      const i = y * AW + x, xl = Math.max(0, x - 1), xr = Math.min(AW - 1, x + 1), yu = Math.max(0, y - 1), yd = Math.min(AH - 1, y + 1);
+      D[i] = Math.min(1, Math.max(0, (1 - L[i] - .06) / .86));
+      const gx = Lb[y * AW + xr] - Lb[y * AW + xl], gy = Lb[yd * AW + x] - Lb[yu * AW + x];
+      E[i] = gx * gx; F[i] = gx * gy; G[i] = gy * gy;
+    }
+    E = blur(E, 4, 3); F = blur(F, 4, 3); G = blur(G, 4, 3);
+    TX = new Float32Array(n); TY = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const th = .5 * Math.atan2(2 * F[i], E[i] - G[i] - 1e-4) + Math.PI / 2;   // 1e-4: chỗ phẳng thì chữ nằm ngang
+      TX[i] = Math.cos(th); TY[i] = Math.sin(th);
+    }
+    buildField();
+  }
+  const idx = (x, y) => (Math.min(AH - 1, Math.max(0, y | 0))) * AW + Math.min(AW - 1, Math.max(0, x | 0));
+  const dark = (x, y) => D[idx(x, y)];
+
+  // Rải dòng chữ: hạt giống quét từ trên xuống, mỗi dòng đi theo hướng nét cho tới khi chạm dòng khác, ra khỏi vùng tối hoặc quá dài.
+  function trace(s0) {
+    const sepAt = (x, y) => s0 * (.5 + 1.5 * Math.pow(1 - dark(x, y), 1.6));
+    let seed = 3; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const cell = .5 * s0, gw = Math.ceil(AW / cell), gh = Math.ceil(AH / cell), grid = new Array(gw * gh);
+    const add = (x, y) => { const k = ((y / cell) | 0) * gw + ((x / cell) | 0); (grid[k] || (grid[k] = [])).push(x, y); };
+    const near = (x, y, r) => {
+      const c0 = Math.max(0, ((x - r) / cell) | 0), c1 = Math.min(gw - 1, ((x + r) / cell) | 0);
+      const r0 = Math.max(0, ((y - r) / cell) | 0), r1 = Math.min(gh - 1, ((y + r) / cell) | 0), rr = r * r;
+      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+        const b = grid[cy * gw + cx]; if (!b) continue;
+        for (let j = 0; j < b.length; j += 2) { const dx = b[j] - x, dy = b[j + 1] - y; if (dx * dx + dy * dy < rr) return true; }
+      }
+      return false;
+    };
+    function walk(x, y, sx, sy) {
+      const out = []; let len = 0, px = sx, py = sy;
+      const maxLen = sepAt(x, y) * (HAND ? 22 + rnd() * 18 : 90);
+      for (let k = 0; k < 4000 && len < maxLen; k++) {
+        const sep = sepAt(x, y), h = sep * .4;
+        let i = idx(x, y), tx = TX[i], ty = TY[i]; if (tx * px + ty * py < 0) { tx = -tx; ty = -ty; }
+        const mx = x + tx * h / 2, my = y + ty * h / 2;
+        i = idx(mx, my); let ux = TX[i], uy = TY[i]; if (ux * tx + uy * ty < 0) { ux = -ux; uy = -uy; }
+        const nx = x + ux * h, ny = y + uy * h;
+        if (nx < 0 || ny < 0 || nx >= AW || ny >= AH || dark(nx, ny) < THR || near(nx, ny, sepAt(nx, ny) * (HAND ? .72 - .32 * dark(nx, ny) : .75))) break;
+        out.push(nx, ny); x = nx; y = ny; px = ux; py = uy; len += h;
+      }
+      return out;
+    }
+    const lines = [], sd = .5 * s0;
+    for (let y0 = sd / 2; y0 < AH; y0 += sd) for (let x0 = sd / 2; x0 < AW; x0 += sd) {
+      const x = HAND ? Math.min(AW - 1, x0 + (rnd() - .5) * sd) : x0, y = HAND ? Math.min(AH - 1, y0 + (rnd() - .5) * sd) : y0;
+      if (dark(x, y) < THR) continue;
+      const sep = sepAt(x, y);
+      if (near(x, y, sep * .9)) continue;
+      const i = idx(x, y), f = walk(x, y, TX[i], TY[i]), b = walk(x, y, -TX[i], -TY[i]);
+      const pts = [];
+      for (let j = b.length - 2; j >= 0; j -= 2) pts.push(b[j], b[j + 1]);
+      pts.push(x, y); for (let j = 0; j < f.length; j++) pts.push(f[j]);
+      let len = 0; for (let j = 2; j < pts.length; j += 2) len += Math.hypot(pts[j] - pts[j - 2], pts[j + 1] - pts[j - 1]);
+      if (len < sep * 3) continue;
+      for (let j = 0; j < pts.length; j += 2) add(pts[j], pts[j + 1]);
+      lines.push(pts);
+    }
+    return { lines, sepAt };
+  }
+
+  // Đặt chữ dọc từng dòng, theo thứ tự thời gian; dòng nào cũng đọc từ trái sang phải.
+  const mg = document.createElement('canvas').getContext('2d'), advCache = new Map();
+  const adv = c => { const key = (HAND ? 'h' : 'm') + c; let w = advCache.get(key); if (w === undefined) { mg.font = '700 100px ' + (HAND ? HAND_FONT : FONT); w = mg.measureText(c).width / 100; advCache.set(key, w); } return w; };
+  let GL = null;
+  function layout(lines, sepAt) {
+    const X = [], Y = [], A = [], S = [], C = [], B = [], T = HAND ? TXTU : TXT;
+    let ti = 0, seed = 5, ws = 1;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let pts of lines) {
+      if (pts[pts.length - 2] < pts[0]) { const r = []; for (let j = pts.length - 2; j >= 0; j -= 2) r.push(pts[j], pts[j + 1]); pts = r; }
+      const cum = [0];
+      for (let j = 2; j < pts.length; j += 2) cum.push(cum[cum.length - 1] + Math.hypot(pts[j] - pts[j - 2], pts[j + 1] - pts[j - 1]));
+      const total = cum[cum.length - 1];
+      let seg = 0;
+      const at = s => {                                        // điểm và hướng tại độ dài s dọc dòng
+        while (seg < cum.length - 2 && cum[seg + 1] < s) seg++;
+        while (seg > 0 && cum[seg] > s) seg--;
+        const j = seg * 2, t = (s - cum[seg]) / ((cum[seg + 1] - cum[seg]) || 1);
+        const dx = pts[j + 2] - pts[j], dy = pts[j + 3] - pts[j + 1];
+        return [pts[j] + dx * t, pts[j + 1] + dy * t, Math.atan2(dy, dx)];
+      };
+      let s = 0;
+      for (;;) {
+        const c = T[ti % T.length];
+        if (HAND && c === ' ') ws = .72 + rnd() * .7;           // mỗi từ một cỡ, như người viết tay
+        const p = at(s), f = sepAt(p[0], p[1]) * (HAND ? 1.25 * ws * (.9 + rnd() * .2) : 1.15), w = adv(c) * f * (HAND ? .78 : 1);
+        if (s + w > total) break;
+        const m = at(s + w / 2);
+        if (c !== ' ') {
+          const a = m[2] + (HAND ? (rnd() - .5) * .22 : 0), off = HAND ? (rnd() - .5) * .16 * f : 0;
+          X.push(m[0] - Math.sin(m[2]) * off); Y.push(m[1] + Math.cos(m[2]) * off); A.push(a); S.push(f); C.push(c); B.push(dark(m[0], m[1]));
+        }
+        ti++; s += w * (HAND ? .98 : 1.03);
+      }
+    }
+    return { X, Y, A, S, C, B, count: ti, lines: lines.length };
+  }
+
+  function build(N, key) {
+    const t0 = performance.now();
+    let ink = 0; for (let i = 0; i < D.length; i++) if (D[i] >= THR) ink++;
+    let s0 = s0Memo.get(key) || Math.sqrt(ink / (N * 1.1)), r;
+    for (let it = 0; it < 5; it++) {                            // chỉnh khoảng cách dòng cho tới khi số chữ khớp trong 3%
+      const t = trace(s0); r = layout(t.lines, t.sepAt);
+      if (Math.abs(r.count - N) / N < .03) break;
+      s0 *= Math.sqrt(r.count / N);
+    }
+    s0Memo.set(key, s0);
+    r.ms = Math.round(performance.now() - t0); r.target = N;
+    return r;
+  }
+
+  const cv = document.getElementById('fl'), g = cv.getContext('2d');
+  let px = 1, s = 1, s0v = 1, ox = 0, oy = 0, noText = false, size = 14000, raf = 0;
+  const cache = document.createElement('canvas'), cg = cache.getContext('2d');
+  let cached = null, timer = 0;
+  function draw() {                                             // trong lúc cuộn và kéo: dùng lại hình vừa vẽ, vẽ nét lại khi dừng tay
+    raf = 0;
+    if (!cached) return crisp();
+    const f = s / cached.s;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = PAPER; g.fillRect(0, 0, cv.width, cv.height);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(cache, ox - cached.ox * f, oy - cached.oy * f, cv.width * f, cv.height * f);
+    clearTimeout(timer); timer = setTimeout(crisp, 150);
+  }
+  // Mỗi chữ cái được vẽ sẵn một lần thành hình trắng (vẽ chữ xoay trực tiếp rất chậm), rồi chỉ dán lại.
+  const sprites = new Map();
+  function sprite(c, wt, P) {                                   // wt: 0 thường, 1 đậm, 2 và 3 đậm có viền dày dần
+    const key = (HAND ? 'h' : 'm') + wt + P + c; let sp = sprites.get(key); if (sp) return sp;
+    const t = document.createElement('canvas'), tg = t.getContext('2d'), font = (HAND || wt ? '700 ' : '500 ') + P + 'px ' + (HAND ? HAND_FONT : FONT);
+    tg.font = font;
+    const w = Math.ceil(tg.measureText(c).width + P * .4), h = Math.ceil(P * 1.6);
+    t.width = w; t.height = h;
+    tg.font = font; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillStyle = tg.strokeStyle = '#fff'; tg.lineJoin = 'round';
+    tg.fillText(c, w / 2, h / 2);
+    if (wt >= 2) { tg.lineWidth = P * (wt === 3 ? .1 : .05); tg.strokeText(c, w / 2, h / 2); }   // chỗ càng tối nét mực càng dày
+    sp = { t, w, h, P }; sprites.set(key, sp); return sp;
+  }
+  const layer = document.createElement('canvas'), lg = layer.getContext('2d');
+  function crisp() {
+    clearTimeout(timer);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.fillStyle = PAPER; g.fillRect(0, 0, cv.width, cv.height);
+    if (noText || !GL) { cached = null; return; }
+    layer.width = cv.width; layer.height = cv.height;
+    const { X, Y, A, S, C, B } = GL, m = 40 * px, sq = HAND ? .78 : 1;
+    lg.imageSmoothingEnabled = true;
+    for (let i = 0; i < X.length; i++) {
+      const x = ox + X[i] * s, y = oy + Y[i] * s;
+      if (x < -m || y < -m || x > cv.width + m || y > cv.height + m) continue;
+      const em = S[i] * s, wt = HAND ? (B[i] > .7 ? 3 : B[i] > .45 ? 2 : 1) : (B[i] > .55 ? 1 : 0);
+      const sp = sprite(C[i], wt, em < 12 ? 16 : em < 36 ? 48 : 128);
+      const k = em / sp.P, ca = Math.cos(A[i]) * k, sa = Math.sin(A[i]) * k;
+      lg.setTransform(ca * sq, sa * sq, -sa, ca, x, y);       // chữ viết tay được bóp hẹp ngang
+      lg.drawImage(sp.t, -sp.w / 2, -sp.h / 2);
+    }
+    lg.setTransform(1, 0, 0, 1, 0, 0);
+    lg.globalCompositeOperation = 'source-in';                  // tô màu chỉ vào bên trong nét chữ
+    lg.drawImage(field, ox, oy, AW * s, AH * s);
+    lg.globalCompositeOperation = 'source-over';
+    g.drawImage(layer, 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    if (GLOW) {                                                 // quầng sáng: lớp chữ thu nhỏ một nửa mỗi bước rồi cộng sáng trở lại
+      let from = cv;
+      for (const t of pyr) { t.width = Math.ceil(from.width / 2); t.height = Math.ceil(from.height / 2); t.getContext('2d').drawImage(from, 0, 0, t.width, t.height); from = t; }
+      g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true;
+      g.globalAlpha = .55; g.drawImage(pyr[1], 0, 0, cv.width, cv.height);
+      g.globalAlpha = .4; g.drawImage(pyr[2], 0, 0, cv.width, cv.height);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }
+    cache.width = cv.width; cache.height = cv.height; cg.drawImage(cv, 0, 0);
+    cached = { s, ox, oy };
+  }
+  const pyr = [0, 0, 0].map(() => document.createElement('canvas'));
+  const redraw = () => { if (!raf) raf = requestAnimationFrame(draw); };
+  function resize() {
+    px = window.devicePixelRatio || 1;
+    cv.width = Math.round(cv.clientWidth * px); cv.height = Math.round(cv.clientHeight * px);
+    s0v = Math.min(cv.width / AW, cv.height / AH); cached = null; fit();
+  }
+  function fit() { s = s0v; ox = (cv.width - AW * s) / 2; oy = (cv.height - AH * s) / 2; redraw(); }
+  function zoomAt(x, y, k) {
+    const ns = Math.min(s0v * 40, Math.max(s0v, s * k));
+    ox = x - (x - ox) * ns / s; oy = y - (y - oy) * ns / s; s = ns; redraw();
+  }
+  const info = document.getElementById('info');
+  let sceneKey = 'portrait', upN = 0;
+  const s0Memo = new Map();                                    // khoảng cách dòng đã dò, theo đề bài, cỡ tranh và kiểu nét
+  function rebuild() {
+    info.textContent = 'Đang dựng tranh…';
+    const btns = document.querySelectorAll('.fl-bar button, .fl-bar label');
+    btns.forEach(b => { b.disabled = true; b.style.opacity = .45; b.style.pointerEvents = 'none'; });
+    document.body.style.cursor = 'progress';
+    requestAnimationFrame(() => setTimeout(() => {            // để dòng "Đang dựng" kịp hiện trước khi tính
+      GL = build(size, sceneKey + '|' + size + '|' + HAND);
+      btns.forEach(b => { b.disabled = false; b.style.opacity = ''; b.style.pointerEvents = ''; });
+      document.body.style.cursor = '';
+      cached = null;
+      info.textContent = 'Đã đặt ' + GL.count.toLocaleString('vi-VN') + ' chữ (mục tiêu ' + size.toLocaleString('vi-VN') + ') trên ' + GL.lines.toLocaleString('vi-VN') + ' dòng cong · dựng mất ' + GL.ms.toLocaleString('vi-VN') + ' ms';
+      window.__flow = { count: GL.count, target: size, lines: GL.lines, ms: GL.ms };   // chỉ để kiểm thử bản mẫu
+      redraw();
+    }, 0));
+  }
+
+  cv.addEventListener('wheel', e => {
+    e.preventDefault(); const r = cv.getBoundingClientRect();
+    zoomAt((e.clientX - r.left) * px, (e.clientY - r.top) * px, Math.exp(-e.deltaY * .0025));
+  }, { passive: false });
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; ox += (e.clientX - drag.x) * px; oy += (e.clientY - drag.y) * px; drag = { x: e.clientX, y: e.clientY }; redraw(); });
+  const end = () => { drag = null; cv.classList.remove('drag'); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('dblclick', e => { const r = cv.getBoundingClientRect(); zoomAt((e.clientX - r.left) * px, (e.clientY - r.top) * px, 3); });
+  document.getElementById('fit').addEventListener('click', fit);
+  document.getElementById('hand').addEventListener('click', e => {
+    HAND = !HAND; e.target.classList.toggle('on', HAND);
+    e.target.textContent = 'Nét vẽ tay: ' + (HAND ? 'bật' : 'tắt'); rebuild();
+  });
+  document.getElementById('notext').addEventListener('click', e => {
+    noText = !noText; e.target.classList.toggle('on', noText);
+    e.target.textContent = noText ? 'Hiện lại chữ' : 'Bỏ hết chữ'; cached = null; redraw();
+  });
+  document.querySelectorAll('.fl-bar button[data-size]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.fl-bar button[data-size]').forEach(o => o.classList.toggle('on', o === b));
+    size = +b.dataset.size; rebuild();
+  }));
+  document.querySelectorAll('.fl-bar button[data-scene]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.fl-bar button[data-scene]').forEach(o => o.classList.toggle('on', o === b));
+    sceneKey = b.dataset.scene; SCENES[sceneKey](sg); analyse(); rebuild();
+  }));
+  document.querySelectorAll('.fl-bar button[data-bg]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.fl-bar button[data-bg]').forEach(o => o.classList.toggle('on', o === b));
+    PAPER = b.dataset.bg; GLOW = !!b.dataset.glow; buildField(); cv.style.background = PAPER; cached = null; redraw();
+  }));
+  document.getElementById('up').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    const im = new Image();
+    im.onload = () => {
+      sg.fillStyle = '#fff'; sg.fillRect(0, 0, AW, AH);
+      const k = Math.max(AW / im.width, AH / im.height), w = im.width * k, h = im.height * k;
+      sg.drawImage(im, (AW - w) / 2, (AH - h) / 2, w, h);
+      URL.revokeObjectURL(im.src); sceneKey = 'up' + (++upN); analyse(); rebuild();
+    };
+    im.src = URL.createObjectURL(f);
+  });
+  window.__zoomTo = (k, fx = .5, fy = .45) => { zoomAt(cv.width * fx, cv.height * fy, k); crisp(); };   // chỉ để kiểm thử bản mẫu
+  addEventListener('resize', resize);
+  paintPortrait(sg); analyse(); resize(); rebuild();
+})();
+</script>

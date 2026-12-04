@@ -1,0 +1,295 @@
+<h2>Chỉ chữ mang màu: so các cách tô còn hợp lệ</h2>
+<p class="subtitle">Quy tắc: chữ tạo nên hình. Bỏ hết chữ đi thì chỉ còn một nền phẳng, một màu; màu của tranh chỉ nằm ở màu của chữ. Bản mẫu này chỉ giữ các cách tô theo đúng quy tắc đó, để chọn cách tô cuối cùng, nhất là ở cỡ 8 triệu chữ, nơi bản chữ màu trên nền tối từng bị chê là nhìn xa bị tối. Bấm "Bỏ hết chữ" để tự kiểm: mọi chữ thành dấu cách, và khung tranh phải trống trơn. Cuộn chuột trên tranh để phóng, kéo để di chuyển. Chữ ở đây là chữ mẫu lặp lại.</p>
+
+<style>
+  .zm-wrap { max-width:1180px; }
+  .zm-bar { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; margin-bottom:.8rem; font-size:.85rem; color:var(--text-secondary); }
+  .zm-bar button { font:inherit; color:var(--text-primary); background:var(--bg-secondary); border:1px solid var(--border); border-radius:999px; padding:.3rem .9rem; cursor:pointer; }
+  .zm-bar strong { color:var(--text-primary); }
+  canvas#zm { display:block; width:100%; aspect-ratio:16/10; border-radius:12px; background:#07060b; cursor:grab; touch-action:none; }
+  canvas#zm.drag { cursor:grabbing; }
+  .zm-info { margin-top:.7rem; font-size:.95rem; font-weight:600; }
+  .zm-info span { font-weight:400; color:var(--text-secondary); }
+  .zm-stage { position:relative; }
+  .zm-bar button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .zm-hint { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); background:rgba(10,10,14,.84); color:#fff; font-size:.85rem; font-weight:600; padding:.45rem 1rem; border-radius:999px; white-space:nowrap; pointer-events:none; }
+</style>
+
+<div class="zm-wrap">
+  <div class="zm-bar">
+    <span>Cỡ tranh:</span>
+    <button type="button" data-size="14000">14 nghìn · một ngày thường</button>
+    <button type="button" data-size="128000">128 nghìn · tháng nhiều chữ</button>
+    <button type="button" data-size="856000">856 nghìn · dự án nhiều nhất</button>
+    <button type="button" data-size="8000000" class="on">8 triệu · nấc cao nhất</button>
+  </div>
+  <div class="zm-bar">
+    <button type="button" id="zread">Tới mức đọc được chữ</button>
+    <button type="button" id="zin">Phóng to</button>
+    <button type="button" id="zout">Thu nhỏ</button>
+    <button type="button" id="zfit">Về toàn cảnh</button>
+    <span>Mức phóng: <strong id="zlevel"></strong></span>
+    <span>Cách tô:</span>
+    <button type="button" data-mode="plain">Chữ màu trên nền tối</button>
+    <button type="button" data-mode="glow" class="on">Chữ phát sáng</button>
+    <button type="button" data-mode="fill">Chữ đậm lấp ô</button>
+    <button type="button" data-mode="paper">Chữ mực trên giấy (kiểu B không khối mực)</button>
+    <button type="button" id="notext">Bỏ hết chữ</button>
+  </div>
+  <div class="zm-stage">
+    <canvas id="zm" tabindex="0" aria-label="Tranh ghép chữ, phóng to thu nhỏ được"></canvas>
+    <div class="zm-hint" id="hint"></div>
+  </div>
+  <div class="zm-info" id="info"></div>
+</div>
+
+<script>
+(function () {
+  const CW = .6, CH_H = 1;                                      // một ô rộng 0,6 và cao 1 đơn vị
+  const FONT = 'Menlo,Consolas,"DejaVu Sans Mono",monospace';
+  const SAMPLE = `Mình đã đọc xong cấu trúc dự án. Phần vẽ nằm trong src/render, còn dữ liệu phiên làm việc được đọc từ các tệp JSONL. Lỗi bạn gặp xảy ra khi ảnh có chiều rộng lẻ: phép chia làm tròn xuống nên cột cuối cùng bị bỏ trống. Mình sửa bằng cách tính số cột từ chiều rộng thật rồi mới suy ra kích thước ô. Đã chạy lại bộ kiểm thử, 42 trên 42 đều qua. Tiếp theo mình thêm bước gộp các bản ghi có cùng message.id, vì mỗi bản ghi chỉ chứa một khối nội dung. Bạn có thể phóng to để đọc lại từng câu theo đúng thứ tự thời gian. Lệnh npm test vẫn xanh.`;
+  const TXT = Array.from(SAMPLE.normalize('NFC').replace(/\s+/g, ' ').trim() + ' ');
+  let cols, rows, WW, WH;                                       // lưới ô và kích thước cả bức tranh, theo đơn vị ô
+  function setSize(n) {                                         // lưới vừa khít số chữ, khung 16:10
+    cols = Math.floor(Math.sqrt(n * 1.6 / CW)); rows = Math.floor(n / cols);
+    WW = cols * CW; WH = rows * CH_H;
+  }
+  setSize(8000000);
+  const fmt = n => Math.round(n).toLocaleString('vi-VN');
+
+  const cv = document.getElementById('zm'), g = cv.getContext('2d');
+  let px, s, s0, ox, oy, sMax, rep = 5;                        // rep: chữ đại diện cao ít nhất 5 điểm ảnh CSS
+
+  // Đề bài mẫu, vẽ bằng nét như một hình SVG nên dựng lại được ở mọi độ phân giải (toạ độ 1600 x 1000).
+  function paintScene(c) {
+    const sky = c.createLinearGradient(0, 0, 0, 1000);
+    sky.addColorStop(0, '#070b24'); sky.addColorStop(.42, '#2a1a66');
+    sky.addColorStop(.76, '#8a2f7c'); sky.addColorStop(1, '#f0805a');
+    c.fillStyle = sky; c.fillRect(0, 0, 1600, 1000);
+    let seed = 11;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    c.fillStyle = '#fff';
+    for (let i = 0; i < 110; i++) {
+      const x = rnd() * 1600, y = rnd() * 640, r = 2.5 + rnd() * 4.5;
+      c.globalAlpha = .45 + rnd() * .55;
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'screen';                      // quầng trăng cộng sáng vào trời, không pha thành màu xám
+    const glow = c.createRadialGradient(880, 470, 280, 880, 470, 640);
+    glow.addColorStop(0, 'rgba(255,176,96,.6)'); glow.addColorStop(1, 'rgba(255,176,96,0)');
+    c.fillStyle = glow; c.beginPath(); c.arc(880, 470, 640, 0, 7); c.fill();
+    c.globalCompositeOperation = 'source-over';
+    const moon = c.createRadialGradient(790, 380, 40, 880, 470, 320);
+    moon.addColorStop(0, '#fffdf2'); moon.addColorStop(.72, '#ffe7a0'); moon.addColorStop(1, '#f2b85c');
+    c.fillStyle = moon; c.beginPath(); c.arc(880, 470, 320, 0, 7); c.fill();
+    const hill = c.createLinearGradient(0, 730, 0, 1000);
+    hill.addColorStop(0, '#2a1d5c'); hill.addColorStop(1, '#08060f');
+    c.fillStyle = hill;
+    c.beginPath(); c.moveTo(0, 1000); c.lineTo(0, 850);
+    c.bezierCurveTo(300, 770, 560, 800, 800, 772);
+    c.bezierCurveTo(1040, 744, 1320, 800, 1600, 730);
+    c.lineTo(1600, 1000); c.closePath(); c.fill();
+    c.fillStyle = '#06040c';
+    c.beginPath(); c.ellipse(772, 770, 122, 76, 0, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(806, 690, 86, 132, 0, 0, 7); c.fill();
+    c.beginPath(); c.arc(836, 546, 63, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(782, 524); c.lineTo(790, 450); c.lineTo(832, 496); c.closePath(); c.fill();
+    c.beginPath(); c.moveTo(842, 492); c.lineTo(886, 448); c.lineTo(894, 522); c.closePath(); c.fill();
+    c.strokeStyle = '#06040c'; c.lineWidth = 30; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(676, 806);
+    c.bezierCurveTo(584, 812, 540, 742, 590, 684);
+    c.bezierCurveTo(618, 652, 600, 622, 574, 630); c.stroke();
+  }
+
+  // Màu cho từng khối chữ đang nằm trong khung: dựng đề bài với đúng một điểm ảnh cho mỗi khối.
+  const smp = document.createElement('canvas'), sc = smp.getContext('2d', { willReadFrequently: true });
+  function sample(k, c0, r0, w, h) {
+    smp.width = w; smp.height = h;
+    sc.setTransform(cols / k / 1600, 0, 0, rows / k / 1000, -c0, -r0);
+    paintScene(sc);
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    return sc.getImageData(0, 0, w, h);
+  }
+  const boost = c => Math.round(255 * Math.pow(c / 255, .62));
+  let noText = false;                                           // phép thử quy tắc: mọi chữ thành dấu cách
+  const charAt = (bc, br, k) => noText ? ' ' : TXT[(br * k * cols + bc * k) % TXT.length];
+
+  function resize() {
+    px = window.devicePixelRatio || 1;
+    cv.width = Math.round(cv.clientWidth * px); cv.height = Math.round(cv.clientHeight * px);
+    s0 = Math.min(cv.width / WW, cv.height / WH);              // mức toàn cảnh
+    sMax = 30 * px / CH_H;                                      // phóng tối đa: chữ cao 30 điểm ảnh
+    cached = null;
+    if (!s) fit(); else draw();
+  }
+  function fit() { s = s0; ox = (cv.width - WW * s) / 2; oy = (cv.height - WH * s) / 2; draw(); }
+  function clamp() {
+    const w = WW * s, h = WH * s;
+    ox = w <= cv.width ? (cv.width - w) / 2 : Math.min(0, Math.max(cv.width - w, ox));
+    oy = h <= cv.height ? (cv.height - h) / 2 : Math.min(0, Math.max(cv.height - h, oy));
+  }
+  function zoomAt(x, y, k) {
+    const ns = Math.min(sMax, Math.max(s0, s * k));
+    ox = x - (x - ox) * ns / s; oy = y - (y - oy) * ns / s; s = ns;
+    clamp(); draw();
+  }
+
+  // Một cách vẽ duy nhất cho mọi mức phóng: luôn vẽ bằng chữ, cùng một cách tô.
+  // Khi chữ thật quá nhỏ, mỗi chữ trên màn hình đại diện cho một khối k x k chữ thật và lấy đúng chữ đầu khối.
+  const cache = document.createElement('canvas'), cg = cache.getContext('2d');
+  const hint = document.getElementById('hint');
+  let cached = null, timer = 0, mode = 'glow';
+
+  // Chữ màu trên nền tối: màu của tranh chỉ nằm ở chữ; nền đen phẳng. Đây là bản từng bị chê là nhìn xa bị tối.
+  // Chữ đậm lấp ô: như trên nhưng chữ to hơn và có viền cùng màu, nên nét chữ che nhiều diện tích ô hơn và tranh sáng hơn.
+  function paintText(img, k, bw, bh, c0, r0, w, h, heavy) {
+    const d = img.data;
+    g.font = 'bold ' + (bh * (heavy ? 1.12 : .92)) + 'px ' + FONT;
+    g.lineWidth = bh * .09; g.lineJoin = 'round';
+    let n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const ch = charAt(c0 + x, r0 + y, k);
+      if (ch === ' ') continue;
+      const p = (y * w + x) * 4;
+      g.fillStyle = g.strokeStyle = 'rgb(' + Math.max(boost(d[p]), 30) + ',' + Math.max(boost(d[p + 1]), 28) + ',' + Math.max(boost(d[p + 2]), 54) + ')';
+      const X = ox + (c0 + x + .5) * bw, Y = oy + (r0 + y + .54) * bh;
+      g.fillText(ch, X, Y); if (heavy) g.strokeText(ch, X, Y); n++;
+    }
+    return n;
+  }
+  const paintPlain = (...a) => paintText(...a, false), paintFill = (...a) => paintText(...a, true);
+
+  // Chữ phát sáng: chỉ có chữ màu trên nền tối, rồi phủ thêm quầng sáng lấy từ chính các chữ đó.
+  function paintGlow(img, k, bw, bh, c0, r0, w, h) {
+    const d = img.data;
+    g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);   // nền đen hẳn để quầng sáng không làm xám cả khung
+    g.font = 'bold ' + (bh * .92) + 'px ' + FONT;
+    let n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const ch = charAt(c0 + x, r0 + y, k);
+      if (ch === ' ') continue;
+      const p = (y * w + x) * 4;
+      g.fillStyle = 'rgb(' + Math.max(boost(d[p]), glowFloor[0]) + ',' + Math.max(boost(d[p + 1]), glowFloor[1]) + ',' + Math.max(boost(d[p + 2]), glowFloor[2]) + ')';
+      g.fillText(ch, ox + (c0 + x + .5) * bw, oy + (r0 + y + .54) * bh); n++;
+    }
+    // Quầng sáng: lớp chữ được thu nhỏ một nửa mỗi bước (làm mờ mà không sinh vân), rồi cộng sáng trở lại.
+    let from = cv;
+    for (const t of pyr) {
+      t.width = Math.ceil(from.width / 2); t.height = Math.ceil(from.height / 2);
+      t.getContext('2d').drawImage(from, 0, 0, t.width, t.height); from = t;
+    }
+    g.globalCompositeOperation = 'lighter'; g.imageSmoothingEnabled = true;
+    g.globalAlpha = glowGain[0]; g.drawImage(pyr[1], 0, 0, cv.width, cv.height);
+    g.globalAlpha = glowGain[1]; g.drawImage(pyr[2], 0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    return n;
+  }
+  const pyr = [0, 0, 0].map(() => document.createElement('canvas'));
+  let glowGain = [.9, .7], glowFloor = [16, 15, 30];
+
+  // Chữ mực trên giấy: giấy phẳng một màu, chỉ có chữ mực; chỗ càng tối thì chữ càng to, càng đậm. Không tô khối mực nào.
+  function paintPaper(img, k, bw, bh, c0, r0, w, h) {
+    const d = img.data, PAPER = '#f2eadb', INK = '#16122a', K = 6, lv = [];
+    for (let i = 0; i < K; i++) lv.push([]);
+    g.fillStyle = PAPER; g.fillRect(ox, oy, WW * s, WH * s);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const ch = charAt(c0 + x, r0 + y, k), p = (y * w + x) * 4;
+      if (ch === ' ') continue;
+      const dark = 1 - Math.pow((.2126 * d[p] + .7152 * d[p + 1] + .0722 * d[p + 2]) / 255, .7);
+      lv[Math.min(K - 1, dark * K | 0)].push(ch, c0 + x, r0 + y);
+    }
+    let n = 0;
+    g.fillStyle = g.strokeStyle = INK; g.lineJoin = 'round';
+    for (let i = 0; i < K; i++) {
+      const t = i / (K - 1), b = lv[i];
+      g.font = (t > .3 ? 'bold ' : '') + (bh * (.45 + .75 * t)) + 'px ' + FONT;
+      g.lineWidth = bh * .1 * Math.max(0, t - .5) * 2;          // chỗ tối nhất được viền thêm cho nét dày
+      for (let j = 0; j < b.length; j += 3) {
+        const X = ox + (b[j + 1] + .5) * bw, Y = oy + (b[j + 2] + .54) * bh;
+        g.fillText(b[j], X, Y); if (g.lineWidth) g.strokeText(b[j], X, Y); n++;
+      }
+    }
+    return n;
+  }
+  const PAINT = { plain: paintPlain, glow: paintGlow, fill: paintFill, paper: paintPaper };
+
+  function crisp() {
+    const cellH = CH_H * s, cellW = CW * s, minH = Math.max(5, rep * px);
+    const k = Math.max(1, Math.ceil(minH / cellH)), bw = k * cellW, bh = k * cellH;
+    const c0 = Math.max(0, Math.floor(-ox / bw)), c1 = Math.min(Math.ceil(cols / k), Math.ceil((cv.width - ox) / bw));
+    const r0 = Math.max(0, Math.floor(-oy / bh)), r1 = Math.min(Math.ceil(rows / k), Math.ceil((cv.height - oy) / bh));
+    const w = c1 - c0, h = r1 - r0;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#07060b'; g.fillRect(0, 0, cv.width, cv.height);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const drawn = w > 0 && h > 0 ? PAINT[mode](sample(k, c0, r0, w, h), k, bw, bh, c0, r0, w, h) : 0;
+    cache.width = cv.width; cache.height = cv.height; cg.drawImage(cv, 0, 0);
+    cached = { s, ox, oy };
+
+    const real = Math.min(cols * rows, w * h * k * k);
+    document.getElementById('zlevel').textContent = (s / s0 < 10 ? (s / s0).toFixed(1) : Math.round(s / s0)) + ' lần';
+    const info = document.getElementById('info');
+    info.textContent = k > 1 ? 'Mỗi chữ đang đại diện cho ' + fmt(k * k) + ' chữ' : 'Đang hiện đủ từng chữ';
+    const tail = document.createElement('span');
+    tail.textContent = ' · trong khung có khoảng ' + fmt(real) + ' trên ' + fmt(cols * rows) + ' chữ · đang vẽ ' + fmt(drawn) + ' chữ';
+    info.append(tail);
+    hint.textContent = k > 1
+      ? 'Mỗi chữ đang đại diện cho ' + fmt(k * k) + ' chữ. Phóng thêm khoảng ' + k + ' lần để thấy đủ từng chữ.'
+      : cellH / px < 10 ? 'Đã hiện đủ từng chữ. Phóng thêm chút nữa để đọc thoải mái.' : '';
+    hint.style.display = hint.textContent ? 'block' : 'none';
+  }
+
+  // Trong lúc cuộn và kéo: dùng lại hình vừa vẽ cho mượt, rồi vẽ nét lại khi dừng tay.
+  function draw() {
+    if (!cached) return crisp();
+    const f = s / cached.s;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#07060b'; g.fillRect(0, 0, cv.width, cv.height);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(cache, ox - cached.ox * f, oy - cached.oy * f, cv.width * f, cv.height * f);
+    clearTimeout(timer); timer = setTimeout(crisp, 140);
+  }
+
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = cv.getBoundingClientRect();
+    zoomAt((e.clientX - r.left) * px, (e.clientY - r.top) * px, Math.exp(-e.deltaY * .0025));
+  }, { passive: false });
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); cv.classList.add('drag'); });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    ox += (e.clientX - drag.x) * px; oy += (e.clientY - drag.y) * px;
+    drag = { x: e.clientX, y: e.clientY }; clamp(); draw();
+  });
+  const end = () => { drag = null; cv.classList.remove('drag'); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('dblclick', e => { const r = cv.getBoundingClientRect(); zoomAt((e.clientX - r.left) * px, (e.clientY - r.top) * px, 3); });
+  document.getElementById('zin').addEventListener('click', () => zoomAt(cv.width / 2, cv.height / 2, 3));
+  document.getElementById('zout').addEventListener('click', () => zoomAt(cv.width / 2, cv.height / 2, 1 / 3));
+  document.getElementById('zfit').addEventListener('click', fit);
+  window.__zoomTo = (k, fx = .52, fy = .5) => { zoomAt(cv.width * fx, cv.height * fy, k); clearTimeout(timer); crisp(); };   // chỉ để kiểm thử bản mẫu
+  window.__tune = o => { if (o.rep) rep = o.rep; if (o.glow) glowGain = o.glow; if (o.floor) glowFloor = o.floor; clearTimeout(timer); crisp(); };   // chỉ để kiểm thử bản mẫu
+  // Một bấm là tới mức đọc được: chữ cao 15 điểm ảnh, nhắm vào vùng sáng của tranh khi đang ở toàn cảnh.
+  document.getElementById('zread').addEventListener('click', () => {
+    const far = s < s0 * 1.5;
+    zoomAt(cv.width * (far ? .62 : .5), cv.height * (far ? .34 : .5), 15 * px / (CH_H * s));
+  });
+  document.querySelectorAll('.zm-bar button[data-size]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.zm-bar button[data-size]').forEach(o => o.classList.toggle('on', o === b));
+    setSize(+b.dataset.size); s = 0; clearTimeout(timer); resize();
+  }));
+  document.getElementById('notext').addEventListener('click', e => {
+    noText = !noText; e.target.classList.toggle('on', noText);
+    e.target.textContent = noText ? 'Hiện lại chữ' : 'Bỏ hết chữ';
+    clearTimeout(timer); crisp();
+  });
+  document.querySelectorAll('.zm-bar button[data-mode]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.zm-bar button[data-mode]').forEach(o => o.classList.toggle('on', o === b));
+    mode = b.dataset.mode; clearTimeout(timer); crisp();
+  }));
+  addEventListener('resize', resize);
+  resize();
+})();
+</script>
