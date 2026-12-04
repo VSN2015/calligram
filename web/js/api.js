@@ -1,0 +1,16 @@
+export class ApiError extends Error {
+  constructor(status, code) { super(`${status} ${code}`); this.status = status; this.code = code; }
+}
+
+async function send(path, init) {
+  let res;
+  try { res = await fetch(path, init); } catch { throw new ApiError(0, 'network'); }
+  let body = null;
+  try { body = await res.json(); } catch { /* no JSON body */ }
+  if (!res.ok) throw new ApiError(res.status, body?.error ?? 'http');
+  return body;
+}
+
+export const getJson = (path) => send(path);
+// No Content-Type: the server sniffs the bytes, and the browser sets the Origin header itself.
+export const postImage = (path, file) => send(path, { method: 'POST', body: file });
