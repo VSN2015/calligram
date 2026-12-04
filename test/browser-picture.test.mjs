@@ -129,6 +129,7 @@ test('?q= runs a search on load and reports the count, accents and case ignored'
   assert.match(out, /data-state="ready"/);
   assert.match(out, /data-matches="3"/);
   assert.match(out, /<span id="find-count"[^>]*>3 matches</);
+  assert.match(out, /data-query="sua loi"/);
 });
 
 test('a query with no match says so, and a query of only spaces clears the search', { skip }, async (t) => {
@@ -140,6 +141,7 @@ test('a query with no match says so, and a query of only spaces clears the searc
   assert.ok(none.includes(`>${STRINGS.en['find.none']}<`));
   const blank = await runPage(withQ(url(id), '   '));
   assert.match(blank, /data-state="ready"/);
+  assert.match(blank, /data-query="   "/); // the page did read the query; it just found nothing to search
   assert.match(blank, /data-matches="0"/);
   assert.doesNotMatch(blank, /<span id="find-count"[^>]*>[^<]/);
 });
@@ -150,4 +152,5 @@ test('a regex-looking query is searched literally and does not break the page', 
   const out = await runPage(withQ(url(await create()), '(('));
   assert.match(out, /data-state="ready"/);
   assert.match(out, /data-matches="0"/);
+  assert.ok(out.includes(`>${STRINGS.en['find.none']}<`)); // the search ran and finished; it did not throw
 });

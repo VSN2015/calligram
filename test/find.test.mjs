@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText } from '../web/js/find.js';
+import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, goTo, applyGo } from '../web/js/find.js';
 import { makeT } from '../web/js/strings.js';
 
 test('stepIndex walks forward and back with wrap-around', () => {
@@ -39,4 +39,24 @@ test('countText covers none, one, many and truncated in both languages', () => {
   assert.equal(countText(100000, true, en), 'More than 100,000 matches');
   assert.equal(countText(3, false, vi), '3 chỗ');
   assert.equal(countText(0, false, vi), 'Không có chỗ nào');
+});
+
+test('goTo + applyGo set highlights then centre on the match, keeping the open reply', () => {
+  const calls = [];
+  const fake = { setHighlights: (h) => calls.push(['h', h]), centerOn: (r) => calls.push(['c', r]) };
+  const cells = [[1, 3], [5, 6]];
+  let g = goTo(cells, -1, 1);
+  assert.equal(g.cur, 0);
+  applyGo(fake, [9, 10], g);
+  g = goTo(cells, g.cur, -1);
+  assert.equal(g.cur, 1); // wrapped
+  applyGo(fake, null, g);
+  assert.deepEqual(calls, [
+    ['h', { reply: [9, 10], matches: cells, current: [1, 3] }], ['c', [1, 3]],
+    ['h', { reply: null, matches: cells, current: [5, 6] }], ['c', [5, 6]],
+  ]);
+  const none = goTo([], -1, 1);
+  assert.deepEqual(none, { cur: -1, highlights: null, center: null });
+  applyGo(fake, null, none);
+  assert.equal(calls.length, 4);
 });

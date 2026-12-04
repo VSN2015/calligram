@@ -24,3 +24,16 @@ export function countText(count, truncated, t) {
   if (truncated) return t('find.more');
   return count === 0 ? t('find.none') : count === 1 ? t('find.one') : t('find.count', { n: count });
 }
+
+// One step to the next/previous match: new index, highlights and the range to centre on (null when nothing to go to).
+export function goTo(cells, cur, dir) {
+  const c = stepIndex(cur, cells?.length ?? 0, dir);
+  return c < 0 ? { cur, highlights: null, center: null } : { cur: c, highlights: highlightsFor(cells, c), center: cells[c] };
+}
+
+// Hand a goTo result to the renderer; the open reply keeps its (lowest priority) highlight.
+export function applyGo(renderer, reply, g) {
+  if (!g.center) return;
+  renderer.setHighlights({ reply, ...g.highlights });
+  renderer.centerOn(g.center);
+}

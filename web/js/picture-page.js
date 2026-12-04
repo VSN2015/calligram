@@ -6,7 +6,7 @@ import { createSampler } from './sampler.js';
 import { createRenderer } from './renderer.js';
 import { sharpnessInfo, rightColumnFor } from './sharpness.js';
 import { buildSearchIndex, findMatches, toCellRanges } from './search.js';
-import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, DEBOUNCE_MS } from './find.js';
+import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, goTo, applyGo, DEBOUNCE_MS } from './find.js';
 import { replyView, keyAtPoint, hintText, DEFAULT_STYLE } from './reply.js';
 
 const locale = pickLocale(navigator.languages);
@@ -156,40 +156,46 @@ async function main() {
     ArrowLeft: () => renderer.panBy(PAN, 0), ArrowRight: () => renderer.panBy(-PAN, 0), ArrowUp: () => renderer.panBy(0, PAN), ArrowDown: () => renderer.panBy(0, -PAN),
   };
   canvas.addEventListener('keydown', (e) => { const f = KEYS[e.key]; if (f && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); f(); } });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected) select(null); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && selected && e.target !== $('query')) select(null); });
 
   // Search: the index folds lazily on the first query; older results are dropped
   const si = buildSearchIndex(index);
   const input = $('query'), prev = $('find-prev'), next = $('find-next');
-  let seq = 0, timer = null;
+  let seq = 0, timer = null, folded = false;
   const show = (msg, n) => { $('find-count').textContent = msg; document.body.dataset.matches = String(n); prev.disabled = next.disabled = n === 0; };
-  const go = (dir) => {
-    cur = stepIndex(cur, cells?.length ?? 0, dir);
-    if (cur < 0) return;
-    paint();
-    renderer.centerOn(cells[cur]);
-  };
-  const search = (q) => {
+  const go = (dir) => { const g = goTo(cells, cur, dir); cur = g.cur; applyGo(renderer, replyCells, g); };
+  // Resolves when this query's results are shown (or dropped as stale).
+  // shortcut: the first search still blocks ~2 s at 10M; the follow-up moves the fold to a Web Worker (R6).
+  const search = (q) => new Promise((done) => {
     const mine = ++seq;
-    if (isBlank(q)) { cells = null; cur = -1; paint(); return show('', 0); }
-    $('find-count').textContent = t('find.searching');
-    setTimeout(() => { // yield so "searching" paints before the slow first fold
-      if (mine !== seq) return;
+    if (isBlank(q)) { cells = null; cur = -1; paint(); show('', 0); return done(); }
+    if (!folded) $('find-count').textContent = t('find.searching'); // only the slow first fold; later searches would just chatter in the live region
+    const run = () => {
+      if (mine !== seq) return done();
       const r = findMatches(si, q);
+      folded = true;
       cells = toCellRanges(layout, r.ranges);
       cur = -1;
       paint();
       show(countText(r.ranges.length, r.truncated, t), r.ranges.length);
-    }, 0);
-  };
-  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => search(input.value), DEBOUNCE_MS); });
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? -1 : 1); } });
+      done();
+    };
+    if (folded) run(); else requestAnimationFrame(() => setTimeout(run, 0)); // yield past a frame so "Searching…" paints before the fold
+  });
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { timer = null; search(input.value); }, DEBOUNCE_MS); });
+  input.addEventListener('keydown', async (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const dir = e.shiftKey ? -1 : 1;
+    if (timer !== null) { clearTimeout(timer); timer = null; await search(input.value); } // Enter during the debounce: search now, then walk the new results
+    go(dir);
+  });
   next.addEventListener('click', () => go(1));
   prev.addEventListener('click', () => go(-1));
   input.disabled = false;
   show('', 0);
   const q0 = queryFromSearch(location.search);
-  if (q0) { input.value = q0; search(q0); }
+  if (q0) { input.value = q0; document.body.dataset.query = q0; search(q0); }
 
   $('stage').hidden = false;
   select(null);
