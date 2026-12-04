@@ -475,6 +475,7 @@ Người dùng đã xem bản mẫu `docs/superpowers/specs/2026-12-03-calligram
 - **Chữ tạo nên hình:** với mỗi kiểu và mỗi cách tô, vẽ lại tranh với mọi ký tự thay bằng dấu cách. Mọi điểm ảnh của kết quả phải cùng một màu nền, ở toàn cảnh, ở mức phóng gần, và ở ảnh thu nhỏ.
 
 - **Phép thử 2, phần bản mẫu (2026-12-05):** Chrome đạt, đo trên bản mẫu chỉ chữ mang màu, khung 2360x1476: 856 nghìn chữ vẽ toàn cảnh 132 ms (chữ phát sáng) và 199 ms (chữ mực trên giấy); 8 triệu chữ 133 ms và 203 ms; kéo 16 ms mỗi khung. Safari và Firefox chưa kiểm, người dùng chọn bỏ qua lúc này. Bộ nhớ ở 8 triệu chữ không đo được trên bản mẫu vì bản mẫu lặp một đoạn chữ ngắn; đo lại bằng bộ vẽ thật ở kế hoạch 2, việc 19. Vẽ SVG lên canvas rồi đọc điểm ảnh thuộc bước 3; mở file HTML đã xuất chứa 10 triệu ký tự thuộc bước 5.
+- **Phép thử 2, phần bộ vẽ thật (2026-12-05):** Chrome không giao diện trên máy phát triển, dữ liệu giả, trang tranh thật, khung 1400x800: 869 nghìn chữ lên trạng thái sẵn sàng sau 325 ms, vẽ rõ lần đầu 44 đến 79 ms (ba cách tô), tìm lần đầu 73 ms; 8 triệu chữ sẵn sàng sau 568 ms, vẽ rõ 63 đến 105 ms, dựng chỉ mục 173 ms, tìm lần đầu 831 ms, bộ nhớ JS 612 MB; 10 triệu chữ sẵn sàng sau 629 ms, vẽ rõ 47 đến 85 ms, dựng chỉ mục 206 ms, tìm lần đầu 1,0 s, bộ nhớ JS 695 MB; kéo dưới 2 ms mỗi khung ở mọi cỡ, dữ liệu 10 triệu chữ nặng 13,7 MB và trả về sau 179 ms, 10.000.001 chữ trả 413. Đều trong ngưỡng; Firefox và Safari chưa đo (phần B, người dùng chạy).
 
 Ba cách tô được so bằng mắt với bản mẫu `docs/superpowers/specs/2026-12-04-calligram-mockup-text-only.html`.
 
