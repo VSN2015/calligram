@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { calligramHome, claudeConfigDir, logsDir, projectPaths, foldersDir, bindingPath, transcriptDir, isSafeName, splitTranscriptPath } from '../lib/paths.mjs';
+import { calligramHome, claudeConfigDir, logsDir, projectPaths, foldersDir, bindingPath, transcriptDir, tokenPath, workerJsonPath, workerLockPath, isSafeName, splitTranscriptPath } from '../lib/paths.mjs';
 
 const boom = () => { throw new Error('homedir must not be called'); };
 
@@ -16,6 +16,11 @@ test('CLAUDE_CONFIG_DIR overrides ~/.claude', () => {
   assert.equal(claudeConfigDir({ CLAUDE_CONFIG_DIR: '/c' }, boom), path.resolve('/c'));
   assert.equal(claudeConfigDir({}, () => '/h'), path.join('/h', '.claude'));
 });
+test('token and worker paths sit directly under the home', () => {
+  assert.equal(tokenPath('/h'), path.join('/h', 'token'));
+  assert.equal(workerJsonPath('/h'), path.join('/h', 'worker.json'));
+  assert.equal(workerLockPath('/h'), path.join('/h', 'worker.lock'));
+});
 test('project, binding, log and transcript paths lay out the tree', () => {
   const p = projectPaths('/h', 'app-0123456789');
   const dir = path.join('/h', 'projects', 'app-0123456789');
@@ -23,7 +28,8 @@ test('project, binding, log and transcript paths lay out the tree', () => {
     removed: path.join(dir, 'removed.json'), health: path.join(dir, 'health.json'),
     state: path.join(dir, 'state'), cursors: path.join(dir, 'state', 'cursors.json'),
     notice: path.join(dir, 'state', 'notice.json'), healthWarned: path.join(dir, 'state', 'health-warned.json'),
-    lock: path.join(dir, 'state', 'sweep.lock') });
+    lock: path.join(dir, 'state', 'sweep.lock'),
+    pictures: path.join(dir, 'pictures'), subjects: path.join(dir, 'subjects') });
   assert.equal(logsDir('/h'), path.join('/h', 'logs'));
   assert.equal(foldersDir('/h'), path.join('/h', 'folders'));
   assert.equal(bindingPath('/h', '-a-b'), path.join('/h', 'folders', '-a-b.json'));

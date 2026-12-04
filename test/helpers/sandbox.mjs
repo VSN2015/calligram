@@ -14,7 +14,7 @@ export function makeSandbox() {
   const claude = join(root, 'claude');
   return {
     root, home, claude, cwd, userHome,
-    env: { CALLIGRAM_HOME: home, CLAUDE_CONFIG_DIR: claude },
+    env: { CALLIGRAM_HOME: home, CLAUDE_CONFIG_DIR: claude, CALLIGRAM_NO_WORKER: '1' },
     homedir: () => userHome,
     cleanup: () => rmSync(root, { recursive: true, force: true }),
   };
