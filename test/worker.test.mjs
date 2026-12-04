@@ -1,0 +1,132 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync, existsSync, readFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { makeSandbox, readLogs } from './helpers/sandbox.mjs';
+import { startWorker, readWorkerInfo, pingWorker, workerLooksAlive, DEFAULT_PORT } from '../lib/worker.mjs';
+import { readToken } from '../lib/token.mjs';
+import { workerJsonPath } from '../lib/paths.mjs';
+
+async function setup(t) {
+  const sb = makeSandbox();
+  const dir = mkdtempSync(join(tmpdir(), 'calligram-code-'));
+  const codeFile = join(dir, 'code.mjs');
+  writeFileSync(codeFile, '');
+  const started = [];
+  t.after(async () => { for (const w of started) await w.stop(); sb.cleanup(); rmSync(dir, { recursive: true, force: true }); });
+  const start = async (extra = {}) => {
+    const w = await startWorker({ home: sb.home, env: sb.env, version: '1.0.0', codeFile, port: 0, tz: 'UTC', homedir: sb.homedir, ...extra });
+    if (w.ok) started.push(w);
+    return w;
+  };
+  return { sb, codeFile, start };
+}
+
+test('startWorker listens on loopback, writes worker.json and answers an authorised ping', async (t) => {
+  const { sb, start } = await setup(t);
+  const w = await start();
+  assert.equal(w.ok, true);
+  const info = readWorkerInfo(sb.home);
+  assert.deepEqual([info.pid, info.port, info.version], [process.pid, w.port, '1.0.0']);
+  assert.equal(typeof info.startedAt, 'string');
+  assert.deepEqual(await pingWorker({ port: w.port, token: readToken(sb.home) }), { pid: process.pid, version: '1.0.0' });
+  assert.equal(await pingWorker({ port: w.port, token: 'f'.repeat(64) }), null);
+  assert.equal(workerLooksAlive(sb.home, '1.0.0'), true);
+  assert.equal(workerLooksAlive(sb.home, '2.0.0'), false);
+  assert.equal(DEFAULT_PORT, 47615);
+  if (process.platform !== 'win32') assert.match(readLogs(sb), /worker_started/);
+});
+
+test('readWorkerInfo returns null for missing or corrupt files', async (t) => {
+  const { sb } = await setup(t);
+  assert.equal(readWorkerInfo(sb.home), null);
+  mkdirSync(sb.home, { recursive: true });
+  writeFileSync(workerJsonPath(sb.home), '{nope');
+  assert.equal(readWorkerInfo(sb.home), null);
+  writeFileSync(workerJsonPath(sb.home), JSON.stringify({ pid: 'x' }));
+  assert.equal(readWorkerInfo(sb.home), null);
+  assert.equal(workerLooksAlive(sb.home, '1.0.0'), false);
+});
+
+test('a second start in the same home is refused, also when two start at once', async (t) => {
+  const { start } = await setup(t);
+  const r = await Promise.all([start(), start()]);
+  assert.deepEqual(r.map((x) => x.ok).sort(), [false, true]);
+  assert.equal(r.find((x) => !x.ok).reason, 'already_running');
+});
+
+test('a stale worker.json (dead pid) is replaced and nobody is signalled', async (t) => {
+  const { sb, start } = await setup(t);
+  const child = spawn(process.execPath, ['-e', '0']);
+  await new Promise((r) => child.on('exit', r));
+  mkdirSync(sb.home, { recursive: true });
+  writeFileSync(workerJsonPath(sb.home), JSON.stringify({ pid: child.pid, port: 1, version: '0.0.1', startedAt: 'x' }));
+  const w = await start();
+  assert.equal(w.ok, true);
+  assert.equal(readWorkerInfo(sb.home).pid, process.pid);
+});
+
+test('worker.json naming a live foreign process that does not answer is replaced and that process is NOT killed', async (t) => {
+  const { sb, start } = await setup(t);
+  const child = spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'ignore' });
+  t.after(() => child.kill('SIGKILL'));
+  const free = await new Promise((res) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+  mkdirSync(sb.home, { recursive: true });
+  writeFileSync(workerJsonPath(sb.home), JSON.stringify({ pid: child.pid, port: free, version: '0.0.1', startedAt: 'x' }));
+  const w = await start();
+  assert.equal(w.ok, true);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.equal(child.exitCode, null);
+  assert.equal(child.signalCode, null);
+  assert.doesNotThrow(() => process.kill(child.pid, 0));
+  assert.equal(readWorkerInfo(sb.home).pid, process.pid);
+});
+
+test('a busy default port moves to the next one', async (t) => {
+  const { start } = await setup(t);
+  const blocker = net.createServer();
+  await new Promise((r) => blocker.listen(0, '127.0.0.1', r));
+  t.after(() => blocker.close());
+  const p = blocker.address().port;
+  const w = await start({ port: p });
+  assert.equal(w.ok, true);
+  assert.ok(w.port > p);
+});
+
+test('unsafe home is reported, not thrown', async (t) => {
+  const { sb, start } = await setup(t);
+  writeFileSync(sb.home, 'a file, not a directory');
+  const w = await start();
+  assert.deepEqual(w, { ok: false, reason: 'unsafe_home' });
+});
+
+test('it stops by itself when its code file disappears and removes only its own worker.json', async (t) => {
+  const { sb, codeFile, start } = await setup(t);
+  const w = await start({ codeCheckMs: 20 });
+  rmSync(codeFile);
+  let timer;
+  const winner = await Promise.race([w.stopped.then(() => 'stopped'), new Promise((r) => { timer = setTimeout(() => r('timeout'), 3000); })]);
+  clearTimeout(timer);
+  assert.equal(winner, 'stopped');
+  assert.equal(existsSync(workerJsonPath(sb.home)), false);
+  assert.match(readLogs(sb), /worker_stopped[^\n]*code_removed|code_removed[^\n]*worker_stopped/);
+});
+
+test('stop() leaves a worker.json that belongs to another pid alone', async (t) => {
+  const { sb, start } = await setup(t);
+  const w = await start();
+  const info = readWorkerInfo(sb.home);
+  writeFileSync(workerJsonPath(sb.home), JSON.stringify({ ...info, pid: process.pid + 1 }));
+  await w.stop();
+  assert.equal(readWorkerInfo(sb.home).pid, process.pid + 1);
+});
+
+test('worker modules never import the collector or any network client', () => {
+  for (const f of ['lib/worker.mjs', 'lib/server.mjs', 'lib/routes.mjs', 'lib/guard.mjs', 'lib/pictures.mjs', 'lib/corpus.mjs', 'lib/diagnose.mjs', 'lib/images.mjs'].filter((f) => existsSync(new URL(`../${f}`, import.meta.url)))) {
+    const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /sweep\.mjs|node:https|node:tls|node:dns|node:dgram|\bfetch\(/, f);
+  }
+});
