@@ -384,12 +384,42 @@ test('a new triggering file in an existing project: replies from before now() ar
   assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.uuid), ['u1', 'u11']);
   assert.equal(loadCursors(projectPaths(sb.home, slug(sb)))[`${FOLDER}/s2.jsonl`].since, ts(10));
 });
-test('sessionStart on a known file skips replies written since its stored offset that predate now()', async (t) => {
+const markPath = (sb, name) => path.join(projectPaths(sb.home, slug(sb)).state, 'start', `${name}.jsonl.json`);
+const writeMark = (sb, name, since) => { mkdirSync(path.dirname(markPath(sb, name)), { recursive: true }); writeFileSync(markPath(sb, name), JSON.stringify({ v: 1, since })); };
+test('a start mark newer than unread replies skips them even though the session-start sweep never ran', async (t) => {
   const sb = T(t);
   const f = writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]);
   await run(sb, { transcriptPath: f });
   appendTranscript(f, [JSON.stringify(rec(2, 'while off'))], { finalNewline: true });
-  const r = await run(sb, { transcriptPath: f, sessionStart: true, now: () => new Date(ts(10)) });
+  writeMark(sb, 's1', ts(10));
+  const r = await run(sb, { transcriptPath: f, now: () => new Date(ts(12)) });
   assert.deepEqual(pick(r.stats, ['written', 'beforeEnable']), { written: 0, beforeEnable: 1 });
-  assert.deepEqual(readArchive(sb, slug(sb)).records.map((x) => x.uuid), ['u1']);
+  assert.equal(loadCursors(projectPaths(sb.home, slug(sb)))[`${FOLDER}/s1.jsonl`].since, ts(10));
+});
+test('a mark written before the transcript exists does not cost turn 1 of the new session', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]);
+  await run(sb, { transcriptPath: tp(sb, 's1') });
+  writeMark(sb, 's2', ts(10));
+  await run(sb, { transcriptPath: tp(sb, 's2') }); // no such file yet
+  const f = writeTranscript(sb, FOLDER, 's2', [rec(11, 'turn 1')]);
+  const r = await run(sb, { transcriptPath: f, now: () => new Date(ts(12)) });
+  assert.deepEqual(pick(r.stats, ['written', 'beforeEnable']), { written: 1, beforeEnable: 0 });
+});
+test('a read error keeps the since of the triggering file', async (t) => {
+  const sb = T(t);
+  const f = writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]);
+  await run(sb, { transcriptPath: f });
+  writeMark(sb, 's1', ts(10));
+  chmodSync(f, 0o000);
+  try { await run(sb, { transcriptPath: f, now: () => new Date(ts(12)) }); } finally { chmodSync(f, 0o600); }
+  assert.equal(loadCursors(projectPaths(sb.home, slug(sb)))[`${FOLDER}/s1.jsonl`].since, ts(10));
+});
+test('cursor entries of untriggered files that no longer exist are dropped', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]); writeTranscript(sb, FOLDER, 's2', [rec(2, 'two')]);
+  await run(sb, { transcriptPath: tp(sb, 's1') });
+  rmSync(tp(sb, 's2'));
+  await run(sb, { transcriptPath: tp(sb, 's1') });
+  assert.equal(`${FOLDER}/s2.jsonl` in loadCursors(projectPaths(sb.home, slug(sb))), false);
 });
