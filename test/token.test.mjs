@@ -32,5 +32,5 @@ test('readToken returns null when there is no file', (t) => {
 });
 test('tokenEquals is true only for equal strings and never throws', () => {
   assert.equal(tokenEquals('ab', 'ab'), true);
-  for (const [a, b] of [['ab', 'abc'], ['ab', undefined], [null, 'ab'], [1, 1], ['', '']]) assert.equal(tokenEquals(a, b), false);
+  for (const [a, b] of [['ab', 'abc'], ['ab', undefined], [null, 'ab'], [1, 1], ['', ''], ['é', 'a']]) assert.equal(tokenEquals(a, b), false);
 });
