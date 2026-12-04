@@ -3,10 +3,10 @@ import { ensureToken } from '../../lib/token.mjs';
 import { createServer, listenLocal } from '../../lib/server.mjs';
 import { mkdirSync } from 'node:fs';
 
-export async function startTestServer(sb, { webDir, token } = {}) {
+export async function startTestServer(sb, { webDir, token, maxChars } = {}) {
   mkdirSync(sb.home, { recursive: true });
   token ??= ensureToken(sb.home);
-  const server = createServer({ home: sb.home, token, version: '9.9.9', webDir, tz: 'UTC', userHome: sb.userHome, homedir: sb.homedir });
+  const server = createServer({ home: sb.home, token, version: '9.9.9', webDir, tz: 'UTC', userHome: sb.userHome, homedir: sb.homedir, maxChars });
   const port = await listenLocal(server, 0);
   const req = ({ method = 'GET', path = '/', headers = {}, body, auth = true } = {}) => new Promise((resolve, reject) => {
     const h = { host: `127.0.0.1:${port}`, ...(auth ? { 'x-calligram-token': token } : {}), ...(method === 'POST' ? { origin: `http://127.0.0.1:${port}` } : {}) };

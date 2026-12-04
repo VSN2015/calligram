@@ -27,3 +27,30 @@ export function makePng(w, h) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 }
 export const PNG_1PX = makePng(1, 1);
+
+// Writes replies/<day>.jsonl in the archive format; bare strings become blocks with generated ids and rising times.
+export function writeReplies(sb, slug, day, items) {
+  const p = projectPaths(sb.home, slug);
+  mkdirSync(p.replies, { recursive: true });
+  const base = Date.parse(`${day}T07:00:00.000Z`);
+  const lines = items.map((it, i) => {
+    const o = typeof it === 'string' ? { text: it } : it;
+    return JSON.stringify({
+      v: 1, uuid: o.uuid ?? `u-${day}-${i}`, msg: o.msg === undefined ? `m-${day}-${i}` : o.msg,
+      session: o.session ?? 's1', ts: o.ts ?? new Date(base + i * 60000).toISOString(), text: o.text,
+    });
+  });
+  writeFileSync(join(p.replies, `${day}.jsonl`), lines.join('\n') + '\n');
+}
+
+// Plausible Vietnamese filler for large measurements, split evenly over consecutive days from 2026-01-01.
+export function writeFakeBulk(sb, slug, { chars, days }) {
+  const para = 'Tôi đã sửa lỗi trong hàm đọc tệp và chạy lại các bài kiểm tra, mọi thứ đều qua. ';
+  const per = Math.ceil(chars / days);
+  for (let d = 0; d < days; d++) {
+    const day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
+    const left = Math.min(per, chars - d * per);
+    if (left <= 0) break;
+    writeReplies(sb, slug, day, [{ text: para.repeat(Math.ceil(left / para.length)).slice(0, left), session: `bulk-${d}` }]);
+  }
+}
