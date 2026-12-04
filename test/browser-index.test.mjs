@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { startTestServer } from './helpers/server.mjs';
 import { writeProject, writeReplies, PNG_1PX } from './helpers/fakeproject.mjs';
@@ -23,7 +24,7 @@ test('the style radios are the default (no value) followed by exactly STYLES, an
   const values = (name) => [...html.matchAll(new RegExp(`<input\\b[^>]*type="radio"[^>]*name="${name}"[^>]*>`, 'g'))].map((m) => /value="([^"]*)"/.exec(m[0])?.[1]);
   assert.deepEqual(values('style'), ['', ...STYLES]);
   assert.deepEqual(values('range'), ['day', 'week', 'month', 'all']);
-  for (const k of ['start.empty', 'warn.notSaving', 'err.big', 'err.type', 'err.range', 'err.generic', 'range.day', 'range.week', 'range.month', 'range.all'])
+  for (const k of ['start.empty', 'warn.notSaving', 'err.big', 'err.type', 'err.range', 'err.generic', 'err.auth', 'err.empty', 'warn.degraded', 'range.day', 'range.week', 'range.month', 'range.all'])
     assert.ok(STRINGS.en[k] && STRINGS.vi[k], k);
 });
 
@@ -65,4 +66,32 @@ test('with no project at all the page explains how to start', { skip }, async (t
   const out = await page();
   assert.match(out, /data-state="ready"/);
   assert.ok(out.includes(STRINGS.en['start.empty']));
+});
+
+test('a project whose project.json is unreadable still shows the not-saving warning', { skip }, async (t) => {
+  const { sb, page } = await up(t);
+  const p = writeProject(sb.home, 'broken', { name: 'Broken' });
+  writeFileSync(p.projectJson, '{ not json');
+  const out = await page('&p=broken');
+  assert.match(out, /data-state="ready"/);
+  assert.match(out, /Calligram is not saving this project's text/);
+  assert.match(out, /project_unreadable/);
+});
+
+test('when the API refuses the page (401) it says to open Calligram again', { skip }, async (t) => {
+  const web = new URL('../web/', import.meta.url);
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x').pathname;
+    if (u.startsWith('/api/')) return res.writeHead(401, { 'content-type': 'application/json' }).end('{"error":"unauthorized"}');
+    const file = u === '/' ? 'index.html' : u.replace('/app/', '');
+    const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : 'text/html';
+    let body;
+    try { body = readFileSync(new URL(file, web)); } catch { return res.writeHead(404).end(); }
+    res.writeHead(200, { 'content-type': type }).end(body);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  t.after(() => { srv.closeAllConnections(); srv.close(); });
+  const out = await runPage(`http://127.0.0.1:${srv.address().port}/`);
+  assert.match(out, /data-state="error:unauthorized"/);
+  assert.ok(out.includes(STRINGS.en['err.auth']));
 });

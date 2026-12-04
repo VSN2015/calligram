@@ -14,3 +14,6 @@ async function send(path, init) {
 export const getJson = (path) => send(path);
 // No Content-Type: the server sniffs the bytes, and the browser sets the Origin header itself.
 export const postImage = (path, file) => send(path, { method: 'POST', body: file });
+
+// Must equal MAX_UPLOAD_BYTES in lib/images.mjs (a test checks); lets the page refuse before streaming a huge file.
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;

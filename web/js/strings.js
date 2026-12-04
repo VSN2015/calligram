@@ -31,6 +31,9 @@ export const STRINGS = {
     'err.type': 'That file type is not supported. Use PNG, JPEG, WebP or GIF.',
     'err.range': 'That time range is not valid. Pick the range and the day again.',
     'err.generic': 'Something went wrong. Please try again.',
+    'err.auth': 'Open Calligram again from Claude Code.',
+    'err.empty': 'That file is empty. Choose an image.',
+    'warn.degraded': 'degraded',
     'sharpness.missing': '{n} more characters to sharpness {level}',
   },
   vi: {
@@ -63,6 +66,9 @@ export const STRINGS = {
     'err.type': 'Không hỗ trợ định dạng này. Dùng PNG, JPEG, WebP hoặc GIF.',
     'err.range': 'Khoảng thời gian không hợp lệ. Hãy chọn lại khoảng và ngày.',
     'err.generic': 'Đã có lỗi. Hãy thử lại.',
+    'err.auth': 'Hãy mở lại Calligram từ Claude Code.',
+    'err.empty': 'Tệp trống. Hãy chọn một ảnh.',
+    'warn.degraded': 'bị suy giảm',
     'sharpness.missing': 'còn {n} chữ nữa tới độ nét {level}',
   },
 };
