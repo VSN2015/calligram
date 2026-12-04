@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statSync, writeFileSync, readFileSync } from 'node:fs';
+import { statSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { ensureDir } from '../lib/fsutil.mjs';
 import { tokenPath } from '../lib/paths.mjs';
@@ -33,4 +34,16 @@ test('readToken returns null when there is no file', (t) => {
 test('tokenEquals is true only for equal strings and never throws', () => {
   assert.equal(tokenEquals('ab', 'ab'), true);
   for (const [a, b] of [['ab', 'abc'], ['ab', undefined], [null, 'ab'], [1, 1], ['', ''], ['é', 'a']]) assert.equal(tokenEquals(a, b), false);
+});
+test('concurrent first runs agree on one token (first writer wins) and leave no temp file', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); ensureDir(sb.home);
+  const code = `import(${JSON.stringify(new URL('../lib/token.mjs', import.meta.url).href)}).then((m) => process.stdout.write(m.ensureToken(process.argv[1])))`;
+  const run = () => new Promise((resolve) => {
+    const c = spawn(process.execPath, ['-e', code, sb.home]); let out = '';
+    c.stdout.on('data', (d) => { out += d; }); c.on('close', () => resolve(out));
+  });
+  const got = await Promise.all(Array.from({ length: 12 }, run));
+  assert.equal(new Set(got).size, 1);
+  assert.equal(got[0], readFileSync(tokenPath(sb.home), 'utf8'));
+  assert.deepEqual(readdirSync(sb.home).filter((f) => f.includes('tmp')), []);
 });

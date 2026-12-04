@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import http from 'node:http';
+import { createHmac } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeSandbox } from './helpers/sandbox.mjs';
@@ -39,36 +41,86 @@ test('POST from another origin or without one is refused; OPTIONS is 405 and not
   const ok = await s.req({ path: '/api/ping' });
   for (const r of [o, ok]) assert.ok(!Object.keys(r.headers).some((h) => h.startsWith('access-control-')));
 });
-test('?k= trades a valid token for an HttpOnly cookie and redirects without the token', async (t) => {
+const login = async (s) => {
+  const { code } = (await s.req({ method: 'POST', path: '/api/login-code', headers: { origin: undefined } })).json();
+  return { code, r: await s.req({ path: `/picture?p=a&i=b&c=${code}`, auth: false }) };
+};
+test('POST /api/login-code (master token, no Origin) gives a code that trades once for a session cookie and a redirect without it', async (t) => {
   const s = await up(t);
-  const r = await s.req({ path: `/picture?p=a&i=b&k=${s.token}`, auth: false });
+  const { code, r } = await login(s);
+  assert.match(code, /^[0-9a-f]{32,}$/);
   assert.equal(r.status, 302); assert.equal(r.headers.location, '/picture?p=a&i=b');
-  assert.match(r.headers['set-cookie'][0], /HttpOnly; SameSite=Strict/);
+  assert.match(r.headers['set-cookie'][0], /^calligram_token=[0-9a-f]{64}; HttpOnly; SameSite=Strict; Path=\/$/);
   const cookie = r.headers['set-cookie'][0].split(';')[0];
   assert.equal((await s.req({ path: '/api/ping', auth: false, headers: { cookie } })).status, 200);
-  const bad = await s.req({ path: `/?k=${'0'.repeat(64)}`, auth: false });
+  const again = await s.req({ path: `/?c=${code}`, auth: false });
+  assert.equal(again.status, 401); assert.equal(again.headers['set-cookie'], undefined); assert.equal(again.headers.location, undefined);
+  const bad = await s.req({ path: '/?c=nope', auth: false, headers: { cookie } });
   assert.equal(bad.status, 401); assert.equal(bad.headers['set-cookie'], undefined);
-  const only = await s.req({ path: `/?k=${s.token}`, auth: false });
-  assert.equal(only.headers.location, '/');
-  const stale = await s.req({ path: `/?k=${s.token}`, auth: false, headers: { cookie: 'calligram_token=stale' } });
-  assert.equal(stale.status, 302);
+  const only = await login(s);
+  assert.equal((await s.req({ path: `/?c=${(await s.req({ method: 'POST', path: '/api/login-code', headers: { origin: undefined } })).json().code}`, auth: false, headers: { cookie: 'calligram_token=stale' } })).status, 302);
+  assert.equal(only.r.status, 302);
+});
+test('the master token never appears in Set-Cookie, Location or any body, and is not a cookie or ?k= credential', async (t) => {
+  const s = await up(t);
+  const { r } = await login(s);
+  const seen = [JSON.stringify(r.headers), r.text];
+  const cookie = r.headers['set-cookie'][0].split(';')[0];
+  assert.notEqual(cookie.split('=')[1], s.token);
+  for (const x of [await s.req({ path: '/api/ping', headers: { cookie } }), await s.req({ path: `/api/ping?n=${'a'.repeat(32)}`, auth: false })]) seen.push(JSON.stringify(x.headers), x.text);
+  for (const x of seen) assert.ok(!x.includes(s.token));
+  assert.equal((await s.req({ path: '/api/ping', auth: false, headers: { cookie: `calligram_token=${s.token}` } })).status, 401);
+  const k = await s.req({ path: `/?k=${s.token}`, auth: false });
+  assert.equal(k.status, 401); assert.equal(k.headers['set-cookie'], undefined);
+});
+test('a login code expires after 60 seconds', async (t) => {
+  const sb = makeSandbox(); let now = 1_000_000;
+  const server = createServer({ home: sb.home, token: 'a'.repeat(64), version: '1', now: () => now });
+  const port = await listenLocal(server, 0);
+  t.after(() => { server.closeAllConnections(); server.close(); sb.cleanup(); });
+  const call = (method, path, headers = {}) => new Promise((resolve, reject) => {
+    const r = http.request({ host: '127.0.0.1', port, method, path, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+      let b = ''; res.on('data', (c) => { b += c; }); res.on('end', () => resolve({ status: res.statusCode, body: b }));
+    }); r.on('error', reject); r.end();
+  });
+  const mint = async () => JSON.parse((await call('POST', '/api/login-code', { 'x-calligram-token': 'a'.repeat(64) })).body).code;
+  const fresh = await mint(); now += 59_000;
+  assert.equal((await call('GET', `/?c=${fresh}`)).status, 302);
+  const stale = await mint(); now += 60_001;
+  assert.equal((await call('GET', `/?c=${stale}`)).status, 401);
+});
+test('GET /api/ping?n= answers a challenge with an HMAC of the nonce under the master token, without any credential', async (t) => {
+  const s = await up(t);
+  const n = '0123456789abcdef'.repeat(2);
+  const r = await s.req({ path: `/api/ping?n=${n}`, auth: false });
+  assert.equal(r.status, 200);
+  const j = r.json();
+  assert.equal(j.pid, process.pid); assert.equal(j.version, '9.9.9');
+  assert.equal(j.mac, createHmac('sha256', s.token).update(n).digest('hex'));
+  assert.equal((await s.req({ path: '/api/ping?n=zz', auth: false })).status, 401);
+  assert.equal((await s.req({ path: '/api/ping', auth: false })).status, 401);
+});
+test('login-code is refused with a browser Origin from elsewhere and without the master token', async (t) => {
+  const s = await up(t);
+  assert.equal((await s.req({ method: 'POST', path: '/api/login-code', headers: { origin: undefined }, auth: false })).status, 403);
+  assert.equal((await s.req({ method: 'POST', path: '/api/login-code', headers: { origin: 'http://evil.example' } })).status, 403);
 });
 test('malformed targets are 400 and never accepted as a k login', async (t) => {
   const s = await up(t);
-  for (const p of [`/\\evil.example/?k=${s.token}`, `//evil.example/?k=${s.token}`]) {
+  for (const p of [`/\\evil.example/?c=x`, `//evil.example/?c=x`]) {
     const r = await s.req({ path: p, auth: false });
     assert.ok(r.status === 400 || r.status === 401, p);
     assert.equal(r.headers['set-cookie'], undefined, p);
     assert.equal(r.headers.location, undefined, p);
   }
-  for (const p of [`/\\localhost/?k=${s.token}`, '/\\LOCALHOST:80/app/js/a.js', '/\\@localhost/picture']) {
-    const r = await s.req({ path: p, auth: !p.includes('k=') });
+  for (const p of [`/\\localhost/?c=x`, '/\\LOCALHOST:80/app/js/a.js', '/\\@localhost/picture']) {
+    const r = await s.req({ path: p, auth: !p.includes('c=') });
     assert.equal(r.status, 400, p);
     assert.equal(r.headers['set-cookie'], undefined, p);
   }
-  assert.equal((await s.req({ path: `/\\localhost/?k=${s.token}`, auth: false })).status, 400);
+  assert.equal((await s.req({ path: `/\\localhost/?c=x`, auth: false })).status, 400);
   for (const p of ['/\\evil.example/', '//x']) assert.equal((await s.req({ path: p })).status, 400, p);
-  assert.equal((await s.req({ path: `/\\evil.example/?k=${s.token}`, auth: false })).status, 400);
+  assert.equal((await s.req({ path: `/\\evil.example/?c=x`, auth: false })).status, 400);
 });
 test('pages carry the security headers; the token never appears in a body', async (t) => {
   const s = await up(t);

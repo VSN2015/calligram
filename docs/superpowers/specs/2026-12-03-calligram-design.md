@@ -174,7 +174,8 @@ Một máy chủ web nhỏ chỉ nghe trên `127.0.0.1`. Nó phục vụ giao di
 
 **Bảo mật, không được bỏ:**
 
-- Mọi yêu cầu phải mang một khoá bí mật. Khoá được tạo ở lần chạy đầu và lưu trong file chỉ chủ máy đọc được. Trình duyệt nhận khoá qua đường dẫn mở lần đầu, sau đó giữ bằng cookie `HttpOnly`, `SameSite=Strict`.
+- Mọi yêu cầu phải mang một khoá bí mật. Khoá gốc được tạo ở lần chạy đầu và lưu trong file chỉ chủ máy đọc được; nó không bao giờ nằm trong đường dẫn, cookie, tham số dòng lệnh hay nhật ký, và chỉ các công cụ cục bộ (skill `open`, kiểm tra tiến trình nền) gửi nó qua header. Mỗi lần khởi động, tiến trình nền tạo thêm một khoá phiên ngẫu nhiên chỉ giữ trong bộ nhớ; skill `open` xin một mã đăng nhập dùng một lần, sống 60 giây, đặt vào đường dẫn mở (`/?c=<mã>`), và trình duyệt đổi mã đó lấy cookie `HttpOnly`, `SameSite=Strict` chứa khoá phiên rồi được chuyển hướng sang đường dẫn không còn mã.
+- Tiến trình nền được nhận ra bằng thử thách: `GET /api/ping?n=<nonce>` không cần khoá và trả về HMAC-SHA256 của nonce bằng khoá gốc. Chỉ tiến trình trả đúng HMAC mới được tin là của mình; không bao giờ gửi khoá cho một cổng chưa chứng minh được, và không bao giờ gửi tín hiệu hay mở trình duyệt tới nó.
 - Từ chối yêu cầu có `Host` không phải địa chỉ cục bộ của chính nó. Yêu cầu thay đổi dữ liệu phải có `Origin` cùng nguồn. Không bật CORS.
 - Mọi trang được phục vụ kèm chính sách nội dung chặt: chỉ nạp script và style từ chính máy chủ này, không có script viết thẳng trong trang, không cho trang khác nhúng vào khung.
 - Tên file do máy chủ tự sinh. Không dùng tên file hay đường dẫn do trình duyệt gửi lên.

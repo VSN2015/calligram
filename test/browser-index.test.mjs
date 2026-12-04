@@ -17,7 +17,7 @@ async function up(t) {
   const sb = makeSandbox();
   const s = await startTestServer(sb);
   t.after(async () => { await s.close(); sb.cleanup(); });
-  return { sb, s, page: (qs = '') => runPage(`http://127.0.0.1:${s.port}/?k=${s.token}${qs}`) };
+  return { sb, s, page: async (qs = '') => runPage(`http://127.0.0.1:${s.port}/?c=${await s.loginCode()}${qs}`) };
 }
 
 test('the style radios are the default (no value) followed by exactly STYLES, and the range radios are the four kinds', () => {

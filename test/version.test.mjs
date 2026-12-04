@@ -8,3 +8,9 @@ test('pluginVersion matches .claude-plugin/plugin.json', () => {
   assert.equal(pluginVersion(), want);
   assert.match(pluginVersion(), /^\d+\.\d+\.\d+/);
 });
+test('pluginVersion is "unknown" when the manifest has no string version', () => {
+  assert.equal(pluginVersion(() => '{"name":"x"}'), 'unknown');
+  assert.equal(pluginVersion(() => '{"version":3}'), 'unknown');
+  assert.equal(pluginVersion(() => 'nope'), 'unknown');
+  assert.equal(pluginVersion(() => '{"version":"1.2.3"}'), '1.2.3');
+});

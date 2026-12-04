@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
+import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, existsSync, readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -33,7 +34,7 @@ test('startWorker listens on loopback, writes worker.json and answers an authori
   assert.deepEqual([info.pid, info.port, info.version], [process.pid, w.port, '1.0.0']);
   assert.equal(typeof info.startedAt, 'string');
   assert.deepEqual(await pingWorker({ port: w.port, token: readToken(sb.home) }), { pid: process.pid, version: '1.0.0' });
-  assert.equal(await pingWorker({ port: w.port, token: 'f'.repeat(64) }), null);
+  assert.equal(await pingWorker({ port: w.port, token: 'f'.repeat(64) }), null); // wrong key: the mac does not verify
   assert.equal(workerLooksAlive(sb.home, '1.0.0'), true);
   assert.equal(workerLooksAlive(sb.home, '2.0.0'), false);
   assert.equal(DEFAULT_PORT, 47615);
@@ -129,4 +130,53 @@ test('worker modules never import the collector or any network client', () => {
     const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /sweep\.mjs|node:https|node:tls|node:dns|node:dgram|\bfetch\(/, f);
   }
+});
+
+// A listener on the recorded port that does not hold the token: answers pings with a made-up mac.
+async function fakeWorker(t, reply = (n) => ({ ok: true, pid: 1, version: '9.9.9', mac: 'f'.repeat(64) })) {
+  const seen = [];
+  const srv = http.createServer((req, res) => {
+    seen.push({ url: req.url, headers: req.headers });
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify(reply(new URL(req.url, 'http://x').searchParams.get('n'))));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  t.after(() => { srv.closeAllConnections(); srv.close(); });
+  return { port: srv.address().port, seen };
+}
+
+test('a listener that cannot produce the mac is never trusted and never sent the token', async (t) => {
+  const { sb, start } = await setup(t);
+  const fake = await fakeWorker(t);
+  assert.equal(await pingWorker({ port: fake.port, token: readToken(sb.home) ?? 'a'.repeat(64) }), null);
+  assert.equal(fake.seen.length, 1);
+  assert.match(fake.seen[0].url, /^\/api\/ping\?n=[0-9a-f]{32}$/);
+  assert.equal(fake.seen[0].headers['x-calligram-token'], undefined);
+  assert.equal(fake.seen[0].headers.cookie, undefined);
+});
+
+test('worker.json pointing at a live foreign listener: no second worker, no signal, worker_token_mismatch is logged', async (t) => {
+  const { sb, start } = await setup(t);
+  const child = spawn(process.execPath, ['-e', 'setTimeout(()=>{},60000)'], { stdio: 'ignore' });
+  t.after(() => child.kill('SIGKILL'));
+  const fake = await fakeWorker(t, () => ({ ok: true, pid: child.pid, version: '0.0.1', mac: 'e'.repeat(64) }));
+  mkdirSync(sb.home, { recursive: true });
+  writeFileSync(workerJsonPath(sb.home), JSON.stringify({ pid: child.pid, port: fake.port, version: '0.0.1', startedAt: 'x' }));
+  const w = await start();
+  assert.deepEqual(w, { ok: false, reason: 'token_mismatch' });
+  assert.equal(child.exitCode, null); assert.equal(child.signalCode, null);
+  assert.equal(readWorkerInfo(sb.home).pid, child.pid);
+  assert.match(readLogs(sb), /worker_token_mismatch/);
+  assert.ok(fake.seen.every((r) => r.headers['x-calligram-token'] === undefined));
+});
+
+test('a dead pid in worker.json is stale without any ping', async (t) => {
+  const { sb, start } = await setup(t);
+  const child = spawn(process.execPath, ['-e', '0']);
+  await new Promise((r) => child.on('exit', r));
+  const fake = await fakeWorker(t);
+  mkdirSync(sb.home, { recursive: true });
+  writeFileSync(workerJsonPath(sb.home), JSON.stringify({ pid: child.pid, port: fake.port, version: '0.0.1', startedAt: 'x' }));
+  assert.equal((await start()).ok, true);
+  assert.equal(fake.seen.length, 0);
 });

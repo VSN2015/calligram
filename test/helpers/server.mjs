@@ -22,5 +22,7 @@ export async function startTestServer(sb, { webDir, token, maxChars } = {}) {
     r.on('error', reject);
     r.end(body);
   });
-  return { port, token, server, req, close: () => new Promise((res) => { server.closeAllConnections(); server.close(() => res()); }) };
+  // A fresh single-use login code, as bin/open.mjs gets one: master token header, no Origin.
+  const loginCode = async () => (await req({ method: 'POST', path: '/api/login-code', headers: { origin: undefined } })).json().code;
+  return { port, token, server, req, loginCode, close: () => new Promise((res) => { server.closeAllConnections(); server.close(() => res()); }) };
 }
