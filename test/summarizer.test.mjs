@@ -213,6 +213,16 @@ test('a session excluded, a mode switched to off, or an answer arriving after th
   }
 });
 
+test('a project folder deleted by hand while the call runs: the answer is discarded and nothing is written', async (t) => {
+  const g = gate();
+  const S = setup(t, { run: async () => { await g.p; return { ok: true, text: GOOD }; } });
+  reply(S.sb, [{ text: long(), session: 's1', uuid: 'u-1' }]);
+  await S.s.tick();
+  await waitFor(() => S.calls.length === 1);
+  rmSync(S.paths.projectJson);
+  g.open(); await S.s.idle();
+  assert.equal(listing(S.paths).length, 0);
+});
 test('the cache keeps only the sessions of the memory block: older, excluded and invalid summaries are deleted, and deleting the whole folder rebuilds exactly the needed ones within the limits', async (t) => {
   const S = setup(t, { project: { memoryExcluded: ['sx'] } });
   const items = ['s0', 's1', 's2', 's3', 's4', 's5'].map((s, i) => ({ text: long(), session: s, uuid: `u${i}`, ts: `2026-12-03T0${i}:00:00.000Z` }));
