@@ -413,3 +413,18 @@ test('an incremental summary whose base was deleted while the call ran is discar
   g.open(); await S.s.idle();
   assert.equal(readSummary(S.paths, 's1'), null);
 });
+
+test('a job planned before the base summary was deleted never sends it: the first send re-checks too', async (t) => {
+  const g = gate();
+  const S = setup(t, { run: async (_, n) => { if (n === 3) await g.p; return { ok: true, text: GOOD }; } });
+  const old = [0, 1].map((i) => ({ text: long(`OLD${i} `), session: `s${i}`, uuid: `o${i}` }));
+  reply(S.sb, old); await S.cycle();
+  assert.equal(S.calls.length, 2);
+  reply(S.sb, [...old, ...[0, 1].map((i) => ({ text: long(`NEW${i} `, 3000), session: `s${i}`, uuid: `n${i}` }))]);
+  await S.s.tick();
+  await waitFor(() => S.calls.length === 3); // job one is in flight, job two is queued behind it
+  for (const i of [0, 1]) rmSync(join(S.paths.summaries, `s${i}.json`)); // what deleteReply does
+  g.open(); await S.s.idle(); await waitFor(() => !S.jobs.busy());
+  assert.equal(S.calls.length, 3); // the queued job never sent the deleted summary
+  assert.equal(listing(S.paths).length, 0);
+});
