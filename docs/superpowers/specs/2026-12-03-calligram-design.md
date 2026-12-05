@@ -150,7 +150,7 @@ Một lệnh chạy lại bao nhiêu lần cũng cho cùng kết quả. Nó nh�
 - **Ghi thế nào:** mỗi khối chữ một dòng, giữ nguyên văn, xếp theo thời gian. Trường `msg` cho biết khối nào thuộc cùng một câu trả lời. Chia file theo ngày, tính theo giờ của máy.
 - **Không trùng:** một `uuid` chỉ được ghi một lần, kể cả khi nó xuất hiện ở nhiều file bản ghi hoặc khi hai lần gom chạy cùng lúc.
 - **Bản ghi dở:** dòng cuối chưa ghi xong thì bỏ qua, lần gom sau đọc lại. Bản ghi lạ thì bỏ qua và ghi vào nhật ký, không dừng.
-- **Chạy lúc nào:** chỉ từ hook, vì chỉ Claude Code biết dự án nào đang bật. Ba thời điểm: khi một phiên bắt đầu (SessionStart), khi Claude trả lời xong một lượt (Stop, chạy nền), và khi phiên kết thúc (SessionEnd, chỉ khởi động một lần gom tách rời rồi trả về ngay).
+- **Chạy lúc nào:** chỉ từ hook, vì chỉ Claude Code biết dự án nào đang bật. Ba thời điểm: khi một phiên bắt đầu (SessionStart), khi Claude trả lời xong một lượt (Stop, chạy nền), và khi phiên kết thúc (SessionEnd khởi động một lần gom tách rời và ghi một dấu nhỏ rằng phiên đã kết thúc (để tiến trình nền, vốn không nhận tín hiệu từ hook, biết khi nào tóm tắt), rồi trả về ngay).
 - **Tiến trình nền không bao giờ tự gom chữ.** Nó chỉ đọc bản lưu. Nếu nó tự gom thì mở một tranh cũ của dự án đã tắt sẽ lưu thêm chữ của thời gian đang tắt.
 - **Chỗ có thể sót:** lượt bị người dùng ngắt, hoặc chữ chưa kịp ghi vào bản ghi phiên, sẽ được gom ở lần hook chạy kế tiếp trong dự án đó. Nếu lần kế tiếp ấy tới sau hơn 30 ngày thì phần đuôi đó mất.
 - **Lần đầu bật:** gom luôn mọi thứ Claude Code còn giữ của dự án đó, tức tối đa 30 ngày trước.

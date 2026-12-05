@@ -14,6 +14,11 @@ import { readPicture } from '../lib/pictures.mjs';
 import { startWorker, readWorkerInfo, pingWorker, workerLooksAlive, DEFAULT_PORT } from '../lib/worker.mjs';
 import { readToken } from '../lib/token.mjs';
 import { workerJsonPath } from '../lib/paths.mjs';
+import { writeReplies } from './helpers/fakeproject.mjs';
+import { markNoticeShown } from '../lib/notice.mjs';
+import { readSummary } from '../lib/summary.mjs';
+import { SUMMARY_SYSTEM_PROMPT } from '../lib/summary-prompt.mjs';
+import { mkdirSync as mk } from 'node:fs';
 
 async function setup(t) {
   const sb = makeSandbox();
@@ -130,7 +135,7 @@ test('stop() leaves a worker.json that belongs to another pid alone', async (t) 
 });
 
 test('worker modules never import the collector or any network client', () => {
-  for (const f of ['lib/worker.mjs', 'lib/server.mjs', 'lib/routes.mjs', 'lib/guard.mjs', 'lib/pictures.mjs', 'lib/corpus.mjs', 'lib/diagnose.mjs', 'lib/images.mjs', 'lib/ai.mjs', 'lib/claude-run.mjs', 'lib/jobs.mjs', 'lib/draw.mjs', 'lib/svg.mjs', 'lib/routes-draw.mjs'].filter((f) => existsSync(new URL(`../${f}`, import.meta.url)))) {
+  for (const f of ['lib/worker.mjs', 'lib/server.mjs', 'lib/routes.mjs', 'lib/guard.mjs', 'lib/pictures.mjs', 'lib/corpus.mjs', 'lib/diagnose.mjs', 'lib/images.mjs', 'lib/ai.mjs', 'lib/claude-run.mjs', 'lib/jobs.mjs', 'lib/draw.mjs', 'lib/svg.mjs', 'lib/routes-draw.mjs', 'lib/summarizer.mjs', 'lib/summary-plan.mjs', 'lib/summary.mjs', 'lib/summary-prompt.mjs', 'lib/budget.mjs', 'lib/routes-memory.mjs', 'lib/sessions.mjs', 'lib/memory.mjs'].filter((f) => existsSync(new URL(`../${f}`, import.meta.url)))) {
     const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /sweep\.mjs|node:https|node:tls|node:dns|node:dgram|\bfetch\(/, f);
   }
@@ -216,4 +221,70 @@ test('stop still closes the server and resolves when ai.shutdown rejects', async
   await w.stopped;
   assert.equal(readWorkerInfo(sb.home), null);
   assert.equal(await pingWorker({ port: w.port, token: readToken(sb.home), timeoutMs: 300 }), null);
+});
+
+// One project with the notice shown and one 3000-character session that went quiet two days ago.
+function memorySetup(sb, run) {
+  const paths = writeProject(sb.home, 'alpha');
+  mk(paths.state, { recursive: true });
+  markNoticeShown(paths, new Date());
+  const day = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  writeReplies(sb, 'alpha', day, [{ text: 'x'.repeat(3000), session: 's1', uuid: 'a1' }]);
+  return { paths, ai: createAi({ home: sb.home, env: sb.env, resolve: () => ({ file: '/fake/claude', prefix: [] }), run }) };
+}
+const GOOD = JSON.stringify({ title: 'T', done: ['a'], decisions: [], open: [], refs: [] });
+
+test('a running worker summarises a due session on its own tick and the summary file appears; memoryTickMs null never calls run', async (t) => {
+  const { sb, start } = await setup(t);
+  const calls = [];
+  const { paths, ai } = memorySetup(sb, async (a) => { calls.push(a); return { ok: true, text: GOOD }; });
+  const off = await start({ ai, memoryTickMs: null, memoryStartDelayMs: 10 });
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(calls.length, 0);
+  await off.stop(); // ai is shut down with it, so the second worker gets its own
+  const ai2 = createAi({ home: sb.home, env: sb.env, resolve: () => ({ file: '/fake/claude', prefix: [] }), run: async (a) => { calls.push(a); return { ok: true, text: GOOD }; } });
+  await start({ ai: ai2, memoryTickMs: 50, memoryStartDelayMs: 10 });
+  await waitFor(() => readSummary(paths, 's1') !== null);
+  assert.equal(readSummary(paths, 's1').title, 'T');
+  assert.equal(calls.length, 1);
+});
+
+test('stopping the worker while a summary call runs aborts it through the signal, leaves no temp file, and the worker exits', async (t) => {
+  const { sb, start } = await setup(t);
+  let aborted = false, started = false;
+  const run = ({ signal }) => new Promise((resolve) => { started = true; signal.addEventListener('abort', () => { aborted = true; resolve({ ok: false, code: 'cancelled' }); }); });
+  const { paths, ai } = memorySetup(sb, run);
+  const w = await start({ ai, memoryTickMs: 50, memoryStartDelayMs: 10 });
+  await waitFor(() => started);
+  await w.stop();
+  await w.stopped;
+  assert.equal(aborted, true);
+  assert.equal(readSummary(paths, 's1'), null);
+  assert.deepEqual(existsSync(paths.summaries) ? readdirSync(paths.summaries) : [], []);
+});
+
+test('while six summary jobs wait, a drawing is still accepted (not queue_full) and runs before them', async (t) => {
+  const { sb, start } = await setup(t);
+  const order = [];
+  let release;
+  const hold = new Promise((r) => { release = r; });
+  const run = async (a) => { order.push(a.system === SUMMARY_SYSTEM_PROMPT ? 'summary' : 'draw'); await hold; return { ok: true, text: GOOD }; };
+  const ai = createAi({ home: sb.home, env: sb.env, resolve: () => ({ file: '/fake/claude', prefix: [] }), run });
+  const day = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+  const slugs = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7'];
+  for (const s of slugs) {
+    const p = writeProject(sb.home, s); mk(p.state, { recursive: true }); markNoticeShown(p, new Date());
+    writeReplies(sb, s, day, [{ text: 'x'.repeat(3000), session: 's1', uuid: 'a1' }]);
+  }
+  const w = await start({ ai, memoryTickMs: 60000, memoryStartDelayMs: 10 });
+  t.after(() => release());
+  await waitFor(() => order.length === 1); // one summary running, the rest queued
+  await new Promise((r) => setTimeout(r, 200));
+  const paths = writeProject(sb.home, 'draw');
+  const r = ai.startDrawing('draw', paths, { range: { kind: 'all' }, style: 'fill', phrase: 'a cat' });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  release();
+  await waitFor(() => order.includes('draw'));
+  assert.equal(order.indexOf('draw'), 1);
+  await w.stop();
 });

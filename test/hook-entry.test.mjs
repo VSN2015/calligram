@@ -80,3 +80,12 @@ test('session-start with a saved archive returns additionalContext in under 3 se
   assert.ok(r.ms < 3000, `took ${r.ms} ms`);
   assert.match(JSON.parse(r.out).hookSpecificOutput.additionalContext, /CANARY-ENTRY/);
 });
+test('the real bin/hook.mjs session-end returns in under 2 seconds and writes the mark', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  writeTranscript(sb, FOLDER, 's1', [asst({ uuid: 'u1', ts: ts(1), text: 'bye' })]);
+  const r = await run(sb, 'session-end', payload(sb));
+  assert.equal(r.code, 0); assert.equal(r.out, '');
+  assert.ok(r.ms < 2000, `took ${r.ms} ms`);
+  assert.equal(existsSync(path.join(projectPaths(sb.home, slugOf(sb.cwd)).state, 'ended', 's1.json')), true);
+  await waitFor(() => sweepsDone(sb) === 1);
+});

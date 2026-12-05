@@ -51,6 +51,22 @@ test('session-end spawns a sweep but never prints or marks the notice', (t) => {
   assert.equal(spawns.length, 1);
   assert.equal(existsSync(projectPaths(sb.home, slugOf(sb.cwd)).notice), false);
 });
+test('session-end leaves state/ended/<session>.json with the time and prints nothing; start and stop leave none; an unwritable state folder is logged and never breaks the hook', (t) => {
+  const mark = (sb) => path.join(projectPaths(sb.home, slugOf(sb.cwd)).state, 'ended', 's1.json');
+  const at = (sb, event) => handleHook({ event, stdinText: input(sb), env: sb.env, homedir: sb.homedir, now: () => new Date('2026-12-03T08:00:00.000Z'), spawnSweep: () => {} });
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  assert.equal(at(sb, 'session-end').stdout, '');
+  assert.deepEqual(JSON.parse(readFileSync(mark(sb), 'utf8')), { v: 1, at: '2026-12-03T08:00:00.000Z' });
+  for (const event of ['session-start', 'stop']) {
+    const s2 = makeSandbox(); t.after(s2.cleanup);
+    at(s2, event); assert.equal(existsSync(mark(s2)), false, event);
+  }
+  const s3 = makeSandbox(); t.after(s3.cleanup);
+  const st = projectPaths(s3.home, slugOf(s3.cwd)).state;
+  ensureDir(st); writeFileSync(path.join(st, 'ended'), 'a file, not a folder');
+  assert.equal(at(s3, 'session-end').stdout, '');
+  assert.match(readLogs(s3), /ended_mark_failed/);
+});
 test('bad input prints nothing, spawns nothing, creates nothing, and is logged', (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
   for (const bad of ['', 'not json', '[]', '{}', '{"transcript_path":5}', '{"transcript_path":"/a/../x.jsonl"}', '{"transcript_path":"x.jsonl"}'])
