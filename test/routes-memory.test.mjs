@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { makeSandbox } from './helpers/sandbox.mjs';
+import { startTestServer } from './helpers/server.mjs';
+import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
+import { writeSummary } from '../lib/summary.mjs';
+import { sessionStartContext } from '../lib/memory.mjs';
+
+const SUM = (session, title, to) => ({ v: 1, session, from: '2026-12-01T00:00:00.000Z', to, upto: 'u1', title, done: [], decisions: [], open: [], refs: [] });
+async function up(t, fields) {
+  const sb = makeSandbox();
+  const paths = writeProject(sb.home, 'a', fields);
+  const s = await startTestServer(sb);
+  t.after(async () => { await s.close(); sb.cleanup(); });
+  const post = (body, o = {}) => s.req({ method: 'POST', path: '/api/projects/a/memory', body: typeof body === 'string' ? body : JSON.stringify(body), ...o });
+  return { sb, paths, s, post, get: () => s.req({ path: '/api/projects/a/memory' }) };
+}
+
+test('GET returns mode, excluded, the summaries in use (titles only), calls today and the pause state', async (t) => {
+  const { paths, get, s } = await up(t, { memory: 'closing', memoryExcluded: ['x1'] });
+  writeSummary(paths, SUM('s1', 'Fix the parser', '2026-12-02T00:00:00.000Z'));
+  const r = await get();
+  assert.equal(r.status, 200);
+  const j = r.json();
+  assert.equal(j.mode, 'closing'); assert.deepEqual(j.excluded, ['x1']);
+  assert.deepEqual(j.summaries, [{ session: 's1', title: 'Fix the parser', from: '2026-12-01T00:00:00.000Z', to: '2026-12-02T00:00:00.000Z' }]);
+  assert.equal(j.calls.project, 0); assert.equal(j.calls.projectLimit, 10); assert.equal(j.calls.globalLimit, 30); assert.match(j.calls.day, /^\d{4}-\d\d-\d\d$/);
+  assert.equal(j.paused, null); assert.equal(j.pausedUntil, null); assert.equal(j.available, false);
+  assert.equal((await s.req({ path: '/api/projects/a/memory', auth: false })).status, 401);
+});
+test('POST validates origin, size and body; a mode change shows in the next GET and in the next session-start block', async (t) => {
+  const { sb, paths, post, get, s } = await up(t);
+  writeReplies(sb, 'a', '2026-12-19', [{ text: 'CANARY '.repeat(80), session: 'sess1', ts: '2026-12-19T05:00:00.000Z' }]);
+  const block = () => sessionStartContext({ paths, now: new Date('2026-12-20T12:00:00Z'), tz: 'UTC' });
+  assert.ok(block());
+  assert.equal((await post({ mode: 'off' }, { headers: { origin: 'http://evil.example' } })).status, 403);
+  assert.equal((await post({ mode: 'off' }, { headers: { origin: undefined } })).status, 403);
+  assert.equal((await post('{nope')).status, 400); assert.equal((await post('{nope')).json().error, 'bad_request');
+  assert.equal((await post({})).json().error, 'bad_request');
+  assert.equal((await post({ mode: 'x' })).json().error, 'bad_mode');
+  assert.equal((await post({ exclude: '../x' })).json().error, 'bad_session');
+  const big = await post(JSON.stringify({ mode: 'off', pad: 'x'.repeat(2000) }));
+  assert.equal(big.status, 413); assert.equal(big.json().error, 'too_large');
+  const ok = await post({ mode: 'off' });
+  assert.equal(ok.status, 200); assert.equal(ok.json().mode, 'off');
+  assert.equal((await get()).json().mode, 'off');
+  assert.equal(block(), null);
+  assert.equal((await post({ mode: 'ai' })).json().mode, 'ai');
+  assert.ok(block());
+  assert.equal((await s.req({ method: 'PUT', path: '/api/projects/a/memory' })).status, 405);
+});
+test('unknown or unreadable projects are 404 or 409 and nothing is created', async (t) => {
+  const { sb, paths, post, s } = await up(t);
+  const before = readdirSync(sb.home).sort();
+  for (const method of ['GET', 'POST']) {
+    const r = await s.req({ method, path: '/api/projects/nope/memory', body: method === 'POST' ? '{"mode":"off"}' : undefined });
+    assert.equal(r.status, 404);
+    assert.equal((await s.req({ method, path: '/api/projects/..%2Fx/memory', body: method === 'POST' ? '{"mode":"off"}' : undefined })).status, 404);
+  }
+  assert.deepEqual(readdirSync(sb.home).sort(), before);
+  writeFileSync(paths.projectJson, '{corrupt');
+  assert.equal((await post({ mode: 'off' })).status, 409);
+  assert.equal(readFileSync(paths.projectJson, 'utf8'), '{corrupt');
+  assert.equal((await s.req({ path: '/api/projects/a/memory' })).status, 409);
+});
+test('the text of a summary is JSON data only: a title with markup is returned as a plain string', async (t) => {
+  const { paths, get } = await up(t);
+  writeSummary(paths, SUM('s1', '<script>alert(1)</script> & <b>x</b>', '2026-12-02T00:00:00.000Z'));
+  const r = await get();
+  assert.match(r.headers['content-type'], /^application\/json/);
+  assert.equal(r.json().summaries[0].title, '<script>alert(1)</script> & <b>x</b>');
+  assert.equal(r.headers['x-content-type-options'], 'nosniff');
+});

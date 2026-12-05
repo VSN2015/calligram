@@ -9,6 +9,7 @@ import { DRAW_SYSTEM_PROMPT, DRAW_TIMEOUT_MS, drawPrompt } from '../lib/draw.mjs
 import { sanitizeSvg } from '../lib/svg.mjs';
 import { RUN_CODES, SMALLEST_MODEL } from '../lib/claude-run.mjs';
 import { readPicture } from '../lib/pictures.mjs';
+import { createServer } from '../lib/server.mjs';
 
 const GOOD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000"><defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#g)"/><circle cx="800" cy="500" r="300" fill="#fff"/></svg>';
 const RANGE = { kind: 'day', anchor: '2026-12-03' };
@@ -173,4 +174,19 @@ test('a run that throws becomes claude_failed and does not crash', async (t) => 
   const r = ai.startDrawing('alpha', paths, input()).record;
   await waitFor(() => status(paths, r.id) === 'failed');
   assert.equal(readPicture(paths, r.id).subject.error, 'claude_failed');
+});
+
+test('createAi exposes the jobs, resolve and run it uses, and createServer builds one summarizer on those same jobs', async (t) => {
+  const { ai } = setup(t);
+  assert.equal(typeof ai.jobs.submit, 'function'); assert.equal(typeof ai.resolve, 'function'); assert.equal(typeof ai.run, 'function');
+  assert.equal(ai.resolve(), COMMAND);
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const submitted = [];
+  const jobs = { ...ai.jobs, submit: (...a) => { submitted.push(a[0]); return ai.jobs.submit(...a); } };
+  const ai2 = createAi({ home: sb.home, env: sb.env, resolve: () => null, jobs });
+  assert.equal(ai2.jobs, jobs);
+  const server = createServer({ home: sb.home, token: 'tok', version: '1', env: sb.env, ai: ai2 });
+  assert.equal(typeof server.summarizer.status, 'function');
+  assert.deepEqual(server.summarizer.status(writeProject(sb.home, 'a')), { available: false, paused: null, pausedUntil: null });
+  await ai2.shutdown();
 });
