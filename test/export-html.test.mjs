@@ -148,3 +148,25 @@ test('the route sends an attachment with a safe filename, refuses a picture that
   assert.equal(JSON.parse(blocks(ok2.text).data).data.project.name, '');
   assert.equal((await s.req({ path: '/api/projects/a/pictures/p-20261203-000000-abcd/export.html' })).status, 404);
 });
+
+test('the route embeds the subject without its metadata, and answers 422 image_unreadable for a photo it cannot parse', async (t) => {
+  const sb = makeSandbox();
+  writeProject(sb.home, 'a', { name: 'Alpha' });
+  const s = await startTestServer(sb);
+  t.after(async () => { await s.close(); sb.cleanup(); });
+  writeReplies(sb, 'a', '2026-12-03', [{ text: 'hello', uuid: 'k' }]);
+  const seg = (m, d) => Buffer.concat([Buffer.from([0xff, m, (d.length + 2) >> 8, (d.length + 2) & 255]), d]);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe1, Buffer.from('Exif\0\0GPS-MARKER')), seg(0xda, Buffer.from([1, 1, 0, 0, 63, 0])), Buffer.from([0x12, 0xff, 0xd9])]);
+  const exp = async (body) => {
+    const pic = (await s.req({ method: 'POST', path: '/api/projects/a/pictures?range=day&anchor=2026-12-03', body })).json();
+    return s.req({ path: `/api/projects/a/pictures/${pic.id}/export.html` });
+  };
+  const r = await exp(jpeg);
+  assert.equal(r.status, 200);
+  const url = JSON.parse(blocks(r.text).data).imageUrl;
+  const decoded = Buffer.from(url.split(',')[1], 'base64');
+  assert.ok(!decoded.includes('Exif') && !decoded.includes('MARKER'));
+  assert.deepEqual([...decoded.subarray(0, 2)], [0xff, 0xd8]);
+  const bad = await exp(Buffer.concat([Buffer.from([0xff, 0xd8]), seg(0xe1, Buffer.from('Exif\0\0GPS-MARKER'))]));
+  assert.equal(bad.status, 422); assert.equal(bad.json().error, 'image_unreadable');
+});
