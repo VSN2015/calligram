@@ -316,6 +316,7 @@ Mọi thứ nằm trong `~/.calligram/`, tức thư mục nhà của người d�
   token                         khoá bí mật của trang web
   worker.json                   cổng, mã tiến trình, phiên bản
   logs/
+  run/                          thư mục làm việc trống của các lần chạy ngầm (Claude chạy ở đây, không bao giờ trong dự án)
   folders/                      sổ ghi: thư mục bản ghi phiên nào thuộc dự án nào
   projects/<slug>/
     project.json                đường dẫn, tên dự án, thời điểm xoá gần nhất, các phiên bị loại khỏi trí nhớ
@@ -344,7 +345,7 @@ Ví dụ giả lập, `pictures/<id>.json`:
 {"v":1,"id":"p-20261203-140500-x7k2","range":{"kind":"day","anchor":"2026-12-03"},"style":"A","subject":{"kind":"phrase","phrase":"con mèo ngắm trăng","file":"subjects/p-20261203-140500-x7k2.svg","status":"ready"},"created":"2026-12-03T07:05:00.000Z"}
 ```
 
-`range.kind` là `day`, `week`, `month` hoặc `all`; `anchor` là một ngày theo giờ máy. `subject.kind` là `phrase` hoặc `upload`; `status` là `drawing`, `ready` hoặc `failed`.
+`range.kind` là `day`, `week`, `month` hoặc `all`; `anchor` là một ngày theo giờ máy. `subject.kind` là `phrase` hoặc `upload`; `status` là `drawing`, `ready` hoặc `failed`. Khi `failed`, bản ghi có thêm `"error"`: mã lỗi ngắn như `timeout` hay `interrupted`, không bao giờ chữ của Claude.
 
 Ví dụ giả lập, `summaries/<session>.json`:
 
@@ -479,6 +480,7 @@ Người dùng đã xem bản mẫu `docs/superpowers/specs/2026-12-03-calligram
 - **Phép thử 2, phần bộ vẽ thật (2026-12-05):** Chrome không giao diện trên máy phát triển, dữ liệu giả, trang tranh thật, khung 1400x800: 869 nghìn chữ lên trạng thái sẵn sàng sau 325 ms, vẽ rõ lần đầu 44 đến 79 ms (ba cách tô), tìm lần đầu 73 ms; 8 triệu chữ sẵn sàng sau 568 ms, vẽ rõ 63 đến 105 ms, dựng chỉ mục 173 ms, tìm lần đầu 831 ms, bộ nhớ JS 612 MB; 10 triệu chữ sẵn sàng sau 629 ms, vẽ rõ 47 đến 85 ms, dựng chỉ mục 206 ms, tìm lần đầu 1,0 s, bộ nhớ JS 695 MB; kéo dưới 2 ms mỗi khung ở mọi cỡ, dữ liệu 10 triệu chữ nặng 13,7 MB và trả về sau 179 ms, 10.000.001 chữ trả 413. Đều trong ngưỡng; Firefox và Safari chưa đo (phần B, người dùng chạy).
 - **Phép thử 3, phần A (2026-12-05):** đạt với bộ cờ `safe` (`-p --safe-mode --no-session-persistence --output-format json --tools "" --model haiku`, lời nhắc qua stdin): dùng được đăng nhập sẵn có; mô hình xác nhận `claude-haiku-5-5` (bí danh `haiku`); `ANTHROPIC_MODEL=opus` không đổi được mô hình; `--model` sai thoát mã 1 với `is_error` true và không mô hình nào chạy; không tạo file phiên nào (đối chứng không cô lập tạo 1); hook SessionStart đặt trong thư mục làm việc không chạy (đối chứng chạy, 32 sự kiện hook; ứng viên 0 sự kiện; số file phiên của claude-mem đo được 0 cả ở đối chứng nên phép đo đó rỗng, bằng chứng claude-mem không chạy chỉ dựa vào sự kiện hook, 32 so với 0); bốn biến môi trường giả lập tiến trình sinh từ hook không làm hỏng lần chạy. Bộ cờ `sources` cũng qua phép thử hook. Phần B (tiến trình tách rời do hook bật sống tiếp sau khi Claude Code đóng) do người dùng chạy, chưa có kết quả.
 - **Phép thử 1, số đo (2026-12-05):** ba đề bài chạy thật bằng `claude-haiku-5-5`, 3 trên 3 thành công; mỗi lần vẽ 6,9 đến 9,9 giây, tốn 0,00074 đến 0,0012 đô la; SVG sau lọc 2,1 đến 3,3 KB, 23 đến 28 phần tử; `DRAW_TIMEOUT_MS` giữ 120000. Ba cách tô ở 2.000 và 8.000 chữ đã dựng ảnh chụp; việc người dùng xem có nhận ra đề bài không (spec mục 6) đang chờ.
+- **Kiểm chứng cuối, phần A (2026-12-05):** `npm test` 465 qua, 0 hỏng; `claude plugin validate .` qua (có cảnh báo); bộ cờ thật `shipped` qua cả sáu mục của phép thử 3 (mô hình chỉ `claude-haiku-5-5`, 0 file phiên mới, 0 sự kiện hook so với 32 ở đối chứng); một lần vẽ thật qua tiến trình nền thật, dữ liệu giả 8.000 chữ: `ready` sau 11,1 giây, SVG 1.864 byte, `image/svg+xml`, `nosniff`, `default-src 'none'; sandbox`, câu thử chỉ nằm trong 1 file (`pictures/<id>.json`) và 0 lần trong `logs/`, Chrome không giao diện dựng trang tranh lên trạng thái `ready`; dừng tiến trình nền xong không còn tiến trình nào. Quét tĩnh sạch (không `fallback-model`, `claude-run` chỉ được `lib/ai.mjs` nạp, không `child_process` hay `innerHTML` trong `web/`). Phần B (Firefox, Safari, Edge cho `svg-canvas-check`; chạy tay cả luồng) chưa có kết quả, do người dùng chạy.
 
 Ba cách tô được so bằng mắt với bản mẫu `docs/superpowers/specs/2026-12-04-calligram-mockup-text-only.html`.
 
