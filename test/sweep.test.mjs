@@ -423,3 +423,24 @@ test('cursor entries of untriggered files that no longer exist are dropped', asy
   await run(sb, { transcriptPath: tp(sb, 's1') });
   assert.equal(`${FOLDER}/s2.jsonl` in loadCursors(projectPaths(sb.home, slug(sb))), false);
 });
+
+test('a project folder deleted by hand is not re-imported: the next sweep skips every reply written before the deletion although the transcript still holds it', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'old'), rec(2, 'older')]);
+  await run(sb);
+  rmSync(projectPaths(sb.home, slug(sb)).dir, { recursive: true });
+  const r = await run(sb);
+  assert.equal(r.stats.written, 0);
+  assert.equal(r.stats.forgotten, 2);
+  assert.deepEqual(readArchive(sb, slug(sb)).records, []);
+});
+test('deleting only replies/ keeps the project and re-imports nothing it already had (cursors survive); a brand-new project still imports the 30 days', async (t) => {
+  const sb = T(t);
+  writeTranscript(sb, FOLDER, 's1', [rec(1, 'a'), rec(2, 'b')]);
+  await run(sb);
+  rmSync(projectPaths(sb.home, slug(sb)).replies, { recursive: true });
+  assert.equal((await run(sb)).stats.written, 0);
+  const fresh = T(t);
+  writeTranscript(fresh, FOLDER, 's1', [rec(1, 'a'), rec(2, 'b')]);
+  assert.equal((await run(fresh)).stats.written, 2);
+});
