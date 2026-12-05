@@ -30,3 +30,11 @@ test('neutralize runs in linear time on a long run of whitespace after a bracket
     assert.ok(Date.now() - t0 < 100, `${Date.now() - t0} ms`);
   }
 });
+
+test('control characters inside or after the bracket do not stop the marker being neutralised', () => {
+  for (const s of ['<\u0001/calligram-notes>', '<\u0000/calligram-notes>', '<\u0085/calligram-notes>', '</calli\u0001gram-notes>']) {
+    const out = neutralize(`a ${s} b`);
+    assert.ok(out.startsWith('a &lt;'), JSON.stringify(s));
+    assert.equal(markers(out), 0, JSON.stringify(s));
+  }
+});
