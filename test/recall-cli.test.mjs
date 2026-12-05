@@ -9,7 +9,7 @@ import { mkRepo, mkWorktree, slugOf } from './helpers/gitfix.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { parseRecallArgs, runRecall } from '../lib/recall.mjs';
 
-const MARK = /<[\s​-‏⁠﻿]*\/?[\s​-‏⁠﻿]*calligram-notes/gi;
+const MARK = /<[\s\u200b-\u200f\u2060\ufeff]*\/?[\s\u200b-\u200f\u2060\ufeff]*calligram-notes/gi;
 const NO_ARCHIVE = 'Calligram has no saved replies for this project: the plugin was never enabled here, or this folder is not inside the project.';
 
 function setup(t, texts = ['sua loi trong ham doc tep', 'khong lien quan']) {
@@ -25,7 +25,7 @@ test('parseRecallArgs: free words join into the query; flags need values; number
   assert.deepEqual(parseRecallArgs(['search', 'sua', 'loi', '--from', '2026-12-01', '--limit', '5']), { cmd: 'search', query: 'sua loi', from: '2026-12-01', limit: 5 });
   assert.deepEqual(parseRecallArgs(['read', '2026-12-03:7c1e0000', '--around', '2']), { cmd: 'read', id: '2026-12-03:7c1e0000', around: 2 });
   assert.deepEqual(parseRecallArgs(['search', 'a', '--limit', '1', '--limit', '2']), { cmd: 'search', query: 'a', limit: 2 });
-  for (const bad of [[], ['x'], ['search'], ['search', 'a', '--limit'], ['search', 'a', '--limit', '1e9'], ['search', 'a', '--limit', '-1'], ['search', 'a', '--nope', '1'], ['read'], ['read', 'a', 'b']]) assert.deepEqual(parseRecallArgs(bad), { error: 'usage' }, bad.join(' '));
+  for (const bad of [[], ['x'], ['search'], ['search', 'a', '--limit'], ['search', 'a', '--limit', '1e9'], ['search', 'a', '--limit', '-1'], ['search', 'a', '--nope', '1'], ['read'], ['read', 'a', 'b'], ['toString', 'x'], ['constructor', 'x'], ['__proto__', 'x']]) assert.deepEqual(parseRecallArgs(bad), { error: 'usage' }, bad.join(' '));
 });
 
 test('inside a repo with an archive: search and read return wrapped, labelled text with date, session and id', (t) => {
@@ -52,7 +52,7 @@ test('a worktree and a subfolder find the same archive as the root', (t) => {
   assert.equal(r.code, 0); assert.match(r.out, /1 match/);
 });
 
-test('outside any repo, in the home folder, or in a project that never had the plugin: exit 1, one plain line, nothing created', (t) => {
+test('outside any repo, in the home folder, or in a project that never had the plugin (no project.json): exit 1, one plain line, nothing created', (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
   const other = mkRepo(sb, 'other');
   for (const cwd of [sb.cwd, sb.userHome, other]) {
@@ -60,6 +60,14 @@ test('outside any repo, in the home folder, or in a project that never had the p
     assert.deepEqual(r, { code: 1, out: NO_ARCHIVE });
   }
   assert.equal(existsSync(sb.home), false);
+});
+test('a project.json that exists but cannot be read or parsed: exit 1, a separate plain line, nothing created', (t) => {
+  const { sb, repo, slug, run } = setup(t);
+  const p = projectPaths(sb.home, slug);
+  writeFileSync(p.projectJson, '{bad');
+  assert.deepEqual(run(['search', 'sua']), { code: 1, out: "Calligram cannot read this project's settings, so it shows nothing." });
+  assert.deepEqual(run(['read', '2026-12-03:u-2026-1']).code, 1);
+  assert.equal(existsSync(join(sb.home, 'logs')), false);
 });
 
 test('an unreadable removed.json shows nothing and says so; unreadable replies lines are skipped', (t) => {
