@@ -4,7 +4,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
-import { loadCorpus, sessionMedian, MAX_CHARS } from '../lib/corpus.mjs';
+import { loadCorpus, sessionMedian, readDay, dayFiles, MAX_CHARS } from '../lib/corpus.mjs';
 
 const sb0 = (t) => { const sb = makeSandbox(); t.after(() => sb.cleanup()); return sb; };
 const texts = (r) => r.blocks.map((b) => b.text);
@@ -73,4 +73,23 @@ test('sessionMedian leaves out blocks the exclude callback drops (removed replie
   writeReplies(sb, 'a', '2026-12-02', [{ text: 'x'.repeat(10), session: 'A' }, { text: 'y'.repeat(20), session: 'B' }, { text: 'z'.repeat(30), session: 'C' }, { text: 'GONE'.repeat(100), session: 'D' }]);
   assert.equal(sessionMedian(p), 30);
   assert.equal(sessionMedian(p, { exclude: (b) => b.text.startsWith('GONE') }), 20);
+});
+test('readDay returns one day in file order, skips torn and foreign lines, and is empty for a missing day', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  mkdirSync(p.replies, { recursive: true });
+  const mk = (uuid, ts) => JSON.stringify({ v: 1, uuid, msg: null, session: 's', ts, text: uuid });
+  writeFileSync(join(p.replies, '2026-12-03.jsonl'), [
+    mk('late', '2026-12-03T09:00:00.000Z'), '{"v":2,"uuid":"z","ts":"2026-12-03T07:01:00.000Z","text":"v2"}',
+    '{"v":1,"uuid":"y","ts":"2026-12-03T07:02:00.000Z"}', mk('early', '2026-12-03T07:00:00.000Z'),
+    '{"v":1,"uuid":"x","ts":"2026-12-03T07:00:00.000Z","te',
+  ].join('\n'));
+  assert.deepEqual(readDay(p, '2026-12-03').map((b) => b.uuid), ['late', 'early']);
+  assert.deepEqual(readDay(p, '2026-12-04'), []);
+});
+test('dayFiles is ascending, ignores misnamed files, and is empty without a directory', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  assert.deepEqual(dayFiles(p), []);
+  mkdirSync(p.replies, { recursive: true });
+  for (const n of ['2026-12-05.jsonl', '2026-12-01.jsonl', 'notes.txt', '2026-12-02.jsonl.bak']) writeFileSync(join(p.replies, n), '');
+  assert.deepEqual(dayFiles(p), ['2026-12-01', '2026-12-05']);
 });
