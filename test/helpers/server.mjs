@@ -3,10 +3,10 @@ import { ensureToken } from '../../lib/token.mjs';
 import { createServer, listenLocal } from '../../lib/server.mjs';
 import { mkdirSync } from 'node:fs';
 
-export async function startTestServer(sb, { webDir, token, maxChars } = {}) {
+export async function startTestServer(sb, { webDir, token, maxChars, ai } = {}) {
   mkdirSync(sb.home, { recursive: true });
   token ??= ensureToken(sb.home);
-  const server = createServer({ home: sb.home, token, version: '9.9.9', webDir, tz: 'UTC', userHome: sb.userHome, homedir: sb.homedir, maxChars });
+  const server = createServer({ home: sb.home, token, version: '9.9.9', webDir, tz: 'UTC', userHome: sb.userHome, homedir: sb.homedir, maxChars, env: sb.env, ai });
   const port = await listenLocal(server, 0);
   const req = ({ method = 'GET', path = '/', headers = {}, body, auth = true } = {}) => new Promise((resolve, reject) => {
     const h = { host: `127.0.0.1:${port}`, ...(auth ? { 'x-calligram-token': token } : {}), ...(method === 'POST' ? { origin: `http://127.0.0.1:${port}` } : {}) };
@@ -24,5 +24,5 @@ export async function startTestServer(sb, { webDir, token, maxChars } = {}) {
   });
   // A fresh single-use login code, as bin/open.mjs gets one: master token header, no Origin.
   const loginCode = async () => (await req({ method: 'POST', path: '/api/login-code', headers: { origin: undefined } })).json().code;
-  return { port, token, server, req, loginCode, close: () => new Promise((res) => { server.closeAllConnections(); server.close(() => res()); }) };
+  return { port, token, server, req, loginCode, close: async () => { await server.ai.shutdown(); await new Promise((res) => { server.closeAllConnections(); server.close(() => res()); }); } };
 }

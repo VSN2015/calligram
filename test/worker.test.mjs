@@ -6,7 +6,10 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, existsSync, readFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeSandbox, readLogs } from './helpers/sandbox.mjs';
+import { makeSandbox, readLogs, waitFor } from './helpers/sandbox.mjs';
+import { writeProject } from './helpers/fakeproject.mjs';
+import { createAi } from '../lib/ai.mjs';
+import { readPicture } from '../lib/pictures.mjs';
 import { startWorker, readWorkerInfo, pingWorker, workerLooksAlive, DEFAULT_PORT } from '../lib/worker.mjs';
 import { readToken } from '../lib/token.mjs';
 import { workerJsonPath } from '../lib/paths.mjs';
@@ -126,10 +129,32 @@ test('stop() leaves a worker.json that belongs to another pid alone', async (t) 
 });
 
 test('worker modules never import the collector or any network client', () => {
-  for (const f of ['lib/worker.mjs', 'lib/server.mjs', 'lib/routes.mjs', 'lib/guard.mjs', 'lib/pictures.mjs', 'lib/corpus.mjs', 'lib/diagnose.mjs', 'lib/images.mjs'].filter((f) => existsSync(new URL(`../${f}`, import.meta.url)))) {
+  for (const f of ['lib/worker.mjs', 'lib/server.mjs', 'lib/routes.mjs', 'lib/guard.mjs', 'lib/pictures.mjs', 'lib/corpus.mjs', 'lib/diagnose.mjs', 'lib/images.mjs', 'lib/ai.mjs', 'lib/claude-run.mjs', 'lib/jobs.mjs', 'lib/draw.mjs', 'lib/svg.mjs', 'lib/routes-draw.mjs'].filter((f) => existsSync(new URL(`../${f}`, import.meta.url)))) {
     const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
     assert.doesNotMatch(src, /sweep\.mjs|node:https|node:tls|node:dns|node:dgram|\bfetch\(/, f);
   }
+});
+
+test('claude-run.mjs imports only child_process, fs, path and os', () => {
+  const src = readFileSync(new URL('../lib/claude-run.mjs', import.meta.url), 'utf8');
+  const mods = [...src.matchAll(/(?:from|import\()\s*['"]([^'"]+)['"]/g)].map((m) => m[1]);
+  assert.ok(mods.length > 0);
+  for (const m of mods) assert.ok(['node:child_process', 'node:fs', 'node:path', 'node:os'].includes(m), m);
+});
+
+test('stop() aborts a running drawing before it returns, and the record reads interrupted', async (t) => {
+  const { sb, start } = await setup(t);
+  const paths = writeProject(sb.home, 'alpha');
+  let aborted = false, started = false;
+  const run = ({ signal }) => new Promise((resolve) => { started = true; signal.addEventListener('abort', () => { aborted = true; resolve({ ok: false, code: 'cancelled' }); }); });
+  const ai = createAi({ home: sb.home, env: sb.env, resolve: () => ({ file: '/fake/claude', prefix: [] }), run });
+  const w = await start({ ai });
+  const r = ai.startDrawing('alpha', paths, { range: { kind: 'all' }, style: 'fill', phrase: 'a cat' });
+  assert.equal(r.ok, true);
+  await waitFor(() => started);
+  await w.stop();
+  assert.equal(aborted, true);
+  assert.equal(readPicture(paths, r.record.id).subject.error, 'interrupted');
 });
 
 // A listener on the recorded port that does not hold the token: answers pings with a made-up mac.
