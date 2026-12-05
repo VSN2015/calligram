@@ -1,0 +1,1 @@
+{"exit":1,"stdout":"{\"type\":\"result\",\"is_error\":true,\"api_error_status\":404,\"result\":\"There's an issue with the selected model (no-such-model-xyz). It may not exist or you may not have access to it.\",\"total_cost_usd\":0,\"modelUsage\":{}}","stderr":"[claude-code:unrecognized_model] {\"model\":\"no-such-model-xyz\",\"query_source\":\"sdk\"}\n"}

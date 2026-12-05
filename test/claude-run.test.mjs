@@ -1,0 +1,98 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { runClaude, findClaude, headlessEnv, classifyFailure, RUN_CODES, SMALLEST_MODEL, HEADLESS_ARGS, SCRUBBED_ENV } from '../lib/claude-run.mjs';
+import { fakeCommand, fakeEnv } from './helpers/fakeclaude.mjs';
+
+const tmp = (t) => { const d = mkdtempSync(path.join(tmpdir(), 'calligram-cr-')); t.after(() => rmSync(d, { recursive: true, force: true })); return d; };
+const tmpLog = (t) => path.join(tmp(t), 'log.jsonl');
+const readLog = (f) => JSON.parse(readFileSync(f, 'utf8').trim().split('\n')[0]);
+const base = (mode, log, o = {}) => ({ command: fakeCommand(), prompt: 'p', timeoutMs: 10000, cwd: tmpdir(), env: fakeEnv(mode, log), ...o });
+const gone = async (pid) => {
+  for (let i = 0; i < 40; i++) { try { process.kill(pid, 0); } catch (e) { return e.code === 'ESRCH'; } await new Promise((r) => setTimeout(r, 50)); }
+  return false;
+};
+
+test('the arguments are the fixed headless set plus the smallest model, and never a fallback or a resume', async (t) => {
+  const log = tmpLog(t); await runClaude({ ...base('ok', log), prompt: 'CANARY-PROMPT', system: 'SYS' });
+  const { argv } = readLog(log);
+  assert.deepEqual(argv.slice(0, HEADLESS_ARGS.length), HEADLESS_ARGS);
+  assert.equal(argv[argv.indexOf('--model') + 1], SMALLEST_MODEL);
+  assert.equal(argv[argv.indexOf('--system-prompt') + 1], 'SYS');
+  for (const bad of ['--fallback-model', '--resume', '--continue', '--session-id', '-r', '-c']) assert.ok(!argv.includes(bad), bad);
+  assert.ok(argv.includes('--no-session-persistence'));
+});
+test('the prompt goes through stdin only, never through argv', async (t) => {
+  const log = tmpLog(t); await runClaude({ ...base('ok', log), prompt: 'CANARY-PROMPT' });
+  const { argv, stdin } = readLog(log);
+  assert.equal(stdin, 'CANARY-PROMPT');
+  assert.ok(!JSON.stringify(argv).includes('CANARY'));
+});
+test('the child env drops CLAUDECODE, ANTHROPIC_MODEL and CLAUDE_* except CLAUDE_CONFIG_DIR, keeps login names, and marks itself headless', async (t) => {
+  const log = tmpLog(t);
+  const env = fakeEnv('ok', log, { ANTHROPIC_MODEL: 'opus', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_PLUGIN_ROOT: '/r', CLAUDE_PROJECT_DIR: '/p', CLAUDE_CONFIG_DIR: '/c', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_USE_BEDROCK: '1' });
+  await runClaude({ ...base('ok', log), env });
+  const { envNames } = readLog(log);
+  for (const n of ['ANTHROPIC_MODEL', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PROJECT_DIR', 'CLAUDE_CODE_USE_BEDROCK']) assert.ok(!envNames.includes(n), n);
+  for (const n of ['CLAUDE_CONFIG_DIR', 'ANTHROPIC_API_KEY', 'PATH', 'CALLIGRAM_HEADLESS', 'CALLIGRAM_NO_WORKER']) assert.ok(envNames.includes(n), n);
+  assert.ok(SCRUBBED_ENV.exact.includes('CLAUDECODE'));
+  assert.equal(headlessEnv({ A: '1' }).CALLIGRAM_HEADLESS, '1');
+});
+test('success returns the text, the cost and the models, and only haiku-family models are accepted', async () => {
+  assert.deepEqual(await runClaude(base('ok')), { ok: true, text: '<svg/>', costUsd: 0.001, models: ['claude-haiku-fake'] });
+  for (const mode of ['models:claude-haiku-x,claude-opus-x', 'models:claude-sonnet-x', 'nomodels']) assert.deepEqual(await runClaude(base(mode)), { ok: false, code: 'wrong_model' }, mode);
+});
+test('a hanging child is killed at the deadline and is really gone', async (t) => {
+  const log = tmpLog(t); const t0 = Date.now();
+  assert.deepEqual(await runClaude({ ...base('hang', log), timeoutMs: 800 }), { ok: false, code: 'timeout' });
+  assert.ok(Date.now() - t0 < 5000);
+  assert.ok(await gone(readLog(log).pid));
+});
+test('an AbortSignal cancels and kills; output over maxBytes is too_big and kills', async (t) => {
+  const log = tmpLog(t); const ac = new AbortController();
+  const p = runClaude({ ...base('hang', log), signal: ac.signal });
+  for (let i = 0; i < 100; i++) { try { readLog(log); break; } catch { await new Promise((r) => setTimeout(r, 50)); } }
+  ac.abort();
+  assert.deepEqual(await p, { ok: false, code: 'cancelled' });
+  assert.ok(await gone(readLog(log).pid));
+  const log2 = tmpLog(t);
+  assert.deepEqual(await runClaude({ ...base('big', log2), maxBytes: 1000 }), { ok: false, code: 'too_big' });
+  assert.ok(await gone(readLog(log2).pid));
+  assert.deepEqual(await runClaude({ ...base('ok'), signal: AbortSignal.abort() }), { ok: false, code: 'cancelled' });
+});
+test('real failure samples map to their codes; plain failure is claude_failed; junk is bad_json; a missing binary is spawn_failed', async () => {
+  for (const [mode, code] of [['sample:unknown-flag', 'unsupported_claude'], ['sample:not-logged-in', 'not_logged_in'], ['sample:bad-model', 'model_unavailable'], ['error', 'claude_failed'], ['bad-json', 'bad_json']]) {
+    assert.deepEqual(await runClaude(base(mode)), { ok: false, code }, mode);
+  }
+  assert.deepEqual(await runClaude({ ...base('ok'), command: { file: '/no/such/claude', prefix: [] } }), { ok: false, code: 'spawn_failed' });
+  assert.equal(classifyFailure({ exit: 1, stdout: '{"is_error":true,"result":"Rate limit reached"}', stderr: '' }), 'rate_limited');
+});
+test('a failure never carries stdout, stderr or the prompt', async () => {
+  for (const mode of ['sample:unknown-flag', 'sample:not-logged-in', 'error', 'bad-json', 'nomodels', 'hang']) {
+    const r = await runClaude({ ...base(mode, undefined, { prompt: 'SECRET' }), timeoutMs: mode === 'hang' ? 500 : 10000 });
+    assert.equal(r.ok, false); assert.deepEqual(Object.keys(r), ['ok', 'code']);
+  }
+});
+test('findClaude: override, PATH, fixed places, nothing; a directory named claude is refused; win32 wants .exe', () => {
+  const files = (...fs) => (p) => fs.includes(p);
+  const env = { PATH: '/a:/b' }; const homedir = () => '/h';
+  assert.deepEqual(findClaude({ ...env, CALLIGRAM_CLAUDE: '/x/claude' }, { homedir, isFile: files('/x/claude', '/a/claude') }), { file: '/x/claude', prefix: [] });
+  assert.equal(findClaude({ ...env, CALLIGRAM_CLAUDE: 'rel/claude' }, { homedir, isFile: files('rel/claude') }), null);
+  assert.equal(findClaude(env, { homedir, isFile: files('/b/claude', '/usr/local/bin/claude') }).file, '/b/claude');
+  assert.equal(findClaude(env, { homedir, isFile: files('/usr/local/bin/claude', '/h/.local/bin/claude') }).file, '/h/.local/bin/claude');
+  assert.equal(findClaude(env, { homedir, isFile: files('/opt/homebrew/bin/claude') }).file, '/opt/homebrew/bin/claude');
+  assert.equal(findClaude(env, { homedir, isFile: () => false }), null);
+  const w = { homedir: () => 'C:\\Users\\u', platform: 'win32' };
+  assert.equal(findClaude({ PATH: 'C:\\bin' }, { ...w, isFile: files('C:\\bin\\claude') }), null);
+  assert.equal(findClaude({ PATH: 'C:\\bin' }, { ...w, isFile: files('C:\\bin\\claude.exe') }).file, 'C:\\bin\\claude.exe');
+});
+test('findClaude refuses a real directory named claude', (t) => {
+  const d = tmp(t); mkdirSync(path.join(d, 'claude'));
+  assert.equal(findClaude({ PATH: d }, { homedir: () => d }), null);
+});
+test('every RUN_CODES entry is a distinct lower-case snake_case string', () => {
+  assert.equal(new Set(RUN_CODES).size, RUN_CODES.length);
+  for (const c of RUN_CODES) assert.match(c, /^[a-z_]{1,30}$/);
+});

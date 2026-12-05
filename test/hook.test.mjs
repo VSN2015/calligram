@@ -168,3 +168,11 @@ test('a worker that cannot be spawned is logged and never breaks the hook', (t) 
   assert.match(JSON.parse(r.stdout).systemMessage, /saving Claude's replies/);
   assert.match(readLogs(sb), /"code":"EACCES".*"event":"worker_spawn_failed"/);
 });
+
+test('CALLIGRAM_HEADLESS makes the hook a no-op: no sweep, no worker, no home, empty output', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const started = []; const spawns = [];
+  const r = handleHook({ event: 'session-start', stdinText: input(sb), env: { ...sb.env, CALLIGRAM_HEADLESS: '1', CALLIGRAM_NO_WORKER: undefined }, homedir: sb.homedir, spawnSweep: (a) => spawns.push(a), spawnWorker: (a) => started.push(a), workerAlive: () => false });
+  assert.deepEqual(r, { stdout: '' });
+  assert.deepEqual([spawns, started], [[], []]);
+  assert.equal(existsSync(sb.home), false);
+});

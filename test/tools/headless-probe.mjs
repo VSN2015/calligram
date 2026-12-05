@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
+import { HEADLESS_ARGS, headlessEnv } from '../../lib/claude-run.mjs';
 import { breakingVars, countHookEvents } from './probe-lib.mjs';
 
 const CHECKS = ['login', 'model', 'persistence', 'hooks', 'env', 'errors'];
@@ -20,13 +21,14 @@ const flagVals = new Set(['--candidate', '--delay', '--out'].flatMap((n) => (A.i
 let wanted = A.filter((a) => !a.startsWith('--') && !flagVals.has(a));
 if (wanted.includes('all')) wanted = CHECKS;
 if (!wanted.length || wanted.some((w) => !CHECKS.includes(w))) {
-  console.error('usage: headless-probe.mjs <login|model|persistence|hooks|env|errors|all>... [--candidate safe|sources|control] [--delay s] [--out file]');
+  console.error('usage: headless-probe.mjs <login|model|persistence|hooks|env|errors|all>... [--candidate safe|sources|control|shipped] [--delay s] [--out file]');
   process.exit(2);
 }
 
 // --tools takes many values, so --model stays last.
 function args(cand, { format = 'json', model = MODEL, extra = [] } = {}) {
   const f = ['--output-format', format, ...(format === 'stream-json' ? ['--verbose', '--include-hook-events'] : [])];
+  if (cand === 'shipped') return [...HEADLESS_ARGS.slice(0, 3), ...f, ...extra, '--tools', '', '--model', model];
   if (cand === 'control') return ['-p', ...f, ...extra, '--model', model];
   const iso = cand === 'safe'
     ? ['--safe-mode']
@@ -37,7 +39,7 @@ function args(cand, { format = 'json', model = MODEL, extra = [] } = {}) {
 const mkcwd = () => mkdtempSync(join(tmpdir(), 'calligram-probe-'));
 function run(a, { cwd, env = {}, drop = [], keep = false } = {}) {
   const before = keep ? [] : snap().mine;
-  const e = { ...process.env, ...env };
+  const e = { ...(candidate === 'shipped' ? headlessEnv(process.env) : process.env), ...env };
   for (const d of drop) delete e[d];
   const t = Date.now();
   const r = spawnSync('claude', a, { cwd: cwd ?? mkcwd(), env: e, input: PROMPT, encoding: 'utf8', timeout: 180000 });
