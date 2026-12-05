@@ -130,3 +130,16 @@ test('sessions are empty in mode off and when removed.json is unreadable, skip e
   const k = (await get()).json();
   assert.deepEqual(k.sessions, []); assert.equal(k.summaries.length, 1);
 });
+test('items keep the cleaned model text as is (control characters already stripped) and the route answers 404 for an unknown project and for POST', async (t) => {
+  const { sb, paths, s } = await up(t, { memory: 'ai' });
+  const day = new Date().toISOString().slice(0, 10);
+  writeReplies(sb, 'a', day, [{ text: 'x'.repeat(1600), session: 's1', ts: new Date().toISOString() }]);
+  writeSummary(paths, { ...SUM('s1', 'T', new Date().toISOString()), from: new Date(Date.now() - 1000).toISOString(), open: ['<b>do</b> & "this"', 'two'] });
+  const r = await s.req({ path: '/api/projects/a/next-steps' });
+  assert.equal(r.status, 200);
+  assert.match(r.headers['content-type'], /^application\/json/);
+  assert.deepEqual(r.json(), { items: ['<b>do</b> & "this"', 'two'] });
+  assert.equal((await s.req({ path: '/api/projects/nope/next-steps' })).status, 404);
+  assert.equal((await s.req({ method: 'POST', path: '/api/projects/a/next-steps', body: '{}' })).status, 404);
+  assert.equal((await s.req({ path: '/api/projects/a/next-steps', auth: false })).status, 401);
+});
