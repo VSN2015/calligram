@@ -22,14 +22,17 @@ const NOISE = /script|\son\w+\s*=|javascript:|https?:|\/\/|foreignObject|<!|<\?|
 const scan = (svg) => svg.replace(' xmlns="http://www.w3.org/2000/svg"', '');
 const COMMAND = { file: '/fake/claude', prefix: [] };
 const Q = 'range=day&anchor=2026-12-03&style=fill';
-const gate = () => { let open; const p = new Promise((r) => { open = r; }); return { p, open }; };
+// A fake run waits on its gate and ignores the abort signal, so a test that fails before opening its gate would leave shutdown (in s.close) waiting
+// for ever: the failure turned into a hang. Every gate is opened when the test ends.
+const gates = [];
+const gate = () => { let open; const p = new Promise((r) => { open = r; }); gates.push(open); return { p, open }; };
 
 async function up(t, { run = async () => ({ ok: true, text: GOOD }), resolve = () => COMMAND, maxPending } = {}) {
   const sb = makeSandbox();
   const paths = writeProject(sb.home, 'a');
   const ai = createAi({ home: sb.home, env: sb.env, resolve, run, maxPending });
   const s = await startTestServer(sb, { ai });
-  t.after(async () => { await s.close(); sb.cleanup(); });
+  t.after(async () => { for (const open of gates.splice(0)) open(); await s.close(); sb.cleanup(); });
   const draw = (phrase = 'a cat', qs = Q, body) => s.req({ method: 'POST', path: `/api/projects/a/drawings?${qs}`, body: body ?? JSON.stringify({ phrase }) });
   const status = (id) => readPicture(paths, id)?.subject.status;
   return { sb, s, paths, ai, draw, status };
