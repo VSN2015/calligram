@@ -1,7 +1,7 @@
 // A reusable in-page confirm box (no window.confirm). All text goes through textContent.
 export const canConfirm = (expect, typed) => expect === null || typed === expect;
 
-export function createConfirm(root, { message, confirmLabel, cancelLabel, expect = null, inputLabel, onConfirm }) {
+export function createConfirm(root, { message, confirmLabel, cancelLabel, expect = null, inputLabel, onConfirm, onCancel, persistent = false }) {
   const doc = root.ownerDocument;
   const el = (tag, props = {}) => Object.assign(doc.createElement(tag), props);
   const alert = el('p', { textContent: message });
@@ -17,7 +17,7 @@ export function createConfirm(root, { message, confirmLabel, cancelLabel, expect
   const sync = () => { ok.disabled = !canConfirm(expect, input ? input.value : ''); };
   const lock = (on) => { cancel.disabled = on; ok.disabled = on || !canConfirm(expect, input ? input.value : ''); if (input) input.disabled = on; };
   input?.addEventListener('input', sync);
-  cancel.addEventListener('click', () => close());
+  cancel.addEventListener('click', () => { if (persistent) open({ focus: false }); else close(); onCancel?.(); }); // persistent: a box with no opener button only resets
   ok.addEventListener('click', async () => {
     if (ok.disabled) return;
     lock(true);

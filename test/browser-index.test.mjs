@@ -139,7 +139,7 @@ test('a stored sentence with markup-like characters is shown as text in the list
 });
 
 // ---- library page (task 6) ----
-const NEW_KEYS = ['library.live', 'library.delete', 'library.deleteMessage', 'library.deleteConfirm', 'library.cancel', 'library.drawing', 'library.failed', 'library.sharpnessOnly',
+const NEW_KEYS = ['library.live', 'library.delete', 'library.deleteMessage', 'library.deleteConfirm', 'library.cancel', 'library.drawing', 'library.failed',
   'thumb.too_big', 'thumb.removed_unreadable', 'thumb.empty', 'thumb.no_image', 'thumb.canvas_blocked', 'thumb.error', 'imported.line',
   'danger.title', 'danger.what', 'danger.keeps', 'danger.reenabled', 'danger.typeName', 'danger.confirm', 'danger.done', 'danger.mismatch', 'danger.busy'];
 const utcToday = () => new Date().toISOString().slice(0, 10);
@@ -212,6 +212,7 @@ test('the wipe confirm button exists disabled and the section states what stays 
   assert.ok(out.includes("Settings, the memory switch and today's AI call counters stay".replace("'", '&#39;')) || out.includes("Settings, the memory switch and today's AI call counters stay"));
   assert.ok(out.includes('is still turned on for this project, text Claude writes from now on is saved again'));
   assert.ok(out.includes('/plugin'));
+  assert.match(out, /<div id="wipe"(?![^>]*hidden)[\s\S]*?<p role="alert"><\/p>/); // alert carries errors only
 });
 
 test('the imported line shows the reply count and earliest day once per project', { skip }, async (t) => {

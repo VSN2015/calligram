@@ -42,6 +42,7 @@ async function loadAi() {
 
 async function loadProject(slug) {
   const stale = () => $('project').value !== slug;
+  $('pictures').replaceChildren(); $('wipe').replaceChildren(); // a failed switch never leaves the old project's buttons
   const status = await getJson(`/api/projects/${seg(slug)}/status`);
   if (stale()) return;
   const warning = warningText(status, t);
@@ -74,6 +75,7 @@ function card(slug, p, stale, lazy) {
   const a = document.createElement('a');
   a.setAttribute('href', `/picture?p=${seg(slug)}&i=${seg(p.id)}`);
   const label = document.createElement('span');
+  label.id = `lbl-${p.id}`;
   label.textContent = `${t(RANGE[p.range.kind])}${p.range.anchor ? ` · ${p.range.anchor}` : ''}`;
   a.append(canvas, label);
   if (p.ongoing) {
@@ -91,14 +93,18 @@ function card(slug, p, stale, lazy) {
   if (p.subject?.phrase) li.append(Object.assign(document.createElement('p'), { textContent: `“${p.subject.phrase}”` })); // text, never markup
   const conf = document.createElement('div');
   const del = Object.assign(document.createElement('button'), { type: 'button', textContent: t('library.delete') });
+  del.setAttribute('aria-describedby', label.id);
   li.append(state, del, conf);
   const box = createConfirm(conf, {
     message: t('library.deleteMessage'), confirmLabel: t('library.deleteConfirm'), cancelLabel: t('library.cancel'),
+    onCancel: () => del.focus(),
     onConfirm: async () => {
       try { await postJson(`${base}/delete`, {}); } catch (e) {
         if (e.status !== 404) throw new Error(t(e.code === 'drawing_in_progress' ? 'library.drawing' : 'err.generic'));
       }
+      const next = li.nextElementSibling?.querySelector('a') ?? $('library-title');
       li.remove();
+      next.focus();
       $('none').hidden = $('pictures').children.length > 0;
     },
   });
@@ -135,7 +141,7 @@ function wipeBox(slug) {
   root.replaceChildren();
   const name = $('project').selectedOptions[0].textContent;
   createConfirm(root, {
-    message: t('danger.what'), confirmLabel: t('danger.confirm'), cancelLabel: t('library.cancel'), expect: name, inputLabel: t('danger.typeName'),
+    message: '', persistent: true, confirmLabel: t('danger.confirm'), cancelLabel: t('library.cancel'), expect: name, inputLabel: t('danger.typeName'),
     onConfirm: async () => {
       try { await postJson(`/api/projects/${seg(slug)}/wipe`, { confirm: name }); } catch (e) {
         throw new Error(t(e.code === 'confirm_mismatch' ? 'danger.mismatch' : e.code === 'busy' ? 'danger.busy' : 'err.generic'));
@@ -178,7 +184,11 @@ async function main() {
   applyStrings(document, t);
   document.documentElement.lang = locale;
   $('anchor').value = today();
-  if (new URLSearchParams(location.search).get('wiped')) notice(t('danger.done'));
+  if (new URLSearchParams(location.search).get('wiped')) {
+    notice(t('danger.done'));
+    const q = new URLSearchParams(location.search); q.delete('wiped');
+    history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+  }
   const projects = await getJson('/api/projects');
   if (projects.length === 0) { $('empty').hidden = false; return; }
   const select = $('project');
