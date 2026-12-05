@@ -34,7 +34,7 @@ test('deleting a picture removes its record and its subject file and nothing els
   assert.deepEqual(readPicture(paths, y.id), y);
   assert.ok(existsSync(join(paths.dir, y.subject.file)));
   assert.deepEqual(ls(paths.replies), ['2026-12-03.jsonl']);
-  assert.deepEqual((await s.req({ path: '/api/projects/a/pictures' })).json(), [y]);
+  assert.deepEqual((await s.req({ path: '/api/projects/a/pictures' })).json(), [{ ...y, ongoing: false }]);
 });
 
 test('deleting twice gives 404; an id with .. or of another project gives 404 and touches no file outside subjects/<id>.*', async (t) => {
