@@ -16,7 +16,9 @@ const RANGE = { kind: 'day', anchor: '2026-12-03' };
 const COMMAND = { file: '/fake/claude', prefix: [] };
 const input = (phrase = 'a cat') => ({ range: RANGE, style: 'glow', phrase });
 const okRun = (text = GOOD) => async () => ({ ok: true, text, costUsd: 0.001, models: ['haiku'] });
-const gate = () => { let open; const p = new Promise((r) => { open = r; }); return { p, open }; };
+// A fake run may wait on a gate and ignore the abort signal: a test failing before it opens its gate would hang shutdown. Every gate is opened when the test ends.
+const gates = [];
+const gate = () => { let open; const p = new Promise((r) => { open = r; }); gates.push(open); return { p, open }; };
 const status = (paths, id) => readPicture(paths, id)?.subject.status;
 
 function setup(t, o = {}) {
@@ -26,7 +28,7 @@ function setup(t, o = {}) {
   const calls = [];
   const run = o.run ?? okRun();
   const ai = createAi({ home: sb.home, env: sb.env, resolve: () => COMMAND, ...o, run: (a) => { calls.push(a); return run(a); } });
-  t.after(() => ai.shutdown());
+  t.after(() => { for (const open of gates.splice(0)) open(); return ai.shutdown(); });
   return { sb, paths, ai, calls };
 }
 

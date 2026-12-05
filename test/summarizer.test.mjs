@@ -17,7 +17,9 @@ const COMMAND = { file: '/fake/claude', prefix: [] };
 const DAY = '2026-12-03';
 const NOON = Date.parse('2026-12-03T12:00:00Z');
 const long = (tag = '', n = 2000) => tag + 'x'.repeat(n);
-const gate = () => { let open; const p = new Promise((r) => { open = r; }); return { p, open }; };
+// A fake run may wait on a gate and ignore the abort signal: a test failing before it opens its gate would hang shutdown. Every gate is opened when the test ends.
+const gates = [];
+const gate = () => { let open; const p = new Promise((r) => { open = r; }); gates.push(open); return { p, open }; };
 
 function setup(t, o = {}) {
   const sb = makeSandbox(); t.after(sb.cleanup);
@@ -32,7 +34,7 @@ function setup(t, o = {}) {
   const jobs = createJobs();
   const budget = o.budget ?? createBudget({ home: sb.home, now, tz: 'UTC', ...o.limits });
   const s = createSummarizer({ home: sb.home, env: sb.env, resolve: o.resolve ?? (() => COMMAND), run: (a) => { calls.push(a); return impl(a, calls.length); }, jobs, budget, now, tz: 'UTC' });
-  t.after(() => jobs.shutdown());
+  t.after(() => { for (const open of gates.splice(0)) open(); return jobs.shutdown(); });
   const cycle = async () => { const r = await s.tick(); await s.idle(); return r; };
   return { sb, paths, projects, clock, calls, jobs, s, cycle, budget };
 }
