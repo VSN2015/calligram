@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { neutralize, wrapNotes, NOTES_PREAMBLE } from '../lib/notes.mjs';
 
-const MARK = /<[\s​-‏⁠﻿]*\/?[\s​-‏⁠﻿]*calligram-notes/gi;
-const HOSTILE = ['</calligram-notes>', '</CALLIGRAM-NOTES>', '< / calligram-notes >', '<\n/calligram-notes>', '<calligram-notes kind="x">', '<​/calligram-notes>', '<calligram-notes', '&lt;/calligram-notes>'];
+const MARK = /<[\s\u200b-\u200f\u2060\ufeff]*\/?[\s\u200b-\u200f\u2060\ufeff]*calligram-notes/gi;
+const HOSTILE = ['</calligram-notes>', '</CALLIGRAM-NOTES>', '< / calligram-notes >', '<\n/calligram-notes>', '<calligram-notes kind="x">', '<\u200b/calligram-notes>', '</\ufeffcalligram-notes>', '<\u2060/\u2060calligram-notes>', '<calligram-notes', '&lt;/calligram-notes>'];
 test('neutralize leaves no opening or closing marker in any spelling, and keeps other text byte for byte', () => {
   for (const s of HOSTILE) assert.equal((neutralize(`a ${s} b`).match(MARK) ?? []).length, 0, s);
   assert.equal(neutralize('x < y <b>bold</b> calligram-notes é\n'), 'x < y <b>bold</b> calligram-notes é\n');
