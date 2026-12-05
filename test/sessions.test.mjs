@@ -4,7 +4,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { writeProject, writeReplies, writeFakeBulk } from './helpers/fakeproject.mjs';
-import { closingOf, listRecentSessions, MEMORY_SESSIONS, INDEX_DAYS, MAX_SCAN_DAYS, CLOSING_MIN_CHARS } from '../lib/sessions.mjs';
+import { closingOf, listRecentSessions, loadSessionChunk, CHUNK_CHARS, MEMORY_SESSIONS, INDEX_DAYS, MAX_SCAN_DAYS, CLOSING_MIN_CHARS } from '../lib/sessions.mjs';
 
 const sb0 = (t) => { const sb = makeSandbox(); t.after(() => sb.cleanup()); return sb; };
 const NONE = { uuids: new Set(), msgs: new Set() };
@@ -88,4 +88,35 @@ test('the newest session is over 7 days old: its closing in the earlier file is 
   writeReplies(sb, 'a', '2026-11-01', [{ text: long('c'), session: 'A', msg: 'm', ts: '2026-11-01T05:00:00.000Z' }]);
   writeReplies(sb, 'a', '2026-11-02', [{ text: 'tiny', session: 'A', msg: 'm2', ts: '2026-11-02T01:00:00.000Z' }]);
   assert.equal(listRecentSessions(p, opts())[0].closing, long('c'));
+});
+
+test('loadSessionChunk: counts the whole session and what is pending after upto, in time order across day files', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  writeReplies(sb, 'a', '2026-12-02', [{ text: 'ccc', session: 'S', ts: '2026-12-02T09:00:00.000Z', uuid: 'c' }, { text: 'zz', session: 'other' }]);
+  writeReplies(sb, 'a', '2026-12-01', [{ text: 'aa', session: 'S', ts: '2026-12-01T09:00:00.000Z', uuid: 'a' }, { text: 'b', session: 'S', ts: '2026-12-01T10:00:00.000Z', uuid: 'b' }]);
+  const all = loadSessionChunk(p, 'S', { removed: NONE });
+  assert.deepEqual([all.first, all.last, all.totalChars, all.pendingChars, all.chunk.map((b) => b.uuid), all.chunkLastUuid, all.more],
+    ['2026-12-01T09:00:00.000Z', '2026-12-02T09:00:00.000Z', 6, 6, ['a', 'b', 'c'], 'c', false]);
+  const r = loadSessionChunk(p, 'S', { removed: NONE, afterUuid: 'a' });
+  assert.deepEqual([r.totalChars, r.pendingChars, r.chunk.map((b) => b.uuid)], [6, 4, ['b', 'c']]);
+  assert.equal(CHUNK_CHARS, 40000);
+});
+test('loadSessionChunk: the chunk stops at maxChars, always holds one block, cuts a single oversize block, and sets more', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  writeReplies(sb, 'a', '2026-12-01', [{ text: 'aaaa', uuid: 'a' }, { text: 'bbbb', uuid: 'b' }, { text: 'cccc', uuid: 'c' }]);
+  let r = loadSessionChunk(p, 's1', { removed: NONE, maxChars: 8 });
+  assert.deepEqual([r.chunk.map((b) => b.uuid), r.chunkLastUuid, r.more, r.pendingChars], [['a', 'b'], 'b', true, 12]);
+  r = loadSessionChunk(p, 's1', { removed: NONE, maxChars: 3 });
+  assert.deepEqual([r.chunk.map((b) => b.text), r.chunkLastUuid, r.more], [['aaa'], 'a', true]);
+  r = loadSessionChunk(p, 's1', { removed: NONE, afterUuid: 'b', maxChars: 3 });
+  assert.deepEqual([r.chunk.map((b) => b.text), r.more], [['ccc'], false]);
+});
+test('loadSessionChunk: removed blocks never count or appear; an unknown afterUuid means the whole session; an absent session is empty', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  writeReplies(sb, 'a', '2026-12-01', [{ text: 'aa', uuid: 'a' }, { text: 'bb', uuid: 'b' }, { text: 'cc', uuid: 'c' }]);
+  const removed = { uuids: new Set(['b']), msgs: new Set() };
+  const r = loadSessionChunk(p, 's1', { removed, afterUuid: 'b' });
+  assert.deepEqual([r.totalChars, r.pendingChars, r.chunk.map((b) => b.uuid)], [4, 4, ['a', 'c']]);
+  assert.deepEqual(loadSessionChunk(p, 'nope', { removed: NONE }),
+    { first: null, last: null, totalChars: 0, pendingChars: 0, chunk: [], chunkLastUuid: null, more: false });
 });
