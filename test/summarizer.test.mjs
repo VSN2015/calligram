@@ -290,9 +290,9 @@ test('every call, the one retry included, is preceded by canSpend and spend; a t
   reply(A.sb, [{ text: long(), session: 's1' }]);
   await A.cycle();
   assert.equal(A.calls.length, 2);
-  assert.deepEqual(log, ['can', 'spend', 'can', 'spend']);
+  assert.deepEqual(log, ['can', 'can', 'spend', 'can', 'spend']); // the first can is the planner's per-project check
   let n = 0;
-  const B = setup(t, { budget: stub(() => ++n === 1), run: async () => ({ ok: true, text: 'prose' }) }); // refuses the retry
+  const B = setup(t, { budget: stub(() => ++n <= 2), run: async () => ({ ok: true, text: 'prose' }) }); // refuses the retry
   reply(B.sb, [{ text: long(), session: 's1' }]);
   await B.cycle();
   assert.equal(B.calls.length, 1); assert.match(readLogs(B.sb), /bad_output/);
@@ -332,4 +332,22 @@ test('a bad first answer is not retried when the session was excluded, switched 
     g.open(); await S.s.idle();
     assert.equal(S.calls.length, 1);
   }
+});
+
+test('a project whose budget is spent submits nothing and logs summary_skipped at most once per day', async (t) => {
+  const P = setup(t, { limits: { projectLimit: 1 } });
+  reply(P.sb, ['a', 'b', 'c'].map((c, i) => ({ text: long(), session: `s${i}`, uuid: `u${i}` })));
+  await P.cycle(); assert.equal(P.calls.length, 1);
+  const before = (readLogs(P.sb).match(/summary_skipped/g) ?? []).length;
+  let submitted = 0;
+  for (let i = 0; i < 3; i++) submitted += (await P.cycle()).submitted;
+  assert.equal(submitted, 0); assert.equal(P.calls.length, 1);
+  assert.ok((readLogs(P.sb).match(/summary_skipped/g) ?? []).length - before <= 1);
+  const stub = { canSpend: () => false, spend: () => { throw new Error('no'); }, usage: () => ({}) };
+  const Q = setup(t, { budget: stub });
+  reply(Q.sb, ['a', 'b', 'c'].map((c, i) => ({ text: long(), session: `s${i}`, uuid: `u${i}` })));
+  let n = 0;
+  for (let i = 0; i < 3; i++) n += (await Q.cycle()).submitted;
+  assert.equal(n, 0); assert.equal(Q.calls.length, 0);
+  assert.equal((readLogs(Q.sb).match(/summary_skipped/g) ?? []).length, 1);
 });
