@@ -147,7 +147,7 @@ async function main() {
   if (data.blocks.length === 0 || index.n === 0) {
     await status;
     stop('empty', t('picture.empty'), true);
-  if (source.live && data.ongoing) watchStamp(stamp0, () => true); // nothing on screen to lose: new text fills the picture in
+    if (source.live && data.ongoing) watchStamp(stamp0, () => true); // nothing on screen to lose: new text fills the picture in
     return;
   }
 
@@ -316,7 +316,7 @@ async function main() {
   if (source.live) $('export-html').hidden = false;
   document.body.dataset.state = 'ready';
   say('');
-    if (shouldAskSteps({ ongoing: data.ongoing, live: source.live })) showSteps(); // once, after ready; no await: it never delays the stamp watch
+  if (shouldAskSteps({ ongoing: data.ongoing, live: source.live })) showSteps(); // once, after ready; no await: it never delays the stamp watch
   if (source.live && data.ongoing) watchStamp(stamp0, () => isIdle({ scale: renderer.info().scale, selected, query: input.value, inputFocused: /^(input|textarea|select)$/i.test(document.activeElement?.tagName ?? ''),
     dialogOpen: !$('export-warning').hidden || !$('delete-box').hidden || exportBtn.disabled || $('export-html').disabled }));
 }
@@ -333,7 +333,7 @@ async function showSteps() {
     btn.type = 'button'; btn.textContent = t('steps.copy');
     btn.addEventListener('click', async () => {
       const prompt = nextStepPrompt(item, locale);
-      li.querySelector('code')?.remove();
+      list.querySelectorAll('code').forEach((c) => c.remove());
       try { await navigator.clipboard.writeText(prompt); $('steps-status').textContent = t('steps.copied'); } catch {
         const code = document.createElement('code');
         code.textContent = prompt;
