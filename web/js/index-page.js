@@ -31,7 +31,9 @@ async function loadAi() {
   $('phrase').disabled = !aiOn;
   $('ai-off').textContent = aiOn ? '' : t(status.failed ?? aiReasonKey(status));
   $('ai-off').hidden = aiOn;
-  $('ai-cost').textContent = t('start.aiCost', { minutes: minutes(status.timeoutMs ?? 0) });
+  const known = aiOn && Number.isFinite(status.timeoutMs);
+  $('ai-cost').textContent = known ? t('start.aiCost', { minutes: minutes(status.timeoutMs) }) : '';
+  $('ai-cost').hidden = !known;
 }
 
 async function loadProject(slug) {
@@ -106,6 +108,14 @@ async function main() {
   sync();
   await loadProject(select.value);
 }
+
+// Back/forward cache restores the page with the script state frozen mid-draw.
+addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  busy = false;
+  $('draw').textContent = t('start.draw');
+  sync();
+});
 
 main().then(() => { document.body.dataset.state = 'ready'; }, (e) => {
   document.body.dataset.state = `error:${e.code ?? 'unknown'}`;

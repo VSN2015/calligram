@@ -14,7 +14,7 @@ button { padding: 0.4rem 1rem; }
 .picture-page .bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; padding: 0.5rem 1rem; }
 .picture-page .bar button { padding: 0.25rem 0.6rem; }
 .picture-page button[aria-pressed="true"] { font-weight: bold; outline: 2px solid currentColor; }
-.picture-page #notice, .picture-page #stopped, .picture-page #message { margin: 0.5rem 1rem; }
+.picture-page #notice, .picture-page #stopped, .picture-page #message, .picture-page #recover, .picture-page #alt-row, .picture-page #action-error { margin: 0.5rem 1rem; }
 .picture-page #stopped { padding: 0.5rem 0.75rem; border: 2px solid #b45309; border-radius: 4px; }
 #layout { display: flex; gap: 1rem; padding: 0 1rem 1rem; align-items: flex-start; }
 #stage { flex: 1; min-width: 0; }
@@ -34,3 +34,4 @@ button { padding: 0.4rem 1rem; }
 #ladder .rung em { font-style: normal; color: Highlight; white-space: nowrap; }
 #ladder .rung canvas { border: 2px solid transparent; border-radius: 5px; box-sizing: content-box; }
 #ladder .rung.current canvas { border-color: Highlight; }
+.picture-page #action-error { padding: 0.5rem 0.75rem; border: 2px solid #b45309; border-radius: 4px; }

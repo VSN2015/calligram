@@ -4,6 +4,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { startTestServer } from './helpers/server.mjs';
+import { createAi } from '../lib/ai.mjs';
+import { createDrawing } from '../lib/pictures.mjs';
 import { writeProject, writeReplies, makePng, PNG_1PX } from './helpers/fakeproject.mjs';
 import { findBrowser, NO_BROWSER, runPage } from './helpers/browser.mjs';
 import { STRINGS } from '../web/js/strings.js';
@@ -200,4 +202,64 @@ test('a sketch (under 2000 characters) says sketch and the next level is 1', { s
   assert.equal(out.match(/<li class="rung /g).length, 2);
   assert.doesNotMatch(out, /<li class="rung current"/);
   assert.equal(out.match(/<canvas[^>]*class="thumb"/g).length, 1);
+});
+
+// Drawing subjects: a fake ai (never the real claude) decides what the drawing job does.
+const GOOD = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000"><rect width="1600" height="1000" fill="#f00"/><circle cx="800" cy="500" r="300" fill="#fff"/></svg>';
+async function drawn(t, run) {
+  const sb = makeSandbox();
+  const paths = writeProject(sb.home, 'alpha', { name: 'Alpha project' });
+  const ai = createAi({ home: sb.home, env: sb.env, resolve: () => ({ file: '/fake/claude', prefix: [] }), run });
+  const s = await startTestServer(sb, { ai });
+  t.after(async () => { await s.close(); sb.cleanup(); });
+  return { sb, s, paths, start: async () => {
+    const r = await s.req({ method: 'POST', path: `/api/projects/alpha/drawings?range=day&anchor=${TODAY}&style=fill`, body: JSON.stringify({ phrase: 'a red cat' }) });
+    assert.equal(r.status, 202);
+    return `http://127.0.0.1:${s.port}/picture?c=${await s.loginCode()}&p=alpha&i=${r.json().id}`;
+  } };
+}
+
+test('a drawing in progress shows the drawing state and no canvas', { skip }, async (t) => {
+  const { sb, start } = await drawn(t, ({ signal }) => new Promise((r) => signal.addEventListener('abort', () => r({ ok: false, code: 'cancelled' }))));
+  writeReplies(sb, 'alpha', TODAY, [text6000()]);
+  const out = await runPage(await start(), { budgetMs: 6000 });
+  assert.match(out, /data-state="drawing"/);
+  assert.match(out, /Claude is drawing your subject\. This can take up to \d+ min/);
+  assert.match(out, /<div id="stage" hidden/);
+  assert.match(out, /<button[^>]*id="retry"[^>]*hidden/);
+});
+test('a failed drawing shows its reason, the retry button and the alternative upload, and draws nothing', { skip }, async (t) => {
+  const { sb, start } = await drawn(t, async () => ({ ok: false, code: 'timeout' }));
+  writeReplies(sb, 'alpha', TODAY, [text6000()]);
+  const out = await runPage(await start());
+  assert.match(out, /data-state="failed"/);
+  assert.match(out, /data-error="timeout"/);
+  assert.ok(out.includes(STRINGS.en['draw.fail.timeout']));
+  assert.doesNotMatch(out, /<button[^>]*id="retry"[^>]*hidden/);
+  assert.match(out, /<button[^>]*id="retry"/);
+  assert.doesNotMatch(out, /id="alt-row"[^>]*hidden/);
+  assert.match(out, /<div id="stage" hidden/);
+});
+test('a ready drawing renders like any picture: ready state, level, canvas, and the sentence in the title', { skip }, async (t) => {
+  const { sb, start } = await drawn(t, async () => ({ ok: true, text: GOOD }));
+  writeReplies(sb, 'alpha', TODAY, [text6000()]);
+  const out = await runPage(await start(), { budgetMs: 30000 });
+  assert.match(out, /data-state="ready"/);
+  assert.match(out, /data-level="1"/);
+  assert.match(out, /<span id="title">[^<]*“a red cat”/);
+  assert.doesNotMatch(out, /<div id="stage" hidden/);
+});
+test('a record stuck in drawing after a restart reads as failed/interrupted on the page', { skip }, async (t) => {
+  const { sb, s, paths } = await drawn(t, async () => ({ ok: true, text: GOOD }));
+  writeReplies(sb, 'alpha', TODAY, [text6000()]);
+  const rec = createDrawing(paths, { range: { kind: 'day', anchor: TODAY }, style: 'fill', phrase: 'a stuck cat' });
+  const out = await runPage(`http://127.0.0.1:${s.port}/picture?c=${await s.loginCode()}&p=alpha&i=${rec.id}`);
+  assert.match(out, /data-state="failed"/);
+  assert.match(out, /data-error="interrupted"/);
+});
+test('a ready drawing whose range has no text yet shows the empty state, not a blank canvas', { skip }, async (t) => {
+  const { start } = await drawn(t, async () => ({ ok: true, text: GOOD }));
+  const out = await runPage(await start(), { budgetMs: 30000 });
+  assert.match(out, /data-state="empty"/);
+  assert.match(out, /<div id="stage" hidden/);
 });

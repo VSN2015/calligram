@@ -97,3 +97,14 @@ test('every button, input, select and textarea is labelled', () => {
 test('web/js modules that are meant to be pure do not touch the DOM when imported', async () => {
   for (const f of PURE) await import(`../web/js/${f}.js`);
 });
+
+test('the picture page has a labelled retry button and replacement upload, hidden by default', () => {
+  const h = read(path.join(WEB, 'picture.html'));
+  assert.match(h, /<button(?=[^>]*id="retry")(?=[^>]*data-i18n="picture\.retry")(?=[^>]*hidden)/);
+  assert.match(h, /<input[^>]*type="file"[^>]*id="alt"[^>]*accept="image\/png,image\/jpeg,image\/webp,image\/gif"/);
+  assert.match(h, /<label for="alt" data-i18n="picture\.alt"/);
+  assert.match(h, /id="alt-row"[^>]*hidden/);
+  const i = read(path.join(WEB, 'index.html'));
+  assert.match(i, /id="phrase"[^>]*aria-describedby="phrase-hint ai-off"/);
+  assert.match(i, /id="phrase-hint"/);
+});

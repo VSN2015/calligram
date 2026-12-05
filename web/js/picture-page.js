@@ -1,5 +1,6 @@
 import { applyStrings, makeT, pickLocale } from './strings.js';
-import { getJson } from './api.js';
+import { getJson, postJson, postImage, MAX_UPLOAD_BYTES } from './api.js';
+import { subjectView, polling, actionErrorKey, failureKey, minutes } from './phrase.js';
 import { buildTextIndex, layoutText, groupReplies } from './text.js';
 import { gridFor } from './grid.js';
 import { createSampler } from './sampler.js';
@@ -16,7 +17,7 @@ const t = makeT(locale);
 const $ = (id) => document.getElementById(id);
 const seg = encodeURIComponent;
 const RANGE = { day: 'range.day', week: 'range.week', month: 'range.month', all: 'range.all' };
-const CLICK_PX = 4, PING_MS = 10000, STEP = 1.25, PAN = 60;
+const CLICK_PX = 4, PING_MS = 10000, POLL_MS = 2000, STEP = 1.25, PAN = 60;
 
 const params = new URLSearchParams(location.search);
 const slug = params.get('p'), id = params.get('i');
@@ -30,6 +31,8 @@ const stop = (state, msg, back = false) => {
   $('back2').hidden = !back;
   $('styles').hidden = $('zoom').hidden = true;
 };
+const rangeText = (range) => `${t(RANGE[range.kind])}${range.anchor ? ` · ${range.anchor}` : ''}`;
+const phraseTail = (record) => (record.subject?.phrase ? ` · “${record.subject.phrase}”` : ''); // textContent only
 const failure = (e) => stop(`error:${e.code ?? 'unknown'}`, t(e.status === 401 ? 'err.auth' : e.code === 'removed_unreadable' ? 'picture.removed' : 'err.generic'));
 
 async function showStatus() {
@@ -58,6 +61,43 @@ const loadImage = (src) => new Promise((resolve) => {
   img.src = src;
 });
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const shown = () => new Promise((r) => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r(); } }; document.addEventListener('visibilitychange', f); });
+
+// Recovery controls (retry, replacement image) for a failed drawing; each guarded against a second press.
+let acting = false;
+const oops = (msg) => { $('action-error').textContent = msg; $('action-error').hidden = !msg; };
+async function act(work, kind) {
+  if (acting) return;
+  acting = true; oops('');
+  $('retry').disabled = $('alt').disabled = true;
+  try { await work(); location.reload(); } catch (e) { oops(t(actionErrorKey(e, kind))); acting = false; $('retry').disabled = $('alt').disabled = false; }
+}
+function wireRecovery() {
+  $('retry').addEventListener('click', () => act(() => postJson(`${base}/retry`, {}), 'retry'));
+  $('alt').addEventListener('change', () => {
+    const file = $('alt').files[0];
+    if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) { $('alt').value = ''; return oops(t('err.big')); }
+    act(() => postImage(`${base}/subject`, file), 'upload');
+  });
+  addEventListener('pageshow', (e) => { if (e.persisted) { acting = false; $('retry').disabled = $('alt').disabled = false; $('alt').value = ''; } });
+}
+
+// Polls the record while Claude draws (one sequential loop: no overlap, no stale answers). Pauses while the page is hidden.
+async function untilSettled(record, minutesText) {
+  let view = subjectView(record);
+  while (polling(view)) {
+    document.body.dataset.state = 'drawing';
+    say(minutesText);
+    await sleep(POLL_MS);
+    if (document.hidden) await shown();
+    record = await getJson(base);
+    view = subjectView(record);
+  }
+  return { record, view };
+}
+
 async function main() {
   applyStrings(document, t);
   document.documentElement.lang = locale;
@@ -66,7 +106,29 @@ async function main() {
   $('back').setAttribute('href', `/?p=${seg(slug)}`);
   $('back2').firstElementChild.setAttribute('href', `/?p=${seg(slug)}`);
   watchWorker();
+  wireRecovery();
   const status = showStatus();
+
+  let record;
+  try { record = await getJson(base); } catch (e) { await status; return failure(e); }
+  let view = subjectView(record);
+  if (polling(view)) {
+    $('title').textContent = rangeText(record.range) + phraseTail(record);
+    let wait = t('picture.drawingShort');
+    try { wait = t('picture.drawing', { minutes: minutes((await getJson('/api/ai')).timeoutMs) }); } catch { /* the short text is still true */ }
+    stop('drawing', wait);
+    ({ record, view } = await untilSettled(record, wait).catch((e) => { failure(e); return { view: { state: 'error' } }; }));
+  }
+  if (view.state === 'error') return;
+  if (view.state === 'failed') {
+    await status;
+    stop('failed', t(failureKey(view.code)));
+    document.body.dataset.error = view.code;
+    $('title').textContent = rangeText(record.range) + phraseTail(record);
+    $('retry').hidden = !view.canRetry;
+    $('alt-row').hidden = !view.canReplace;
+    return;
+  }
 
   let data;
   try { data = await getJson(`${base}/data`); } catch (e) {
@@ -75,14 +137,18 @@ async function main() {
     return failure(e);
   }
   const range = data.picture.range;
-  $('title').textContent = `${data.project.name} · ${t(RANGE[range.kind])}${range.anchor ? ` · ${range.anchor}` : ''}`;
+  $('title').textContent = `${data.project.name} · ${rangeText(range)}${phraseTail(record)}`;
   const index = buildTextIndex(data.blocks);
   if (data.blocks.length === 0 || index.n === 0) { await status; return stop('empty', t('picture.empty'), true); }
 
   const img = await loadImage(`${base}/subject`);
   if (!img) { await status; return stop('no_image', t('picture.noImage'), true); }
 
-  const sampler = createSampler(img, img.naturalWidth, img.naturalHeight);
+  let sampler;
+  try {
+    sampler = createSampler(img, img.naturalWidth, img.naturalHeight);
+    sampler.region(0, 0, 1, 1, 1, 1); // a canvas the browser marked unreadable only throws on the first read
+  } catch { await status; return stop('canvas_blocked', t('picture.canvasBlocked'), true); }
   const layout = layoutText(index, gridFor(index.cellsNeeded, sampler.aspect).cols);
   const groups = groupReplies(data.blocks);
   const canvas = $('picture');
