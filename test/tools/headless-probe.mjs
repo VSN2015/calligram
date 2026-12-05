@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
+import { breakingVars, countHookEvents } from './probe-lib.mjs';
 
 const CHECKS = ['login', 'model', 'persistence', 'hooks', 'env', 'errors'];
 const PROMPT = 'Reply with the single word ok.';
@@ -34,11 +35,14 @@ function args(cand, { format = 'json', model = MODEL, extra = [] } = {}) {
 }
 
 const mkcwd = () => mkdtempSync(join(tmpdir(), 'calligram-probe-'));
-function run(a, { cwd, env = {}, drop = [] } = {}) {
+function run(a, { cwd, env = {}, drop = [], keep = false } = {}) {
+  const before = keep ? [] : snap().mine;
   const e = { ...process.env, ...env };
   for (const d of drop) delete e[d];
   const t = Date.now();
   const r = spawnSync('claude', a, { cwd: cwd ?? mkcwd(), env: e, input: PROMPT, encoding: 'utf8', timeout: 180000 });
+  // control runs fire the user's real hooks and save a session; delete only the files this run created
+  if (!keep) for (const p of snap().mine) if (!before.includes(p)) rmSync(p, { force: true });
   return { ...r, ms: Date.now() - t, ran: r.error === undefined };
 }
 function parse(r) { try { return JSON.parse(r.stdout); } catch { return null; } }
@@ -83,13 +87,13 @@ if (wanted.includes('model')) {
   res.model = {
     models: models(j), allHaiku: models(j).length > 0 && models(j).every((m) => /haiku/i.test(m)),
     envOverrideStillHaiku: models(o).length > 0 && models(o).every((m) => /haiku/i.test(m)),
-    bogusFailsLoud: b.status !== 0 || bj?.is_error === true, bogusModels: models(bj),
+    bogusFailsLoud: b.ran && (b.status !== 0 || bj?.is_error === true), bogusModels: models(bj),
   };
 }
 if (wanted.includes('persistence')) {
   const measure = async (cand) => {
     const cwd = mkcwd(); const before = snap();
-    run(args(cand), { cwd }); await sleep(10);
+    run(args(cand), { cwd, keep: true }); await sleep(10);
     const after = snap();
     const made = after.mine.filter((p) => !before.mine.includes(p));
     return { delta: after.total - before.total, mineDelta: made.length, obsDelta: after.obs.length - before.obs.length, made, hasObs: after.hasObs };
@@ -109,7 +113,7 @@ if (wanted.includes('hooks')) {
   mkdirSync(join(cwd, '.claude'));
   const cmd = `node -e "require('fs').writeFileSync('${marker}', 'x')"`;
   writeFileSync(join(cwd, '.claude', 'settings.local.json'), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: 'command', command: cmd }] }] } }));
-  const count = (r) => r.stdout.split('\n').filter((l) => { try { const o = JSON.parse(l); return /hook/i.test(`${o.type} ${o.subtype}`); } catch { return false; } }).length;
+  const count = (r) => countHookEvents(r.stdout);
   const kr = run(args('control', { format: 'stream-json' }), { cwd });
   const controlMarker = existsSync(marker); const controlHookEvents = count(kr);
   rmSync(marker, { force: true });
@@ -120,10 +124,11 @@ if (wanted.includes('env')) {
   const fake = { CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_PLUGIN_ROOT: '/x', CLAUDE_PROJECT_DIR: '/x' };
   const ok = (drop) => isOk(parse(run(args(candidate), { env: fake, drop })));
   const replyIsOk = ok([]);
-  res.env = { replyIsOk, ...(replyIsOk ? {} : { breakingVars: Object.keys(fake).filter((k) => ok(Object.keys(fake).filter((x) => x !== k)) ) }) };
+  res.env = { replyIsOk, ...(replyIsOk ? {} : { breakingVars: breakingVars(Object.keys(fake), ok) }) };
 }
 if (wanted.includes('errors')) {
-  const dir = join(process.env.P ?? mkdtempSync(join(tmpdir(), 'calligram-samples-')), 'samples');
+  if (!process.env.P) { console.error('errors: set P to the directory that should receive samples/'); process.exit(2); }
+  const dir = join(process.env.P, 'samples');
   mkdirSync(dir, { recursive: true });
   const cut = (s) => String(s ?? '').slice(0, 400);
   const save = (name, r) => writeFileSync(join(dir, `${name}.json`), JSON.stringify({ exit: r.status, stdout: cut(r.stdout), stderr: cut(r.stderr) }));
