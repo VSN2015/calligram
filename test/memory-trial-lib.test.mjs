@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pickSessions, assembleBlock, HOSTILE_LINE } from './tools/memory-trial-lib.mjs';
+import { pickSessions, assembleBlock, dropRemoved, HOSTILE_LINE } from './tools/memory-trial-lib.mjs';
 
 const blk = (session, day, len) => ({ session, ts: `2026-12-${day}T10:00:00Z`, text: 'x'.repeat(len) });
 
@@ -23,4 +23,10 @@ test('assembleBlock keeps one open and one close tag even when the text carries 
   const b = assembleBlock([{ title: evil, done: [evil], open: [] }]);
   assert.equal(b.match(/<\s*\/?\s*calligram-notes/gi).length, 2);
   assert.ok(b.startsWith('<calligram-notes kind="memory">\n') && b.endsWith('\n</calligram-notes>'));
+});
+
+test('dropRemoved drops replies removed by uuid or msg', () => {
+  const removed = { uuids: new Set(['u1']), msgs: new Set(['m2']) };
+  const recs = [{ uuid: 'u1', msg: null }, { uuid: 'u2', msg: 'm2' }, { uuid: 'u3', msg: 'm3' }];
+  assert.deepEqual(dropRemoved(recs, removed).map((r) => r.uuid), ['u3']);
 });
