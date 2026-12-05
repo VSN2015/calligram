@@ -86,12 +86,14 @@ test('an unreadable removed.json gives removed_unreadable and changes nothing; a
   assert.ok(Date.now() - t0 >= 140);
   assert.equal(readFileSync(day(p, '2026-12-03'), 'utf8'), snap);
 });
-test('removed.json is written before the day files: with a rewrite that fails, the reply is still hidden by loadRemoved and the next delete of anything purges the leftover line', async (t) => {
+test('removed.json is written before the day files: with a rewrite that fails, the reply is still hidden by loadRemoved and the next delete of anything purges the leftover line', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async (t) => {
   const { sb, p } = mk(t);
   writeReplies(sb, 'a-0123456789', '2026-12-03', [{ uuid: 'a', msg: 'M', text: '1' }, { uuid: 'b', msg: 'K', text: '2' }, { uuid: 'c', msg: 'L', text: '3' }]);
+  writeSummary(p, sum('s1'));
   chmodSync(p.replies, 0o500); // rename into it fails
   try { await assert.rejects(deleteReply(p, { msg: 'M' }, { now: NOW })); } finally { chmodSync(p.replies, 0o700); }
   assert.ok(loadRemoved(p).msgs.has('M'));
+  assert.equal(existsSync(join(p.summaries, 's1.json')), false); // dropped before the rewrite
   assert.deepEqual(uuids(p, '2026-12-03'), ['a', 'b', 'c']);
   assert.equal((await deleteReply(p, { msg: 'K' }, { now: NOW })).ok, true);
   assert.deepEqual(uuids(p, '2026-12-03'), ['c']);

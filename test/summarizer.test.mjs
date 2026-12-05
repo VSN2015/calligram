@@ -400,3 +400,16 @@ test('a summary job queued before a wipe never runs: it holds the old summary, s
   assert.equal(S.calls.length, 1);
   assert.equal(listing(S.paths).length, 0);
 });
+
+test('an incremental summary whose base was deleted while the call ran is discarded and not written', async (t) => {
+  const g = gate();
+  const S = setup(t, { run: async (a, n) => { if (n === 2) await g.p; return { ok: true, text: GOOD }; } });
+  reply(S.sb, [{ text: long('OLD '), session: 's1', uuid: 'u0' }]);
+  await S.cycle(); assert.ok(readSummary(S.paths, 's1'));
+  reply(S.sb, [{ text: long('OLD '), session: 's1', uuid: 'u0' }, { text: long('NEW ', 3000), session: 's1', uuid: 'u1' }]);
+  await S.s.tick();
+  await waitFor(() => S.calls.length === 2);
+  rmSync(join(S.paths.summaries, 's1.json')); // what deleteReply does
+  g.open(); await S.s.idle();
+  assert.equal(readSummary(S.paths, 's1'), null);
+});
