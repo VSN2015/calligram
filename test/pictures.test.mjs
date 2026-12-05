@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, statSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, statSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeTextAtomic } from '../lib/fsutil.mjs';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { writeProject, PNG_1PX } from './helpers/fakeproject.mjs';
-import { rangeDays, isOngoing, newPictureId, PICTURE_ID, createPicture, readPicture, listPictures, STYLES, DEFAULT_STYLE, cleanPhrase, createDrawing, finishDrawing, failDrawing, restartDrawing, attachUpload } from '../lib/pictures.mjs';
+import { rangeDays, isOngoing, newPictureId, PICTURE_ID, createPicture, readPicture, listPictures, STYLES, DEFAULT_STYLE, cleanPhrase, createDrawing, finishDrawing, failDrawing, restartDrawing, attachUpload, deletePicture } from '../lib/pictures.mjs';
 
 const ls = (d) => { try { return readdirSync(d); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
 const setup = (t) => { const sb = makeSandbox(); t.after(sb.cleanup); return writeProject(sb.home, 'a'); };
@@ -162,4 +162,23 @@ test('readPicture: a legacy {file} record is valid; an upload record pointing at
     { ...ph, status: 'failed', error: 'Bad Code' }, { ...ph, error: 'timed_out' }, { ...ph, file },
     { ...ph, file: 'subjects/p-20200101-000000-aaaa.svg' },
   ]) { put(bad); assert.equal(readPicture(paths, rec.id), null, JSON.stringify(bad)); }
+});
+
+test('deletePicture removes every subjects/<id>.* file, then the record, and leaves other ids alone', (t) => {
+  const paths = setup(t);
+  const a = createPicture(paths, { range: { kind: 'all' }, style: 'glow', image });
+  const b = createPicture(paths, { range: { kind: 'all' }, style: 'glow', image });
+  writeFileSync(join(paths.subjects, `${a.id}.svg`), '<svg/>');
+  assert.equal(deletePicture(paths, a.id), true);
+  assert.deepEqual(ls(paths.subjects), [`${b.id}.png`]);
+  assert.deepEqual(ls(paths.pictures), [`${b.id}.json`]);
+  assert.equal(deletePicture(paths, a.id), false);
+});
+test('deletePicture keeps the record when a subject cannot be removed, so the delete can be retried', (t) => {
+  const paths = setup(t);
+  const a = createPicture(paths, { range: { kind: 'all' }, style: 'glow', image });
+  rmSync(join(paths.subjects, `${a.id}.png`));
+  mkdirSync(join(paths.subjects, `${a.id}.png`)); writeFileSync(join(paths.subjects, `${a.id}.png`, 'x'), 'x');
+  assert.throws(() => deletePicture(paths, a.id));
+  assert.deepEqual(ls(paths.pictures), [`${a.id}.json`]);
 });
