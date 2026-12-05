@@ -6,7 +6,7 @@ import { createHmac } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeSandbox } from './helpers/sandbox.mjs';
-import { startTestServer } from './helpers/server.mjs';
+import { startTestServer, noClaudeAi } from './helpers/server.mjs';
 import { createServer, listenLocal } from '../lib/server.mjs';
 import { CSP } from '../lib/guard.mjs';
 
@@ -78,7 +78,7 @@ test('the master token never appears in Set-Cookie, Location or any body, and is
 });
 test('a login code expires after 60 seconds', async (t) => {
   const sb = makeSandbox(); let now = 1_000_000;
-  const server = createServer({ home: sb.home, token: 'a'.repeat(64), version: '1', now: () => now });
+  const server = createServer({ home: sb.home, token: 'a'.repeat(64), version: '1', now: () => now, ai: noClaudeAi(sb) });
   const port = await listenLocal(server, 0);
   t.after(() => { server.closeAllConnections(); server.close(); sb.cleanup(); });
   const call = (method, path, headers = {}) => new Promise((resolve, reject) => {
@@ -154,12 +154,12 @@ test('it listens on loopback only; a busy port moves to the next one; port 0 wor
   await new Promise((r) => blocker.listen(0, '127.0.0.1', r));
   const P = blocker.address().port;
   const sb = makeSandbox();
-  const second = createServer({ home: sb.home, token: 'a'.repeat(64), version: '1' });
+  const second = createServer({ home: sb.home, token: 'a'.repeat(64), version: '1', ai: noClaudeAi(sb) });
   t.after(async () => { blocker.close(); second.listening && await new Promise((r) => second.close(r)); sb.cleanup(); });
   const got = await listenLocal(second, P);
   assert.ok(got > P && got <= P + 19, String(got));
   assert.equal(second.address().port, got);
-  const third = createServer({ home: sb.home, token: 'a'.repeat(64), version: '1' });
+  const third = createServer({ home: sb.home, token: 'a'.repeat(64), version: '1', ai: noClaudeAi(sb) });
   await assert.rejects(listenLocal(third, got, 1), { code: 'EADDRINUSE' });
 });
 test('ping reports the version and pid; an unknown /api path is a JSON 404 without paths', async (t) => {

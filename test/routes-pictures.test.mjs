@@ -80,3 +80,10 @@ test('a slug that looks like a prototype key is just an unknown project', async 
   const r = await s.req({ path: '/api/projects/__proto__/pictures' });
   assert.equal(r.status, 404); assert.equal(r.json().error, 'not_found');
 });
+
+test('the default test server never finds a real claude', async (t) => {
+  const sb = makeSandbox(); const s = await startTestServer(sb);
+  t.after(async () => { await s.close(); sb.cleanup(); });
+  const r = (await s.req({ path: '/api/ai' })).json();
+  assert.equal(r.available, false);
+});

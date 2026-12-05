@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { makeSandbox, readLogs, waitFor } from './helpers/sandbox.mjs';
 import { writeProject } from './helpers/fakeproject.mjs';
 import { createAi } from '../lib/ai.mjs';
+import { noClaudeAi } from './helpers/server.mjs';
 import { readPicture } from '../lib/pictures.mjs';
 import { startWorker, readWorkerInfo, pingWorker, workerLooksAlive, DEFAULT_PORT } from '../lib/worker.mjs';
 import { readToken } from '../lib/token.mjs';
@@ -22,7 +23,7 @@ async function setup(t) {
   const started = [];
   t.after(async () => { for (const w of started) await w.stop(); sb.cleanup(); rmSync(dir, { recursive: true, force: true }); });
   const start = async (extra = {}) => {
-    const w = await startWorker({ home: sb.home, env: sb.env, version: '1.0.0', codeFile, port: 0, tz: 'UTC', homedir: sb.homedir, ...extra });
+    const w = await startWorker({ home: sb.home, env: sb.env, version: '1.0.0', codeFile, port: 0, tz: 'UTC', homedir: sb.homedir, ai: noClaudeAi(sb), ...extra });
     if (w.ok) started.push(w);
     return w;
   };

@@ -137,5 +137,22 @@ test('fuzz: mutated hostile input never yields a dangerous output, and sanitisin
       if (v !== 'http://www.w3.org/2000/svg') assert.doesNotMatch(v, /https?:/, s);
     }
     assert.equal(sanitizeSvg(r.svg).svg, r.svg, s);
+    for (const [, name, attrs] of r.svg.matchAll(/<([A-Za-z]+)((?: [^ =]+="[^"]*")*) ?\/?>/g)) {
+      assert.ok(ALLOWED[name], `element ${name}`);
+      for (const [, a] of attrs.matchAll(/ ([^ =]+)="/g)) assert.ok(ALLOWED[name].includes(a), `${name}@${a}`);
+    }
+    assert.equal((r.svg.match(/</g) ?? []).length, (r.svg.match(/<[A-Za-z/]/g) ?? []).length, s);
   }
+});
+test('only XML whitespace is accepted inside values: form feed, vertical tab, NBSP and BOM refuse the attribute and never reach the output', () => {
+  const wrap = (el) => sanitizeSvg(`<svg viewBox="0 0 10 10">${el}<rect width="1" height="1"/></svg>`);
+  for (const [el, bad] of [
+    ['<path d="M0 0\fL1 1"/>', '\f'], ['<rect width="1" height="1" fill="re\vd"/>', '\v'], ['<rect width="1" height="1" fill="rgb(1,\v2,3)"/>', '\v'],
+    ['<polyline points="0 0\u00a01 1"/>', '\u00a0'], ['<rect width="1" height="1" transform="translate(1)\ufeff"/>', '\ufeff'],
+    ['<rect width="1" height="1" transform="\ufeffscale(2)"/>', '\ufeff'], ['<path d="\u00a0M0 0L1 1"/>', '\u00a0'],
+  ]) {
+    const r = wrap(el); assert.ok(r.ok, el);
+    assert.ok(!r.svg.includes(bad), JSON.stringify(el));
+  }
+  assert.ok(wrap('<path d="M0\t0\nL1\r1 Z"/>').svg.includes('M0\t0\nL1\r1 Z'));
 });

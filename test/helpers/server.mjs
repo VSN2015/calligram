@@ -1,11 +1,16 @@
 import http from 'node:http';
 import { ensureToken } from '../../lib/token.mjs';
 import { createServer, listenLocal } from '../../lib/server.mjs';
+import { createAi } from '../../lib/ai.mjs';
 import { mkdirSync } from 'node:fs';
+
+// findClaude's fixed fallbacks ignore the sandbox env, so tests never get the default ai: it resolves no claude.
+export const noClaudeAi = (sb) => createAi({ home: sb.home, env: sb.env, resolve: () => null });
 
 export async function startTestServer(sb, { webDir, token, maxChars, ai } = {}) {
   mkdirSync(sb.home, { recursive: true });
   token ??= ensureToken(sb.home);
+  ai ??= noClaudeAi(sb);
   const server = createServer({ home: sb.home, token, version: '9.9.9', webDir, tz: 'UTC', userHome: sb.userHome, homedir: sb.homedir, maxChars, env: sb.env, ai });
   const port = await listenLocal(server, 0);
   const req = ({ method = 'GET', path = '/', headers = {}, body, auth = true } = {}) => new Promise((resolve, reject) => {

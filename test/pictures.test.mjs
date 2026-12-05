@@ -95,6 +95,7 @@ test('createDrawing writes a drawing record and no image; bad input throws a cod
   assert.deepEqual(readPicture(paths, rec.id), rec);
   const before = ls(paths.pictures).length;
   assert.throws(() => createDrawing(paths, { range: R, style: 'glow', phrase: ' x' }), { code: 'bad_phrase' });
+  for (const phrase of [null, undefined, 5]) assert.throws(() => createDrawing(paths, { range: R, style: 'glow', phrase }), { code: 'bad_phrase' }, String(phrase));
   assert.throws(() => createDrawing(paths, { range: { kind: 'year' }, style: 'glow', phrase: 'x' }), { code: 'bad_range' });
   assert.throws(() => createDrawing(paths, { range: R, style: 'A', phrase: 'x' }), { code: 'bad_style' });
   assert.equal(ls(paths.pictures).length, before);
@@ -157,7 +158,7 @@ test('readPicture: a legacy {file} record is valid; an upload record pointing at
   put({ ...ph, status: 'failed', error: 'timed_out' }); assert.ok(readPicture(paths, rec.id));
   for (const bad of [
     { kind: 'upload', file: svg }, { file: svg }, { kind: 'other', file }, { kind: 'upload', file: svg, status: 'ready' },
-    { ...ph, status: 'weird' }, { ...ph, status: undefined }, { ...ph, phrase: 'x'.repeat(201) }, { ...ph, phrase: ' x' },
+    { ...ph, status: 'weird' }, { ...ph, status: undefined }, { ...ph, phrase: 'x'.repeat(201) }, { ...ph, phrase: ' x' }, { ...ph, phrase: null }, { ...ph, phrase: undefined }, { ...ph, phrase: 5 },
     { ...ph, status: 'failed', error: 'Bad Code' }, { ...ph, error: 'timed_out' }, { ...ph, file },
     { ...ph, file: 'subjects/p-20200101-000000-aaaa.svg' },
   ]) { put(bad); assert.equal(readPicture(paths, rec.id), null, JSON.stringify(bad)); }

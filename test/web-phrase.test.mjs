@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_PHRASE_CHARS, FAIL_CODES, phraseState, failureKey, aiReasonKey, drawErrorKey, canDraw, subjectView, polling, actionErrorKey } from '../web/js/phrase.js';
+import { MAX_PHRASE_CHARS, FAIL_CODES, phraseState, failureKey, aiReasonKey, drawErrorKey, canDraw, subjectView, polling, actionErrorKey, pollMissAllowed, MAX_POLL_MISSES } from '../web/js/phrase.js';
 import { MAX_PHRASE_CHARS as SERVER_MAX } from '../lib/pictures.mjs';
 import { AI_FAIL_CODES } from '../lib/ai.mjs';
 import { STRINGS } from '../web/js/strings.js';
@@ -63,4 +63,13 @@ test('aiReasonKey only returns keys that exist; the new failure and error string
   assert.equal(aiReasonKey({ available: false, reason: '__proto__' }), 'err.generic');
   assert.equal(aiReasonKey({ available: false, reason: null }), 'err.generic');
   for (const k of ['draw.err.not_failed', 'draw.err.not_a_drawing', 'picture.drawing', 'picture.drawingShort', 'picture.retry', 'picture.alt', 'picture.canvasBlocked']) for (const l of ['en', 'vi']) assert.ok(STRINGS[l][k], `${l} ${k}`);
+});
+
+test('pollMissAllowed tolerates up to two consecutive network misses and nothing else', () => {
+  const net = { status: 0, code: 'network' };
+  assert.equal(MAX_POLL_MISSES, 2);
+  assert.equal(pollMissAllowed(0, net), true);
+  assert.equal(pollMissAllowed(1, net), true);
+  assert.equal(pollMissAllowed(2, net), false);
+  for (const e of [{ status: 401, code: 'unauthorized' }, { status: 404, code: 'not_found' }, { status: 500, code: 'http' }, new Error('x'), null]) assert.equal(pollMissAllowed(0, e), false);
 });
