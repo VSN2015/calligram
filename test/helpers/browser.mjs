@@ -49,11 +49,14 @@ export function runPage(url, { timeoutMs = 60000, budgetMs = 20000 } = {}) {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 
 // Read-only static files under root, on 127.0.0.1, no token: for tests only, not the product server.
-export function staticServer(root) {
+// extra: { '/path': { type, body, headers?, onHit? } } answers those paths instead of files.
+export function staticServer(root, { extra = {} } = {}) {
   const base = path.resolve(root);
   const server = createServer((req, res) => {
     let rel;
     try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { rel = null; }
+    const hit = req.method === 'GET' && rel !== null && Object.hasOwn(extra, rel) ? extra[rel] : null;
+    if (hit) { hit.onHit?.(); res.writeHead(200, { 'content-type': hit.type, ...hit.headers }).end(hit.body); return; }
     const file = rel === null ? null : path.resolve(base, '.' + rel);
     if (req.method !== 'GET' || !file || (file !== base && !file.startsWith(base + path.sep))) { res.writeHead(404).end(); return; }
     readFile(file, (err, buf) => {
