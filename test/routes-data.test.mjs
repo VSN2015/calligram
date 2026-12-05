@@ -78,3 +78,16 @@ test('status reports blocked reasons and the health state; an unknown project is
   assert.equal((await s.req({ path: '/api/projects/nope/status' })).status, 404);
   assert.deepEqual((await s.req({ path: '/api/projects' })).json(), [{ slug: 'a', name: 'Alpha' }]);
 });
+test('GET /stamp returns the stamp of the project, 404 for an unknown one, and the same value twice in a row', async (t) => {
+  const { sb, s } = await up(t);
+  writeReplies(sb, 'a', '2026-12-03', ['x']);
+  const a = await s.req({ path: '/api/projects/a/stamp' });
+  assert.equal(a.status, 200);
+  assert.match(a.json().stamp, /^[0-9a-f]{12}$/);
+  assert.deepEqual(Object.keys(a.json()), ['stamp']);
+  assert.equal((await s.req({ path: '/api/projects/a/stamp' })).json().stamp, a.json().stamp);
+  writeReplies(sb, 'a', '2026-12-04', ['y']);
+  assert.notEqual((await s.req({ path: '/api/projects/a/stamp' })).json().stamp, a.json().stamp);
+  assert.equal((await s.req({ path: '/api/projects/nope/stamp' })).status, 404);
+  assert.equal((await s.req({ path: '/api/projects/..%2Fx/stamp' })).status, 404);
+});

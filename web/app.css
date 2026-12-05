@@ -41,4 +41,5 @@ button { padding: 0.4rem 1rem; }
 #ladder .rung.current canvas { border-color: Highlight; }
 .picture-page #action-error { padding: 0.5rem 0.75rem; border: 2px solid #b45309; border-radius: 4px; }
 body[data-mode="export"] .live-only { display: none; }
+.picture-page #live, .picture-page #update-offer { padding: 0.25rem 1rem; }
 .picture-page #exported-line, .picture-page #export-warning { padding: 0.5rem 1rem; }

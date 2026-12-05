@@ -12,6 +12,7 @@ import { warningText } from './warn.js';
 import { exportPng, exportName, downloadBlob } from './export.js';
 import { createConfirm } from './confirm.js';
 import { readEmbedded, liveSource, embeddedSource } from './source.js';
+import { STAMP_POLL_MS, isIdle, updateAction } from './live.js';
 import { replyView, keyAtPoint, hintText, deleteBodyFor, deleteErrorKey, DEFAULT_STYLE } from './reply.js';
 
 const locale = pickLocale(navigator.languages);
@@ -132,6 +133,7 @@ async function main() {
     return;
   }
 
+  const stamp0 = source.live ? await getJson(`/api/projects/${seg(slug)}/stamp`).then((r) => r.stamp, () => null) : null; // before /data: a change in between is not missed
   let data;
   try { data = await source.data(); } catch (e) {
     await status;
@@ -307,6 +309,27 @@ async function main() {
   await status;
   document.body.dataset.state = 'ready';
   say('');
+  if (source.live && data.ongoing) watchStamp(stamp0, () => isIdle({ scale: renderer.info().scale, selected, query: input.value, inputFocused: /^(input|textarea|select)$/i.test(document.activeElement?.tagName ?? '') }));
+}
+
+// Sequential poll of the reply stamp while the picture is ongoing; a change reloads when the reader is idle, else offers a button.
+async function watchStamp(last, idle) {
+  const loaded = Date.now();
+  $('live').hidden = false;
+  while (true) {
+    await sleep(STAMP_POLL_MS);
+    if (document.hidden) await shown();
+    let now;
+    try { now = (await getJson(`/api/projects/${seg(slug)}/stamp`)).stamp; } catch { continue; }
+    if (last === null) { last = now; continue; }
+    const act = updateAction({ changed: now !== last, idle: idle(), sinceLoadMs: Date.now() - loaded });
+    if (act === 'reload') return location.reload();
+    if (act === 'offer') {
+      $('update-offer').hidden = false;
+      $('update-btn').addEventListener('click', () => location.reload());
+      return;
+    }
+  }
 }
 
 main().catch(failure);
