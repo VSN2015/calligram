@@ -108,3 +108,16 @@ test('a summary whose from is at or before the project forgetBefore is ignored b
   assert.ok(readSummary(paths, 'new'));
   assert.deepEqual(listSummaries(paths).map((x) => x.session), ['new']);
 });
+
+const INVISIBLE = '\u{E0041}‮​­﻿⁦';
+test('format characters (tag characters, bidi controls, zero-width, soft hyphen) are stripped from model output and from a summary file already on disk', () => {
+  const p = parseSummary(JSON.stringify({ title: `Ti${INVISIBLE}tle`, open: [`do${INVISIBLE} it`] })).summary;
+  assert.equal(p.title, 'Title');
+  assert.deepEqual(p.open, ['do it']);
+  const { paths } = store();
+  writeSummary(paths, rec('s1', '2026-01-02T00:00:00.000Z', { title: `Ti${INVISIBLE}tle`, open: [`do${INVISIBLE} it`], refs: [`a${INVISIBLE}b`] }));
+  const r = readSummary(paths, 's1');
+  assert.equal(r.title, 'Title');
+  assert.deepEqual(r.open, ['do it']);
+  assert.deepEqual(r.refs, ['ab']);
+});
