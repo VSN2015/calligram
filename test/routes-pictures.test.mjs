@@ -30,6 +30,7 @@ test('uploading a PNG creates a picture whose subject is served back byte for by
   assert.deepEqual(g.body, PNG_1PX);
   assert.equal(g.headers['content-type'], 'image/png');
   assert.equal(g.headers['x-content-type-options'], 'nosniff');
+  for (const leaf of ['subject', 'data']) assert.equal((await s.req({ path: `/api/projects/a/pictures/${rec.id}/${leaf}` })).headers['cache-control'], 'no-store', leaf);
   assert.deepEqual((await s.req({ path: `/api/projects/a/pictures/${rec.id}` })).json(), rec);
   assert.deepEqual((await s.req({ path: '/api/projects/a/pictures' })).json(), [{ ...rec, ongoing: false }]); // Q is a past day
 });

@@ -76,5 +76,6 @@ test('the cookie is HttpOnly, SameSite=Strict and the CSP forbids inline script,
   assert.match(CSP, /script-src 'self'(;|$)/); assert.doesNotMatch(CSP, /unsafe-inline|unsafe-eval|https?:/);
   assert.match(CSP, /frame-ancestors 'none'/);
   assert.equal(SECURITY_HEADERS['content-security-policy'], CSP);
+  assert.equal(SECURITY_HEADERS['cache-control'], 'no-store');
   assert.equal(TOKEN_COOKIE, 'calligram_token'); assert.equal(TOKEN_HEADER, 'x-calligram-token');
 });
