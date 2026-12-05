@@ -46,7 +46,7 @@ test('bundleModules turns web/js into one classic script: it parses with vm.Scri
 test('bundleModules refuses export default, export *, export { }, import x from, dynamic import, import.meta, export let and a dependency cycle, naming the module', () => {
   const bad = {
     'export default 1;': /bad\.js:1/, "export * from './x.js';": /bad\.js:1/, 'const a = 1;\nexport { a };': /bad\.js:2/,
-    "import x from './x.js';": /bad\.js:1/, 'const a = import("./x.js");': /bad\.js:1/, 'const a = import.meta.url;': /bad\.js:1/, 'export let a = 1;': /bad\.js:1/,
+    "import x from './x.js';": /bad\.js:1/, 'const a = import("./x.js");': /bad\.js:1/, 'const a = import.meta.url;': /bad\.js:1/, 'export let a = 1;': /bad\.js:1/, 'export const a = 1, b = 2;': /bad\.js:1/, 'export const a = 1,\n  b = 2;': /bad\.js:1/,
   };
   for (const [src, re] of Object.entries(bad)) {
     const dir = tmpWeb({ 'bad.js': src });
@@ -111,7 +111,7 @@ test('buildExportHtml throws when picture.html no longer contains the two tags i
   } finally { rmSync(dir, { recursive: true }); }
 });
 
-test('the route sends an attachment with a safe filename, refuses a picture that is not ready (409), a corrupt removed.json (503), a range over MAX_EXPORT_CHARS (413), and never includes a removed reply', async (t) => {
+test('the route sends an attachment with a safe filename, refuses a picture that is not ready (409), a corrupt removed.json (503), a range over the character cap (413 too_big), and never includes a removed reply', async (t) => {
   const sb = makeSandbox();
   const paths = writeProject(sb.home, 'a', { name: 'Alpha' });
   const s = await startTestServer(sb, { maxChars: 100 });
@@ -141,5 +141,10 @@ test('the route sends an attachment with a safe filename, refuses a picture that
   const big = (await s.req({ method: 'POST', path: '/api/projects/a/pictures?range=day&anchor=2026-12-04', body: PNG_1PX })).json();
   const b = await s.req({ path: `/api/projects/a/pictures/${big.id}/export.html` });
   assert.equal(b.status, 413); assert.equal(b.json().error, 'too_big');
+  writeFileSync(paths.projectJson, '{"v":1}'); // readable but nameless: diagnose would fall back to the slug
+  const ok2 = await s.req({ path: url });
+  assert.equal(ok2.status, 200);
+  assert.ok(!ok2.text.includes('"slug"'));
+  assert.equal(JSON.parse(blocks(ok2.text).data).data.project.name, '');
   assert.equal((await s.req({ path: '/api/projects/a/pictures/p-20261203-000000-abcd/export.html' })).status, 404);
 });

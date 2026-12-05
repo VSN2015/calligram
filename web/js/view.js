@@ -1,7 +1,9 @@
 import { CW } from './grid.js';
 
 // s = canvas pixels per cell-height unit; px = devicePixelRatio.
-export const REP_CSS_PX = 5, READ_CSS_PX = 15, MAX_CSS_PX = 30;
+export const REP_CSS_PX = 5;
+export const READ_CSS_PX = 15;
+export const MAX_CSS_PX = 30;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const maxS = (s0, px) => Math.max(s0, MAX_CSS_PX * px);
