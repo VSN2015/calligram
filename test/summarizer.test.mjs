@@ -351,3 +351,17 @@ test('a project whose budget is spent submits nothing and logs summary_skipped a
   assert.equal(n, 0); assert.equal(Q.calls.length, 0);
   assert.equal((readLogs(Q.sb).match(/summary_skipped/g) ?? []).length, 1);
 });
+
+test('the calligram home path never reaches a stored summary: items holding it are dropped and a title holding it is cleaned', async (t) => {
+  const mk = (sb, title) => async () => ({ ok: true, text: JSON.stringify({ title, done: ['kept', `edited ${join(sb.home, 'run')}/x`], decisions: [], open: [], refs: [join(sb.home, 'run'), 'f.js'] }) });
+  const A = setup(t, { run: (a, n) => mk(A.sb, `T ${A.sb.home}`)() });
+  reply(A.sb, [{ text: long(), session: 's1' }]);
+  await A.cycle();
+  const s = readSummary(A.paths, 's1');
+  assert.deepEqual(s.done, ['kept']); assert.deepEqual(s.refs, ['f.js']); assert.equal(s.title, 'T');
+  assert.equal(JSON.stringify(s).includes(A.sb.home), false);
+  const B = setup(t, { run: () => mk(B.sb, B.sb.home)() });
+  reply(B.sb, [{ text: long(), session: 's1' }]);
+  await B.cycle();
+  assert.equal(readSummary(B.paths, 's1'), null); assert.match(readLogs(B.sb), /bad_output/);
+});
