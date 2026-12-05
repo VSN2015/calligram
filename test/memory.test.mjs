@@ -118,7 +118,7 @@ test('the newest session with a summary is loaded as its summary, not its closin
   writeReplies(sb, 'a', d, [{ text: pad('CANARY-OLD', 600), session: 'oldsession', ts: T(1) }, { text: pad('CANARY-NEW', 800), session: 'newsession', ts: T(5) }]);
   put(sb, sum('newsession', { done: ['a1', 'a2'], decisions: ['d1'], refs: ['f.js', 'g.js'] }), sum('oldsession', { open: ['o1', 'o2', 'o3'] }));
   const c = ctx(sb);
-  assert.match(c, /Latest session, 2026-12-19 05:00 \(session newsessi\): Title of newsession\n/);
+  assert.match(c, /Latest session, 2026-12-19 05:00 \(session newsessi\), AI summary \(may be inaccurate\): Title of newsession\n/);
   assert.ok(c.includes('\nDone: a1; a2\n') && c.includes('\nDecisions: d1\n') && c.includes('\nFiles and names: f.js; g.js\n'));
   assert.ok(!c.includes('Still open:'));
   assert.ok(c.includes('- 2026-12-19 01:00 (session oldsessi): Title of oldsession; open: o1; o2\n'));
