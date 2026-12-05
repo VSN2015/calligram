@@ -11,7 +11,10 @@ async function runFixturePage(t) {
   const srv = await fixtureServer();
   t.after(srv.close);
   const html = await runPage(`${srv.origin}/test/browser/svg-canvas.html`);
-  return { out: JSON.parse(extractResult(html)), verdict: /<h1 id="verdict">([^<]*)<\/h1>/.exec(html)?.[1], hostileHits: srv.hits.beacon };
+  const hostileHits = srv.hits.beacon;
+  await fetch(`${srv.origin}/beacon`);
+  assert.equal(srv.hits.beacon, hostileHits + 1);   // control: the counter does see a request
+  return { out: JSON.parse(extractResult(html)), verdict: /<h1 id="verdict">([^<]*)<\/h1>/.exec(html)?.[1], hostileHits };
 }
 
 test('a sanitised SVG drawn on a canvas is readable, with the right colours and a working gradient', { skip }, async (t) => {
@@ -25,6 +28,7 @@ test('a sanitised SVG drawn on a canvas is readable, with the right colours and 
 test('even an unfiltered hostile SVG loaded through img runs no script and fetches nothing', { skip }, async (t) => {
   const { out, hostileHits } = await runFixturePage(t);
   assert.equal(out.hostileLoaded, true);              // it did load, so "did not run" is not vacuous
+  assert.equal(out.controlDetected, true);            // the same check does fire on a rect turned red
   assert.equal(out.hostileRan, false);
   assert.equal(hostileHits, 0);
 });

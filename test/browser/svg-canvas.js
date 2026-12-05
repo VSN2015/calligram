@@ -12,7 +12,7 @@ const load = (src) => new Promise((resolve) => {
 });
 
 const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 6);
-const out = { errors, readable: false, size: [0, 0], left: [], right: [], ramp: [], hostileLoaded: false, hostileRan: false };
+const out = { errors, controlDetected: false, readable: false, size: [0, 0], left: [], right: [], ramp: [], hostileLoaded: false, hostileRan: false };
 
 try {
   const img = await load('/fixture.svg');
@@ -27,10 +27,14 @@ try {
   }
 } catch (e) { errors.push(String(e.message ?? e)); }
 
+// A script in an <img> SVG would live in its own document, so detect it by what it does to the picture: the green rect turning red.
+const centre = (img) => { const d = createSampler(img, img.naturalWidth, img.naturalHeight).region(0.49, 0.49, 0.51, 0.51, 1, 1).data; return [d[0], d[1], d[2]]; };
 const hostile = await load('/hostile.svg');
 out.hostileLoaded = !!hostile && hostile.naturalWidth > 0;
 await new Promise((r) => setTimeout(r, 300)); // give a would-be script or beacon time to fire
-out.hostileRan = window.__pwned === 1;
+out.hostileRan = out.hostileLoaded ? !near(centre(hostile), [0, 255, 0]) : false;
+const ran = await load('/ran.svg');
+out.controlDetected = !!ran && !near(centre(ran), [0, 255, 0]);
 
 const bad = [];
 if (errors.length) bad.push(errors[0]);
@@ -38,6 +42,10 @@ if (!out.readable) bad.push('canvas not readable');
 if (!(out.size[0] > 0)) bad.push('fixture size 0');
 if (out.readable && !(near(out.left, [255, 0, 0]) && near(out.right, [0, 0, 255]))) bad.push('wrong colours');
 if (out.readable && !(out.ramp[0] < out.ramp[1] && out.ramp[1] < out.ramp[2])) bad.push('gradient not monotonic');
+if (!(out.size[0] === 1024 && out.size[1] === 640)) bad.push('fixture size not 1024x640');
+if (out.readable && !(out.ramp[2] - out.ramp[0] > 120)) bad.push('gradient spread too small');
+if (!out.hostileLoaded) bad.push('hostile image did not load');
+if (!out.controlDetected) bad.push('detector control failed');
 if (out.hostileRan) bad.push('hostile script ran');
 document.getElementById('verdict').textContent = bad.length ? `FAIL: ${bad.join('; ')}` : 'PASS';
 document.getElementById('result').textContent = JSON.stringify(out);
