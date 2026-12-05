@@ -78,6 +78,16 @@ test('project.json missing while the mark exists: recreated with forgetBefore = 
   assert.deepEqual(loadProject(p, init({ now: later })), { ok: true, forgetBeforeMs: later.getTime(), created: true, restored: true });
   assert.equal(created(p).forgetBefore, later.toISOString());
 });
+for (const [what, setup] of [['a corrupt mark', (p) => writeFileSync(p.known, 'not json')], ['a directory at the mark path', (p) => ensureDir(p.known)]]) {
+  test(`${what} still counts as known: a deleted project folder is a wipe`, (t) => {
+    const p = mk(t);
+    loadProject(p, init({ now: NOW }));
+    rmSync(p.known, { force: true, recursive: true }); setup(p);
+    rmSync(p.dir, { recursive: true }); ensureDir(p.dir);
+    const later = new Date('2026-12-06T08:00:00.000Z');
+    assert.deepEqual(loadProject(p, init({ now: later })), { ok: true, forgetBeforeMs: later.getTime(), created: true, restored: true });
+  });
+}
 test('an existing project.json without a mark gets the mark and is otherwise untouched', (t) => {
   const p = mk(t);
   const body = JSON.stringify({ v: 1, slug: 'x', folders: ['-work-app'], memory: 'm' });
