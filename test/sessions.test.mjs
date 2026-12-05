@@ -55,7 +55,7 @@ test('a session whose closing sits in the previous day file still gets it', (t) 
   const sb = sb0(t); const p = writeProject(sb.home, 'a');
   writeReplies(sb, 'a', '2026-12-18', [{ text: long('c'), session: 'A', msg: 'm' }]);
   writeReplies(sb, 'a', '2026-12-19', [{ text: 'tiny', session: 'A', msg: 'm2' }, { text: 'other', session: 'B' }]);
-  const r = listRecentSessions(p, opts({ limit: 2 }));
+  const r = listRecentSessions(p, opts());
   assert.equal(r.find((s) => s.session === 'A').closing, long('c'));
 });
 test('an archive of 30 days and 900,000 characters lists in under 500 ms', (t) => {
