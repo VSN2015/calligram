@@ -32,11 +32,11 @@ test('the prompt goes through stdin only, never through argv', async (t) => {
 });
 test('the child env drops CLAUDECODE, ANTHROPIC_MODEL and CLAUDE_* except CLAUDE_CONFIG_DIR, keeps login names, and marks itself headless', async (t) => {
   const log = tmpLog(t);
-  const env = fakeEnv('ok', log, { ANTHROPIC_MODEL: 'opus', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_PLUGIN_ROOT: '/r', CLAUDE_PROJECT_DIR: '/p', CLAUDE_CONFIG_DIR: '/c', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_USE_BEDROCK: '1' });
+  const env = fakeEnv('ok', log, { ANTHROPIC_MODEL: 'opus', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_PLUGIN_ROOT: '/r', CLAUDE_PROJECT_DIR: '/p', CLAUDE_CODE_SSE_PORT: '1', CLAUDE_CONFIG_DIR: '/c', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_USE_VERTEX: '1', CLAUDE_CODE_OAUTH_TOKEN: 't', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1' });
   await runClaude({ ...base('ok', log), env });
   const { envNames } = readLog(log);
-  for (const n of ['ANTHROPIC_MODEL', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PROJECT_DIR', 'CLAUDE_CODE_USE_BEDROCK']) assert.ok(!envNames.includes(n), n);
-  for (const n of ['CLAUDE_CONFIG_DIR', 'ANTHROPIC_API_KEY', 'PATH', 'CALLIGRAM_HEADLESS', 'CALLIGRAM_NO_WORKER']) assert.ok(envNames.includes(n), n);
+  for (const n of ['ANTHROPIC_MODEL', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PROJECT_DIR', 'CLAUDE_CODE_SSE_PORT']) assert.ok(!envNames.includes(n), n);
+  for (const n of ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_API_KEY', 'PATH', 'CALLIGRAM_HEADLESS', 'CALLIGRAM_NO_WORKER']) assert.ok(envNames.includes(n), n);
   assert.ok(SCRUBBED_ENV.exact.includes('CLAUDECODE'));
   assert.equal(headlessEnv({ A: '1' }).CALLIGRAM_HEADLESS, '1');
 });
@@ -95,4 +95,19 @@ test('findClaude refuses a real directory named claude', (t) => {
 test('every RUN_CODES entry is a distinct lower-case snake_case string', () => {
   assert.equal(new Set(RUN_CODES).size, RUN_CODES.length);
   for (const c of RUN_CODES) assert.match(c, /^[a-z_]{1,30}$/);
+});
+
+test('findClaude ignores relative PATH entries', () => {
+  assert.equal(findClaude({ PATH: 'bin:.' }, { homedir: () => '/h', isFile: (p) => p === 'bin/claude' || p === 'claude' }), null);
+});
+test('a model that could be read as a flag is refused before spawning', async () => {
+  for (const model of ['--fallback-model', '-x', 'a b', '']) assert.deepEqual(await runClaude({ ...base('ok'), model }), { ok: false, code: 'spawn_failed' }, model);
+  assert.equal((await runClaude({ ...base('ok'), model: 'claude-haiku-5-5' })).ok, true);
+});
+test('a grandchild holding stdout cannot stretch the deadline and is killed with the group', async (t) => {
+  const d = tmp(t); const pidFile = path.join(d, 'gc.pid'); const t0 = Date.now();
+  const r = await runClaude({ ...base('grandchild', tmpLog(t)), env: fakeEnv('grandchild', undefined, { FAKE_GC_PID: pidFile }), timeoutMs: 500 });
+  assert.deepEqual(r, { ok: false, code: 'timeout' });
+  assert.ok(Date.now() - t0 < 3000, `took ${Date.now() - t0}`);
+  assert.ok(await gone(Number(readFileSync(pidFile, 'utf8'))));
 });

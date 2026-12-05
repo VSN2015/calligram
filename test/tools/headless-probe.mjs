@@ -28,7 +28,11 @@ if (!wanted.length || wanted.some((w) => !CHECKS.includes(w))) {
 // --tools takes many values, so --model stays last.
 function args(cand, { format = 'json', model = MODEL, extra = [] } = {}) {
   const f = ['--output-format', format, ...(format === 'stream-json' ? ['--verbose', '--include-hook-events'] : [])];
-  if (cand === 'shipped') return [...HEADLESS_ARGS.slice(0, 3), ...f, ...extra, '--tools', '', '--model', model];
+  if (cand === 'shipped') { // HEADLESS_ARGS itself, with only the output format swapped and extras inserted
+    const a = [...HEADLESS_ARGS]; const i = a.indexOf('--output-format');
+    a.splice(i, 2, ...f); a.splice(a.indexOf('--tools'), 0, ...extra);
+    return [...a, '--model', model];
+  }
   if (cand === 'control') return ['-p', ...f, ...extra, '--model', model];
   const iso = cand === 'safe'
     ? ['--safe-mode']

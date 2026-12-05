@@ -1,5 +1,6 @@
 // Fake `claude` for tests: records argv/stdin/env names/pid, then behaves per FAKE_CLAUDE_MODE.
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 
 const mode = process.env.FAKE_CLAUDE_MODE ?? 'ok';
 let stdin = '';
@@ -15,6 +16,10 @@ process.stdin.on('end', () => {
   else if (mode === 'error') { say({ is_error: true, result: 'x' }); process.exitCode = 1; }
   else if (mode === 'bad-json') process.stdout.write('not json at all');
   else if (mode === 'big') { process.stdout.write('x'.repeat(3 * 1024 * 1024)); setTimeout(() => {}, 60000); }
+  else if (mode === 'grandchild') { // a descendant that inherits stdio and outlives us
+    const gc = spawn(process.execPath, ['-e', 'setTimeout(()=>{},6000)'], { stdio: 'inherit' });
+    writeFileSync(process.env.FAKE_GC_PID, String(gc.pid)); setTimeout(() => {}, 60000);
+  }
   else if (mode === 'hang') setTimeout(() => {}, 60000);
   else if (mode.startsWith('sample:')) {
     const s = JSON.parse(readFileSync(new URL(`../fixtures/claude-errors/${mode.slice(7)}.json`, import.meta.url), 'utf8'));
