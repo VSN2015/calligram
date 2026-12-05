@@ -18,10 +18,10 @@ async function run(t) {
 test('with every character replaced by a space, every pixel is the style background: overview, close zoom and thumbnail', { skip }, async (t) => {
   const out = await run(t);
   assert.deepEqual(out.errors, []);
-  assert.equal(out.cases.length, 12);                                      // 3 styles x (fit, close, thumb, thumb-empty)
-  assert.deepEqual(out.cases.map((c) => `${c.style}/${c.view}`).sort(), ['fill', 'glow', 'paper'].flatMap((s) => ['close', 'fit', 'thumb', 'thumb-empty'].map((v) => `${s}/${v}`)).sort());
+  assert.equal(out.cases.length, 15);                                      // 3 styles x (fit, close, thumb, thumb-empty, export)
+  assert.deepEqual(out.cases.map((c) => `${c.style}/${c.view}`).sort(), ['fill', 'glow', 'paper'].flatMap((s) => ['close', 'export', 'fit', 'thumb', 'thumb-empty'].map((v) => `${s}/${v}`)).sort());
   for (const c of out.cases) { assert.equal(c.differing, 0, `${c.style} ${c.view}`); assert.equal(c.flat, true); }
-  const size = { fit: [800, 500], close: [800, 500], thumb: [200, 125], 'thumb-empty': [160, 100] };                // a case that drew nothing would still be "flat"
+  const size = { fit: [800, 500], close: [800, 500], thumb: [200, 125], 'thumb-empty': [160, 100], export: [2400, 1500] };                // a case that drew nothing would still be "flat"
   for (const c of out.cases) assert.deepEqual([c.width, c.height], size[c.view], `${c.style} ${c.view}`);
 });
 test('a picture with no text draws a thumbnail that is one flat colour, equal to the style background', { skip }, async (t) => {
@@ -56,4 +56,9 @@ test('a fully transparent subject samples as white paper', { skip }, async (t) =
 test('the representative letter of a block is the first letter of that block', { skip }, async (t) => {
   const out = await run(t);
   assert.equal(out.repChar, true);       // with k > 1, the character drawn for block (bc, br) is layout.charAt(blockCell(cols, k, bc, br))
+});
+test('exporting a picture with every letter replaced by a space gives one flat colour at 2400 pixels on the long side, for each style', { skip }, async (t) => {
+  const out = await run(t), cases = out.cases.filter((c) => c.view === 'export');
+  assert.equal(cases.length, 3);
+  for (const c of cases) { assert.equal(c.type, 'image/png'); assert.equal(Math.max(c.width, c.height), 2400, c.style); assert.deepEqual([c.width, c.height], [c.wantW, c.wantH]); assert.equal(c.differing, 0, c.style); }
 });

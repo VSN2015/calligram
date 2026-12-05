@@ -5,6 +5,7 @@ import { createSampler } from '/web/js/sampler.js';
 import { createRenderer, renderThumb } from '/web/js/renderer.js';
 import { STYLES } from '/web/js/paint.js';
 import { drawThumb } from '/web/js/thumb.js';
+import { exportPng, exportSize } from '/web/js/export.js';
 
 const errors = [];
 window.addEventListener('error', (e) => errors.push(String(e.message)));
@@ -59,6 +60,14 @@ try {
     result.cases.push({ style, view, flat: flat === 0, differing: flat, width: cv.width, height: cv.height });
     const c = render(layout, style, view);
     result.controls.push({ style, view, differing: differing(c, bg), pixels: c.width * c.height });
+  }
+
+  // Export: the PNG blob of a text-free picture, decoded back, is one flat colour at the fixed size.
+  for (const style of Object.keys(STYLES)) {
+    const blob = await exportPng({ layout: noText, sampler, style }), bmp = await createImageBitmap(blob);
+    const cv = makeCanvas(bmp.width, bmp.height); cv.getContext('2d').drawImage(bmp, 0, 0);
+    const flat = differing(cv, hex(STYLES[style].background)), want = exportSize(1.6);
+    result.cases.push({ style, view: 'export', flat: flat === 0, differing: flat, width: cv.width, height: cv.height, type: blob.type, wantW: want.w, wantH: want.h });
   }
 
   // A picture with no text: the thumbnail is drawn through drawThumb (fetch faked) and is one flat colour.

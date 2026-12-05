@@ -9,6 +9,7 @@ import { sharpnessLine, renderLadder } from './ladder.js';
 import { buildSearchIndex, findMatches, toCellRanges } from './search.js';
 import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, goTo, applyGo, DEBOUNCE_MS } from './find.js';
 import { warningText } from './warn.js';
+import { exportPng, exportName, downloadBlob } from './export.js';
 import { createConfirm } from './confirm.js';
 import { replyView, keyAtPoint, hintText, deleteBodyFor, deleteErrorKey, DEFAULT_STYLE } from './reply.js';
 
@@ -220,6 +221,13 @@ async function main() {
   $('zoom-out').addEventListener('click', actions.zoomOut);
   $('zoom-fit').addEventListener('click', actions.fit);
   $('zoom-read').addEventListener('click', actions.reading);
+  const exportBtn = $('export-png');
+  exportBtn.hidden = false;
+  exportBtn.addEventListener('click', async () => {
+    exportBtn.disabled = true; oops('');
+    try { downloadBlob(await exportPng({ layout, sampler, style }), exportName(range, 'png')); } catch { oops(t('picture.pngFailed')); }
+    exportBtn.disabled = false;
+  });
   const KEYS = {
     '+': actions.zoomIn, '=': actions.zoomIn, '-': actions.zoomOut, 0: actions.fit,
     Enter: () => clickAt(...mid()), ' ': () => clickAt(...mid()),
