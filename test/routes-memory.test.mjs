@@ -5,6 +5,8 @@ import { makeSandbox } from './helpers/sandbox.mjs';
 import { startTestServer } from './helpers/server.mjs';
 import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
 import { writeSummary } from '../lib/summary.mjs';
+import { withLock } from '../lib/lock.mjs';
+import { mkdirSync } from 'node:fs';
 import { sessionStartContext } from '../lib/memory.mjs';
 
 const SUM = (session, title, to) => ({ v: 1, session, from: '2026-12-01T00:00:00.000Z', to, upto: 'u1', title, done: [], decisions: [], open: [], refs: [] });
@@ -71,4 +73,18 @@ test('the text of a summary is JSON data only: a title with markup is returned a
   assert.match(r.headers['content-type'], /^application\/json/);
   assert.equal(r.json().summaries[0].title, '<script>alert(1)</script> & <b>x</b>');
   assert.equal(r.headers['x-content-type-options'], 'nosniff');
+});
+test('a bad memory value in an otherwise valid project.json is a 409 on GET and on exclude, and a held lock is a 503 busy', async (t) => {
+  const { paths, post, get } = await up(t, { memory: 'Off' });
+  assert.equal((await get()).status, 409);
+  assert.equal((await post({ exclude: 's1' })).status, 409);
+  assert.equal(JSON.parse(readFileSync(paths.projectJson, 'utf8')).memory, 'Off');
+  const ok = await up(t);
+  mkdirSync(ok.paths.state, { recursive: true });
+  let release; const held = new Promise((r) => { release = r; });
+  const holder = withLock(ok.paths.lock, () => held);
+  await new Promise((r) => setTimeout(r, 50));
+  const r = await ok.post({ mode: 'off' });
+  release(); await holder;
+  assert.equal(r.status, 503); assert.equal(r.json().error, 'busy');
 });

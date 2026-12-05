@@ -81,3 +81,15 @@ test('it takes the collector lock: a held lock gives busy, and a concurrent swee
   assert.equal((await pending).ok, true);
   assert.deepEqual(disk(p).folders, ['f1', 'f2']); assert.equal(disk(p).memory, 'off');
 });
+test('exclude and include never turn an invalid memory value into ai, a mode write repairs it, and a refused write creates no state dir', async (t) => {
+  const sb = sb0(t);
+  const p = writeProject(sb.home, 'a', { memory: 'Off' });
+  for (const patch of [{ exclude: 's1' }, { include: 's1' }]) assert.deepEqual(await writeMemorySettings(p, patch), { ok: false, code: 'project_unreadable' });
+  assert.equal(disk(p).memory, 'Off');
+  assert.equal((await writeMemorySettings(p, { mode: 'off' })).ok, true);
+  const q = writeProject(sb.home, 'b'); writeFileSync(q.projectJson, '{corrupt');
+  assert.equal((await writeMemorySettings(q, { mode: 'off' })).code, 'project_unreadable');
+  assert.equal(existsSync(q.state), false);
+  assert.equal((await writeMemorySettings(writeProject(sb.home, 'c') && { ...q, projectJson: q.projectJson + '.none' }, { mode: 'off' })).code, 'project_unreadable');
+  assert.equal(existsSync(q.state), false);
+});
