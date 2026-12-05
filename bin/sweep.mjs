@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { sweep } from '../lib/sweep.mjs';
+import { refreshReminder } from '../lib/reminder-refresh.mjs';
+import { calligramHome, projectPaths } from '../lib/paths.mjs';
 
 const args = process.argv.slice(2);
 const i = args.indexOf('--cwd');
@@ -10,6 +12,8 @@ if (!arg || (i >= 0 && cwd === undefined)) process.exitCode = 2;
 else {
   const target = /[\\/]/.test(arg) ? { transcriptPath: arg } : { folder: arg };
   const result = await sweep({ ...target, cwd, env: process.env });
+  // The heavy text work belongs here, in the detached sweep: never in the hook or the worker. A failure changes nothing.
+  if (result.ok) try { await refreshReminder(projectPaths(calligramHome(process.env), result.slug), { now: new Date() }); } catch { /* the reminder is optional */ }
   console.log(JSON.stringify(result));
   process.exitCode = result.ok ? 0 : 1;
 }

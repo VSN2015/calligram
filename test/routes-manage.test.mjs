@@ -150,3 +150,18 @@ test('bad bodies give 400, an unknown reply or project 404, a corrupt removed.js
   assert.equal(b.status, 503); assert.equal(b.json().error, 'busy');
   release(); await lock;
 });
+
+test('the opened route records for an ongoing picture, answers 200 without recording for a past one, 404 for an unknown picture, and refuses a POST without Origin', async (t) => {
+  const { paths, s } = await up(t);
+  const mkR = (range, i) => createPicture(paths, { range, style: 'fill', image: { ext: 'png', bytes: PNG_1PX }, now: new Date(2026, 11, 3, 10, 0, i) }).id;
+  const [live, past] = [mkR({ kind: 'all' }, 1), mkR(RANGE, 2)];
+  const opened = (id, o = {}, slug = 'a') => s.req({ method: 'POST', path: `/api/projects/${slug}/pictures/${id}/opened`, ...o });
+  const r = await opened(live);
+  assert.equal(r.status, 200); assert.deepEqual(r.json(), { ok: true });
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(paths.opened, 'utf8')).items), [live]);
+  assert.equal((await opened(past)).status, 200);
+  assert.deepEqual(Object.keys(JSON.parse(readFileSync(paths.opened, 'utf8')).items), [live]); // the past one was not recorded
+  assert.equal((await opened('p-20261203-100000-zzzz')).status, 404);
+  assert.equal((await opened(live, {}, 'nope')).status, 404);
+  assert.equal((await opened(live, { headers: { origin: undefined } })).status, 403);
+});

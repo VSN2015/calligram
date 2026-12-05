@@ -31,7 +31,8 @@ test('project, binding, log and transcript paths lay out the tree', () => {
     lock: path.join(dir, 'state', 'sweep.lock'),
     known: path.join('/h', 'known', 'app-0123456789'),
     pictures: path.join(dir, 'pictures'), subjects: path.join(dir, 'subjects'),
-    summaries: path.join(dir, 'summaries'), ended: path.join(dir, 'state', 'ended'), memoryCalls: path.join(dir, 'state', 'memory-calls.json') });
+    summaries: path.join(dir, 'summaries'), ended: path.join(dir, 'state', 'ended'), memoryCalls: path.join(dir, 'state', 'memory-calls.json'),
+    opened: path.join(dir, 'state', 'opened.json'), reminder: path.join(dir, 'state', 'reminder.json'), reminded: path.join(dir, 'state', 'reminded.json') });
   assert.equal(globalCallsPath('/h'), path.join('/h', 'memory-calls.json'));
   assert.equal(logsDir('/h'), path.join('/h', 'logs'));
   assert.equal(foldersDir('/h'), path.join('/h', 'folders'));

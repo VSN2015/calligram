@@ -316,6 +316,7 @@ async function main() {
   if (source.live) $('export-html').hidden = false;
   document.body.dataset.state = 'ready';
   say('');
+  if (source.live && data.ongoing) postJson(`${base}/opened`, {}).catch(() => {}); // once, after ready; the reminder is optional
   if (shouldAskSteps({ ongoing: data.ongoing, live: source.live })) showSteps(); // once, after ready; no await: it never delays the stamp watch
   if (source.live && data.ongoing) watchStamp(stamp0, () => isIdle({ scale: renderer.info().scale, selected, query: input.value, inputFocused: /^(input|textarea|select)$/i.test(document.activeElement?.tagName ?? ''),
     dialogOpen: !$('export-warning').hidden || !$('delete-box').hidden || exportBtn.disabled || $('export-html').disabled }));

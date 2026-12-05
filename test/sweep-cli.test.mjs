@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdirSync, utimesSync, existsSync } from 'node:fs';
+import { mkdirSync, utimesSync, existsSync, readFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { makeSandbox, FOLDER, ts, asst, writeTranscript, readArchive } from './helpers/sandbox.mjs';
 import { slugOf } from './helpers/gitfix.mjs';
 import { projectPaths } from '../lib/paths.mjs';
+import { createPicture } from '../lib/pictures.mjs';
+import { noteOpened } from '../lib/reminder-refresh.mjs';
+import { PNG_1PX } from './helpers/fakeproject.mjs';
 
 const CLI = fileURLToPath(new URL('../bin/sweep.mjs', import.meta.url));
 const runCli = (sb, args) => new Promise((resolve) => {
@@ -57,4 +60,20 @@ test('an unsafe folder exits 1 with a reason', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
   const { code, out } = await runCli(sb, ['..']);
   assert.equal(code, 1); assert.equal(JSON.parse(out).reason, 'bad_folder');
+});
+test('the real bin/sweep.mjs writes reminder.json after a sweep and never changes its exit code or output when the refresh throws', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); fixture(sb, 3);
+  const first = await runCli(sb, [FOLDER, '--cwd', sb.cwd]);
+  const p = projectPaths(sb.home, slugOf(sb.cwd));
+  const pic = createPicture(p, { range: { kind: 'all' }, style: 'fill', image: { ext: 'png', bytes: PNG_1PX } });
+  noteOpened(p, pic.id, new Date());
+  const second = await runCli(sb, [FOLDER, '--cwd', sb.cwd]);
+  assert.equal(second.code, 0);
+  const r = JSON.parse(readFileSync(p.reminder, 'utf8'));
+  assert.equal(r.picture, pic.id); assert.equal(r.name, 'your picture of the whole project'); assert.ok(r.n > 0);
+  assert.equal(second.out.includes('SECRET-TEXT'), false); assert.equal(second.out.trim().split('\n').length, 1);
+  rmSync(p.reminder); mkdirSync(p.reminder); // a directory where the file belongs: the write throws
+  const third = await runCli(sb, [FOLDER, '--cwd', sb.cwd]);
+  assert.equal(third.code, 0); assert.equal(third.out.trim().split('\n').length, 1); assert.equal(JSON.parse(third.out).ok, true);
+  assert.equal(first.code, 0);
 });
