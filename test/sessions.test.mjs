@@ -74,3 +74,18 @@ test('no archive, empty files, torn lines and junk give an empty list and no thr
   writeFileSync(join(p.replies, '2026-12-18.jsonl'), '{"v":1,"uuid":"u","te\nnot json\n[]\n');
   assert.deepEqual(listRecentSessions(p, opts()), []);
 });
+test('four sessions on the newest day: the one whose only long reply is in the previous file keeps its closing', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  const d = '2026-12-19', T = (m) => `${d}T0${m}:00:00.000Z`;
+  writeReplies(sb, 'a', '2026-12-18', [{ text: long('c'), session: 'A', msg: 'm', ts: '2026-12-18T05:00:00.000Z' }]);
+  writeReplies(sb, 'a', d, [{ text: 'tiny', session: 'A', msg: 'm2', ts: T(1) }, { text: long('b'), session: 'B', ts: T(2) }, { text: long('d'), session: 'D', ts: T(3) }, { text: long('e'), session: 'E', ts: T(4) }]);
+  const r = listRecentSessions(p, opts());
+  assert.equal(r.length, 4);
+  assert.equal(r.find((s) => s.session === 'A').closing, long('c'));
+});
+test('the newest session is over 7 days old: its closing in the earlier file is still found', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  writeReplies(sb, 'a', '2026-11-01', [{ text: long('c'), session: 'A', msg: 'm', ts: '2026-11-01T05:00:00.000Z' }]);
+  writeReplies(sb, 'a', '2026-11-02', [{ text: 'tiny', session: 'A', msg: 'm2', ts: '2026-11-02T01:00:00.000Z' }]);
+  assert.equal(listRecentSessions(p, opts())[0].closing, long('c'));
+});
