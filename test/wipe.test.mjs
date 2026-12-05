@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, writeFileSync, readFileSync, chmodSync } from 'node:fs';
+import { rmSync, existsSync, mkdirSync, writeFileSync, readFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeSandbox, FOLDER, ts, asst, writeTranscript, readArchive } from './helpers/sandbox.mjs';
 import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
@@ -38,11 +38,13 @@ test('wipe removes replies, pictures, subjects, summaries, ended marks, removed.
   assert.ok(existsSync(p.state)); assert.equal(readFileSync(p.memoryCalls, 'utf8'), '{"n":1}');
 });
 
-test('forgetBefore is written before anything is removed: with a removal that throws, project.json already has it and the result is delete_failed with that value', async (t) => {
+test('forgetBefore is written before anything is removed: with a removal that throws, project.json already has it, every other target is still removed and the result is delete_failed with that value', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async (t) => {
   const { p } = store(t);
   const locked = join(p.replies, 'locked');
   mkdirSync(locked); writeFileSync(join(locked, 'f'), 'x'); chmodSync(locked, 0o500);
-  try { assert.deepEqual(await wipeProject(p, { now: NOW }), { ok: false, code: 'delete_failed', forgetBefore: NOW.toISOString() }); } finally { chmodSync(locked, 0o700); } // before the sandbox cleanup
+  try { assert.deepEqual(await wipeProject(p, { now: NOW }), { ok: false, code: 'delete_failed', forgetBefore: NOW.toISOString() }); } finally { chmodSync(locked, 0o700); }
+  assert.ok([p.pictures, p.subjects, p.summaries, p.ended, p.removed, p.health].every((x) => !existsSync(x)));
+  // before the sandbox cleanup
   assert.equal(json(p.projectJson).forgetBefore, NOW.toISOString());
 });
 
@@ -77,8 +79,16 @@ test('after a wipe the next sweep imports only text newer than the wipe although
   assert.equal(readArchive(sb, slug).records.length, 2);
   assert.equal((await wipeProject(p, { now: new Date(ts(2)) })).ok, true);
   writeTranscript(sb, FOLDER, 's1', [rec(1, 'old1'), rec(2, 'old2'), rec(3, 'new3')]);
+  rmSync(p.cursors, { force: true }); // old text is reachable again: only forgetBefore filters it
   await run();
   assert.deepEqual(readArchive(sb, slug).records.map((x) => x.text), ['new3']);
 });
 import { readdirSync } from 'node:fs';
 function readdirSyncOne(d) { return readdirSync(d)[0]; }
+
+test('a project.json that cannot be written gives write_failed and removes nothing, and never throws', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async (t) => {
+  const { p } = store(t);
+  chmodSync(p.dir, 0o500);
+  try { assert.deepEqual(await wipeProject(p, { now: NOW }), { ok: false, code: 'write_failed' }); } finally { chmodSync(p.dir, 0o700); }
+  assert.ok(existsSync(p.replies) && existsSync(p.removed));
+});

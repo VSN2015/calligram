@@ -377,3 +377,16 @@ test('a wipe while the summary call runs discards the result: no summaries file 
   assert.equal(listing(S.paths).length, 0);
   assert.doesNotMatch(readLogs(S.sb), /summary_done/);
 });
+
+test('a summary job queued before a wipe never runs: it holds the old summary, so it must not send or write wiped text', async (t) => {
+  const g = gate();
+  const S = setup(t, { run: async (_, n) => { if (n === 1) await g.p; return { ok: true, text: GOOD }; } });
+  reply(S.sb, [0, 1].map((i) => ({ text: long(), session: `s${i}`, uuid: `u${i}` })));
+  await S.s.tick();
+  await waitFor(() => S.calls.length === 1);
+  writeProject(S.sb.home, 'alpha', { forgetBefore: '2026-12-03T12:00:00.000Z' }); // wipe while job 2 waits behind job 1
+  g.open(); await S.s.idle();
+  await waitFor(() => !S.jobs.busy());
+  assert.equal(S.calls.length, 1);
+  assert.equal(listing(S.paths).length, 0);
+});
