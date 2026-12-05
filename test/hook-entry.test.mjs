@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeSandbox, FOLDER, ts, asst, writeTranscript, readArchive, readLogs, waitFor } from './helpers/sandbox.mjs';
 import { slugOf } from './helpers/gitfix.mjs';
+import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { noticeMessage } from '../lib/notice.mjs';
 
@@ -26,7 +27,7 @@ test('session-start returns at once with the notice, and a detached sweep archiv
   assert.equal(r.code, 0);
   assert.ok(r.ms < 3000, `took ${r.ms} ms`);
   const slug = slugOf(sb.cwd);
-  assert.deepEqual(JSON.parse(r.out), { systemMessage: noticeMessage(projectPaths(sb.home, slug).replies) });
+  assert.deepEqual(JSON.parse(r.out), { systemMessage: noticeMessage(projectPaths(sb.home, slug)) });
   await waitFor(() => readArchive(sb, slug).records.length === 1);
   assert.equal(readArchive(sb, slug).records[0].text, 'hello from Claude');
   await waitFor(() => sweepsDone(sb) === 1);
@@ -68,4 +69,14 @@ test('session-end with stdin that never closes still exits 0, prints nothing and
   const code = await new Promise((resolve) => c.on('close', resolve));
   assert.equal(code, 0); assert.equal(out, '');
   assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+});
+test('session-start with a saved archive returns additionalContext in under 3 seconds', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const slug = slugOf(sb.cwd);
+  writeProject(sb.home, slug);
+  writeReplies(sb, slug, '2026-12-02', [{ text: `CANARY-ENTRY ${'word '.repeat(60)}`, session: 'old-session' }]);
+  const r = await run(sb, 'session-start', JSON.stringify({ ...JSON.parse(payload(sb)), source: 'startup' }));
+  assert.equal(r.code, 0);
+  assert.ok(r.ms < 3000, `took ${r.ms} ms`);
+  assert.match(JSON.parse(r.out).hookSpecificOutput.additionalContext, /CANARY-ENTRY/);
 });

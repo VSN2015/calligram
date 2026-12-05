@@ -7,7 +7,8 @@ import { makeSandbox, FOLDER, ts, asst, writeTranscript, readLogs } from './help
 import { mkRepo, mkWorktree, slugOf } from './helpers/gitfix.mjs';
 import { handleHook, readStdin, HOOK_EVENTS } from '../lib/hook.mjs';
 import { projectPaths } from '../lib/paths.mjs';
-import { noticeMessage } from '../lib/notice.mjs';
+import { noticeMessage, markNoticeShown } from '../lib/notice.mjs';
+import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
 import { ensureDir, writeJsonAtomic } from '../lib/fsutil.mjs';
 import { HEALTH_WARNING } from '../lib/health.mjs';
 
@@ -20,9 +21,8 @@ test('events are session-start, stop, session-end', () => assert.deepEqual(HOOK_
 
 test('session-start spawns one sweep for the session and shows the notice once', (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
-  const dir = projectPaths(sb.home, slugOf(sb.cwd)).replies;
   const r1 = call(sb, 'session-start', input(sb), spawns);
-  assert.deepEqual(JSON.parse(r1.stdout), { systemMessage: noticeMessage(dir) });
+  assert.deepEqual(JSON.parse(r1.stdout), { systemMessage: noticeMessage(projectPaths(sb.home, slugOf(sb.cwd))) });
   assert.deepEqual(spawns, [{ transcriptPath: tpath(sb), cwd: sb.cwd, env: sb.env }]);
   const r2 = call(sb, 'session-start', input(sb), spawns);
   assert.equal(r2.stdout, ''); assert.equal(spawns.length, 2);
@@ -175,4 +175,53 @@ test('CALLIGRAM_HEADLESS makes the hook a no-op: no sweep, no worker, no home, e
   assert.deepEqual(r, { stdout: '' });
   assert.deepEqual([spawns, started], [[], []]);
   assert.equal(existsSync(sb.home), false);
+});
+
+const memProject = (sb, fields = {}) => {
+  const slug = slugOf(sb.cwd);
+  writeProject(sb.home, slug, fields);
+  writeReplies(sb, slug, '2026-12-02', [{ text: `CANARY-MEMORY ${'word '.repeat(60)}`, session: 'old-session' }]);
+  const p = projectPaths(sb.home, slug); ensureDir(p.state);
+  return p;
+};
+const withSource = (sb, source) => JSON.stringify({ transcript_path: tpath(sb), cwd: sb.cwd, source });
+const NOW = () => new Date('2026-12-03T08:00:00.000Z');
+const startAt = (sb, source) => handleHook({ event: 'session-start', stdinText: withSource(sb, source), env: sb.env, homedir: sb.homedir, now: NOW, tz: 'UTC', spawnSweep: () => {} });
+test('session-start with startup or clear carries the saved closing replies as additionalContext; resume and compact do not', (t) => {
+  for (const source of ['startup', 'clear', undefined]) {
+    const sb = makeSandbox(); t.after(sb.cleanup); const p = memProject(sb); markNoticeShown(p, NOW());
+    const o = JSON.parse(startAt(sb, source).stdout);
+    assert.equal(o.hookSpecificOutput.hookEventName, 'SessionStart', String(source));
+    assert.match(o.hookSpecificOutput.additionalContext, /CANARY-MEMORY/);
+    assert.equal('systemMessage' in o, false);
+  }
+  for (const source of ['resume', 'compact']) {
+    const sb = makeSandbox(); t.after(sb.cleanup); const p = memProject(sb); markNoticeShown(p, NOW());
+    assert.equal(startAt(sb, source).stdout, '', source);
+  }
+});
+test('first run: the notice and the context go out in one JSON with exactly two keys', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const p = memProject(sb);
+  const o = JSON.parse(startAt(sb, 'startup').stdout);
+  assert.deepEqual(Object.keys(o).sort(), ['hookSpecificOutput', 'systemMessage']);
+  assert.equal(o.systemMessage, noticeMessage(p));
+  assert.match(o.hookSpecificOutput.additionalContext, /CANARY-MEMORY/);
+});
+test('the capture warning and the context also share one JSON', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const p = memProject(sb); markNoticeShown(p, NOW());
+  writeJsonAtomic(p.health, { v: 1, status: 'degraded', reason: 'no_text', since: null, checkedAt: '2026-12-03T07:00:00.000Z', lastGoodAt: null, evidence: {} });
+  const o = JSON.parse(startAt(sb, 'startup').stdout);
+  assert.equal(o.systemMessage, HEALTH_WARNING);
+  assert.match(o.hookSpecificOutput.additionalContext, /CANARY-MEMORY/);
+});
+test('memory off gives only the systemMessage; an empty archive gives nothing once the notice is shown', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); memProject(sb, { memory: 'off' });
+  assert.deepEqual(Object.keys(JSON.parse(startAt(sb, 'startup').stdout)), ['systemMessage']);
+  const sb2 = makeSandbox(); t.after(sb2.cleanup);
+  const p2 = projectPaths(sb2.home, slugOf(sb2.cwd)); ensureDir(p2.state); markNoticeShown(p2, NOW());
+  assert.equal(startAt(sb2, 'startup').stdout, '');
+});
+test('the session being started is not loaded into its own context', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const p = memProject(sb); markNoticeShown(p, NOW());
+  assert.equal(handleHook({ event: 'session-start', stdinText: JSON.stringify({ transcript_path: tpath(sb, FOLDER, 'old-session'), cwd: sb.cwd, source: 'startup' }), env: sb.env, homedir: sb.homedir, now: NOW, tz: 'UTC', spawnSweep: () => {} }).stdout, '');
 });
