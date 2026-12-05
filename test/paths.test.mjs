@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { calligramHome, claudeConfigDir, logsDir, projectPaths, foldersDir, bindingPath, transcriptDir, tokenPath, workerJsonPath, workerLockPath, isSafeName, splitTranscriptPath } from '../lib/paths.mjs';
+import { calligramHome, claudeConfigDir, logsDir, projectPaths, foldersDir, bindingPath, transcriptDir, tokenPath, workerJsonPath, workerLockPath, isSafeName, splitTranscriptPath, globalCallsPath } from '../lib/paths.mjs';
 
 const boom = () => { throw new Error('homedir must not be called'); };
 
@@ -29,7 +29,9 @@ test('project, binding, log and transcript paths lay out the tree', () => {
     state: path.join(dir, 'state'), cursors: path.join(dir, 'state', 'cursors.json'),
     notice: path.join(dir, 'state', 'notice.json'), healthWarned: path.join(dir, 'state', 'health-warned.json'),
     lock: path.join(dir, 'state', 'sweep.lock'),
-    pictures: path.join(dir, 'pictures'), subjects: path.join(dir, 'subjects') });
+    pictures: path.join(dir, 'pictures'), subjects: path.join(dir, 'subjects'),
+    summaries: path.join(dir, 'summaries'), ended: path.join(dir, 'state', 'ended'), memoryCalls: path.join(dir, 'state', 'memory-calls.json') });
+  assert.equal(globalCallsPath('/h'), path.join('/h', 'memory-calls.json'));
   assert.equal(logsDir('/h'), path.join('/h', 'logs'));
   assert.equal(foldersDir('/h'), path.join('/h', 'folders'));
   assert.equal(bindingPath('/h', '-a-b'), path.join('/h', 'folders', '-a-b.json'));
