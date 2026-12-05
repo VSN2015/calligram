@@ -143,7 +143,12 @@ async function main() {
   const range = data.picture.range;
   $('title').textContent = `${data.project.name} · ${rangeText(range)}${phraseTail(record)}`;
   const index = buildTextIndex(data.blocks);
-  if (data.blocks.length === 0 || index.n === 0) { await status; return stop('empty', t('picture.empty'), true); }
+  if (data.blocks.length === 0 || index.n === 0) {
+    await status;
+    stop('empty', t('picture.empty'), true);
+    if (source.live && data.ongoing) watchStamp(stamp0, () => true); // nothing on screen to lose: new text fills the picture in
+    return;
+  }
 
   const img = await loadImage(source.imageUrl);
   if (!img) { await status; return stop('no_image', t('picture.noImage'), true); }
@@ -272,6 +277,7 @@ async function main() {
   // shortcut: the first search still blocks ~2 s at 10M; the follow-up moves the fold to a Web Worker (R6).
   const search = (q) => new Promise((done) => {
     const mine = ++seq;
+    if (source.live) { const u = new URL(location.href); if (isBlank(q)) u.searchParams.delete('q'); else u.searchParams.set('q', q); history.replaceState(null, '', u); } // a reload keeps the current search
     if (isBlank(q)) { cells = null; cur = -1; paint(); show('', 0); return done(); }
     if (!folded) $('find-count').textContent = t('find.searching'); // only the slow first fold; later searches would just chatter in the live region
     const run = () => {
@@ -309,7 +315,8 @@ async function main() {
   await status;
   document.body.dataset.state = 'ready';
   say('');
-  if (source.live && data.ongoing) watchStamp(stamp0, () => isIdle({ scale: renderer.info().scale, selected, query: input.value, inputFocused: /^(input|textarea|select)$/i.test(document.activeElement?.tagName ?? '') }));
+  if (source.live && data.ongoing) watchStamp(stamp0, () => isIdle({ scale: renderer.info().scale, selected, query: input.value, inputFocused: /^(input|textarea|select)$/i.test(document.activeElement?.tagName ?? ''),
+    dialogOpen: !$('export-warning').hidden || !$('delete-box').hidden || exportBtn.disabled || $('export-html').disabled }));
 }
 
 // Sequential poll of the reply stamp while the picture is ongoing; a change reloads when the reader is idle, else offers a button.
@@ -325,6 +332,7 @@ async function watchStamp(last, idle) {
     const act = updateAction({ changed: now !== last, idle: idle(), sinceLoadMs: Date.now() - loaded });
     if (act === 'reload') return location.reload();
     if (act === 'offer') {
+      $('live').hidden = true;
       $('update-offer').hidden = false;
       $('update-btn').addEventListener('click', () => location.reload());
       return;

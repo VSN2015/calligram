@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
-import { mkdtempSync, rmSync } from 'node:fs';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { startTestServer } from './helpers/server.mjs';
 import { createAi } from '../lib/ai.mjs';
@@ -293,4 +292,10 @@ test('an ongoing picture on the live page shows the "updating" status and a past
   const out = await runPage(`file://${file}`, { budgetMs: 30000 });
   assert.match(out, /data-mode="export"/);
   assert.match(out, /<p id="live"[^>]*hidden/);
+});
+test('an ongoing picture with no text yet still shows the "updating" status, so new text can fill it in', { skip }, async (t) => {
+  const { create, url } = await up(t);
+  const out = await runPage(await url(await create()), { budgetMs: 30000 });
+  assert.match(out, /data-state="empty"/);
+  assert.match(out, /<p id="live"(?![^>]*hidden)/);
 });

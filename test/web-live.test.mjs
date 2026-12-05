@@ -19,4 +19,5 @@ test('isIdle is false when zoomed, when a reply is selected, when the query is n
   assert.equal(isIdle({ ...base, query: 'cat' }), false);
   assert.equal(isIdle({ ...base, query: '   ' }), true);
   assert.equal(isIdle({ ...base, inputFocused: true }), false);
+  assert.equal(isIdle({ ...base, dialogOpen: true }), false); // an export warning, a running export or a confirm box is open
 });
