@@ -34,8 +34,12 @@
           <label><input type="radio" name="style" value="paper"> <span data-i18n="style.paper"></span></label>
         </fieldset>
         <p><label for="file" data-i18n="start.file"></label> <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif"></p>
+        <p><label for="phrase" data-i18n="start.phrase"></label> <input type="text" id="phrase" maxlength="200"></p>
+        <p class="hint" data-i18n="start.phraseHint"></p>
+        <p id="ai-off" role="status" hidden></p>
         <p class="hint" data-i18n="start.privacy"></p>
         <p><button type="button" id="draw" data-i18n="start.draw" disabled></button></p>
+        <p id="ai-cost" class="hint"></p>
       </section>
       <section>
         <h2 data-i18n="start.library"></h2>

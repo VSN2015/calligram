@@ -6,7 +6,8 @@ import { makeSandbox } from './helpers/sandbox.mjs';
 import { startTestServer } from './helpers/server.mjs';
 import { writeProject, writeReplies, PNG_1PX } from './helpers/fakeproject.mjs';
 import { findBrowser, NO_BROWSER, runPage } from './helpers/browser.mjs';
-import { STYLES } from '../lib/pictures.mjs';
+import { STYLES, createDrawing } from '../lib/pictures.mjs';
+import { createAi } from '../lib/ai.mjs';
 import { STRINGS } from '../web/js/strings.js';
 
 const browser = findBrowser();
@@ -96,4 +97,41 @@ test('when the API refuses the page (401) it says to open Calligram again', { sk
   const out = await runPage(`http://127.0.0.1:${srv.address().port}/`);
   assert.match(out, /data-state="error:unauthorized"/);
   assert.ok(out.includes(STRINGS.en['err.auth']));
+});
+
+async function upAi(t, resolve) {
+  const sb = makeSandbox();
+  const s = await startTestServer(sb, { ai: createAi({ home: sb.home, env: sb.env, resolve, run: async () => ({ ok: false, code: 'timeout' }) }) });
+  t.after(async () => { await s.close(); sb.cleanup(); });
+  return { sb, s, page: async (qs = '') => runPage(`http://127.0.0.1:${s.port}/?c=${await s.loginCode()}${qs}`) };
+}
+
+test('with Claude available the sentence box is on and the cost note stands next to the button', { skip }, async (t) => {
+  const { sb, page } = await upAi(t, () => ({ file: '/fake/claude', prefix: [] }));
+  writeProject(sb.home, 'alpha', { name: 'Alpha' });
+  const out = await page();
+  assert.match(out, /data-state="ready"/);
+  assert.match(out, /data-ai="on"/);
+  assert.match(out, /<input[^>]*id="phrase"(?![^>]*disabled)/);
+  assert.ok(out.includes(STRINGS.en['start.aiCost'].replace('{minutes}', '2')));
+});
+
+test('without Claude the sentence box is off with the reason, and uploading still works', { skip }, async (t) => {
+  const { sb, page } = await upAi(t, () => null);
+  writeProject(sb.home, 'alpha', { name: 'Alpha' });
+  const out = await page();
+  assert.match(out, /data-ai="off"/);
+  assert.match(out, /<input[^>]*id="phrase"[^>]*disabled/);
+  assert.match(out, /<p id="ai-off"(?![^>]*hidden)/);
+  assert.ok(out.includes(STRINGS.en['ai.no_claude']));
+  assert.match(out, /<input[^>]*id="file"(?![^>]*disabled)/);
+});
+
+test('a stored sentence with markup-like characters is shown as text in the list', { skip }, async (t) => {
+  const { sb, page } = await upAi(t, () => ({ file: '/fake/claude', prefix: [] }));
+  const paths = writeProject(sb.home, 'alpha', { name: 'Alpha' });
+  createDrawing(paths, { range: { kind: 'day', anchor: '2026-12-03' }, style: 'fill', phrase: `a&b "q" 'x'` });
+  const out = await page('&p=alpha');
+  assert.ok(out.includes('a&amp;b'), 'escaped as text');
+  assert.doesNotMatch(out, /<(?:b|q|x)\b/);
 });

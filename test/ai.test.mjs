@@ -83,7 +83,7 @@ test('only one drawing runs at a time, the second waits, and a full queue refuse
 });
 test('no claude means no record and reason no_claude; status() reports it without running anything', async (t) => {
   const { paths, ai, calls } = setup(t, { resolve: () => null });
-  assert.deepEqual(ai.status(), { available: false, reason: 'no_claude', busy: false, pending: 0 });
+  assert.deepEqual(ai.status(), { available: false, reason: 'no_claude', busy: false, pending: 0, timeoutMs: DRAW_TIMEOUT_MS });
   assert.deepEqual(ai.startDrawing('alpha', paths, input()), { ok: false, code: 'no_claude' });
   assert.equal(existsSync(paths.pictures), false); assert.equal(calls.length, 0);
 });
