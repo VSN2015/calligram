@@ -148,7 +148,8 @@ const cards = (out) => [...out.matchAll(/<li[^>]*data-thumb="([^"]*)"/g)].map((m
 test('every new string key exists in en and vi', () => {
   for (const k of NEW_KEYS) assert.ok(STRINGS.en[k]?.trim() && STRINGS.vi[k]?.trim(), k);
   assert.equal(STRINGS.en['danger.mismatch'], 'That is not the project name');
-  assert.ok(STRINGS.en['danger.keeps'].includes("Settings, the memory switch and today's AI call counters stay"));
+  assert.ok(STRINGS.en['danger.keeps'].includes("name and folder path, settings, the memory switch and today's AI call counters stay"));
+  assert.match(STRINGS.vi['danger.keeps'], /Tên và đường dẫn thư mục/);
 });
 
 test('the library shows one card per picture with a drawn thumbnail (data-thumb="drawn"), the ● only on an ongoing picture, and "Sharpness" text', { skip }, async (t) => {
@@ -209,7 +210,7 @@ test('the wipe confirm button exists disabled and the section states what stays 
   const out = await page('&p=alpha');
   assert.match(out, /<section id="danger">/);
   assert.match(out, /<button[^>]*disabled[^>]*>Delete everything<\/button>/);
-  assert.ok(out.includes("Settings, the memory switch and today's AI call counters stay".replace("'", '&#39;')) || out.includes("Settings, the memory switch and today's AI call counters stay"));
+  assert.ok(out.includes("name and folder path, settings, the memory switch and today's AI call counters stay".replace("'", '&#39;')) || out.includes("name and folder path, settings, the memory switch and today's AI call counters stay"));
   assert.ok(out.includes('is still turned on for this project, text Claude writes from now on is saved again'));
   assert.ok(out.includes('/plugin'));
   assert.match(out, /<div id="wipe"(?![^>]*hidden)[\s\S]*?<p role="alert"><\/p>/); // alert carries errors only
@@ -223,4 +224,16 @@ test('the imported line shows the reply count and earliest day once per project'
   assert.match(out, /<p id="imported"(?![^>]*hidden)[^>]*>Calligram imported 3 replies, the oldest from [^<]*2026[^<]*\.<\/p>/);
   writeProject(sb.home, 'quiet', { name: 'Quiet' });
   assert.match(await page('&p=quiet'), /<p id="imported"[^>]*hidden/);
+});
+
+// Source checks: Chrome cannot show the Safari 16 gap (URLSearchParams.size) or a failed switch in a dumped DOM.
+const pageSource = readFileSync(new URL('../web/js/index-page.js', import.meta.url), 'utf8');
+test('dropping ?wiped= keeps the rest of the query on Safari 16: no URLSearchParams.size', () => {
+  assert.doesNotMatch(pageSource, /\bq\.size\b/);
+  assert.match(pageSource, /q\.toString\(\)/);
+});
+test('switching project hides the previous project\'s imported line and empty-state text before loading', () => {
+  const head = pageSource.slice(pageSource.indexOf('async function loadProject'), pageSource.indexOf('await getJson', pageSource.indexOf('async function loadProject')));
+  assert.match(head, /\$\('imported'\)\.hidden = true/);
+  assert.match(head, /\$\('none'\)\.hidden = true/);
 });

@@ -42,7 +42,7 @@ async function loadAi() {
 
 async function loadProject(slug) {
   const stale = () => $('project').value !== slug;
-  $('pictures').replaceChildren(); $('wipe').replaceChildren(); // a failed switch never leaves the old project's buttons
+  $('pictures').replaceChildren(); $('wipe').replaceChildren(); $('imported').hidden = true; $('none').hidden = true; // a failed switch never leaves the old project's buttons
   const status = await getJson(`/api/projects/${seg(slug)}/status`);
   if (stale()) return;
   const warning = warningText(status, t);
@@ -187,7 +187,7 @@ async function main() {
   if (new URLSearchParams(location.search).get('wiped')) {
     notice(t('danger.done'));
     const q = new URLSearchParams(location.search); q.delete('wiped');
-    history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+    history.replaceState(null, '', `${location.pathname}${q.toString() ? `?${q}` : ''}`);
   }
   const projects = await getJson('/api/projects');
   if (projects.length === 0) { $('empty').hidden = false; return; }
