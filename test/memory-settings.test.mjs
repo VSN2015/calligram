@@ -13,9 +13,9 @@ const sb0 = (t) => { const sb = makeSandbox(); t.after(() => sb.cleanup()); retu
 test('defaults to ai with nothing excluded; reads closing, off and the excluded sessions', (t) => {
   const sb = sb0(t);
   assert.deepEqual(MEMORY_MODES, ['ai', 'closing', 'off']);
-  assert.deepEqual(readMemorySettings(writeProject(sb.home, 'a')), { ok: true, mode: 'ai', excluded: new Set() });
-  assert.deepEqual(readMemorySettings(writeProject(sb.home, 'a', { memory: 'closing' })), { ok: true, mode: 'closing', excluded: new Set() });
-  assert.deepEqual(readMemorySettings(writeProject(sb.home, 'a', { memory: 'off', memoryExcluded: ['s1', 's2'] })), { ok: true, mode: 'off', excluded: new Set(['s1', 's2']) });
+  assert.deepEqual(readMemorySettings(writeProject(sb.home, 'a')), { ok: true, mode: 'ai', excluded: new Set(), reminders: true });
+  assert.deepEqual(readMemorySettings(writeProject(sb.home, 'a', { memory: 'closing' })), { ok: true, mode: 'closing', excluded: new Set(), reminders: true });
+  assert.deepEqual(readMemorySettings(writeProject(sb.home, 'a', { memory: 'off', memoryExcluded: ['s1', 's2'] })), { ok: true, mode: 'off', excluded: new Set(['s1', 's2']), reminders: true });
 });
 test('a missing or unreadable project.json, an unknown mode, or a bad excluded list is not ok', (t) => {
   const sb = sb0(t);
@@ -25,6 +25,15 @@ test('a missing or unreadable project.json, an unknown mode, or a bad excluded l
     assert.deepEqual(readMemorySettings(p), { ok: false }, bad);
   }
   assert.deepEqual(readMemorySettings(writeProject(sb.home, 'nope', {}) && { projectJson: p.projectJson + '.missing' }), { ok: false });
+});
+
+test('reminders defaults to true, reads false only for an explicit false, and a non-boolean stored value reads as true', (t) => {
+  const sb = sb0(t);
+  const r = (f) => readMemorySettings(writeProject(sb.home, 'a', f)).reminders;
+  assert.equal(r({}), true);
+  assert.equal(r({ reminders: false }), false);
+  assert.equal(r({ reminders: true }), true);
+  for (const v of ['false', 0, null, 'no', []]) assert.equal(r({ reminders: v }), true, JSON.stringify(v));
 });
 
 const disk = (p) => JSON.parse(readFileSync(p.projectJson, 'utf8'));
@@ -96,4 +105,21 @@ test('exclude and include never turn an invalid memory value into ai, a mode wri
   assert.equal(existsSync(q.state), false);
   assert.equal((await writeMemorySettings(writeProject(sb.home, 'c') && { ...q, projectJson: q.projectJson + '.none' }, { mode: 'off' })).code, 'project_unreadable');
   assert.equal(existsSync(q.state), false);
+});
+
+test('writing reminders false then true keeps mode, memoryExcluded and every other field; a string value gives bad_request', async (t) => {
+  const sb = sb0(t);
+  const p = writeProject(sb.home, 'a', { memory: 'closing', memoryExcluded: ['s1'], extra: { x: 1 } });
+  assert.equal((await writeMemorySettings(p, { reminders: false })).ok, true);
+  assert.equal(disk(p).reminders, false); assert.equal(disk(p).memory, 'closing'); assert.deepEqual(disk(p).memoryExcluded, ['s1']); assert.deepEqual(disk(p).extra, { x: 1 });
+  assert.equal(readMemorySettings(p).reminders, false);
+  assert.equal((await writeMemorySettings(p, { reminders: true })).ok, true);
+  assert.equal(disk(p).reminders, true); assert.equal(disk(p).memory, 'closing'); assert.deepEqual(disk(p).extra, { x: 1 });
+  const before = readFileSync(p.projectJson, 'utf8');
+  for (const v of ['false', 0, null, undefined]) assert.equal((await writeMemorySettings(p, { reminders: v })).code, 'bad_request', String(v));
+  assert.equal((await writeMemorySettings(p, { reminders: true, mode: 'ai' })).code, 'bad_request');
+  assert.equal(readFileSync(p.projectJson, 'utf8'), before);
+  writeFileSync(p.projectJson, '{"memory":"AI"}');
+  assert.equal((await writeMemorySettings(p, { reminders: false })).code, 'project_unreadable');
+  assert.equal(readFileSync(p.projectJson, 'utf8'), '{"memory":"AI"}');
 });

@@ -21,6 +21,12 @@ test('memoryView: mode ai lists sessions as summaries, closing as closings, off 
   assert.equal(memoryView(base()).sessions.length, 1);
 });
 
+test('memoryView carries reminders: false only for an explicit false', () => {
+  assert.equal(memoryView(base({ reminders: false })).reminders, false);
+  assert.equal(memoryView(base({ reminders: true })).reminders, true);
+  assert.equal(memoryView(base()).reminders, true);
+});
+
 test('memoryView: calls are shown only in ai; an untrusted counter is not "exhausted"; a trusted full counter is', () => {
   assert.equal(memoryView(base()).calls.show, true);
   assert.equal(memoryView(base({ mode: 'closing' })).calls.show, false);
@@ -56,7 +62,7 @@ test('memoryErrorKey maps busy, too_many_excluded and project_unreadable and fal
 });
 
 test('every new memory key exists in en and vi', () => {
-  const keys = ['title', 'mode.ai', 'mode.closing', 'mode.off', 'mode.ai.desc', 'mode.closing.desc', 'mode.off.desc', 'list.summaries', 'list.closings', 'list.none', 'list.unused', 'session', 'closingReply', 'exclude', 'excluded', 'include', 'calls', 'calls.exhausted', 'calls.untrusted', 'calls.none', 'pause.unknown', 'noClaude', 'claudeMem', 'err.busy', 'err.tooMany', 'err.unreadable'];
+  const keys = ['title', 'mode.ai', 'mode.closing', 'mode.off', 'mode.ai.desc', 'mode.closing.desc', 'mode.off.desc', 'list.summaries', 'list.closings', 'list.none', 'list.unused', 'session', 'closingReply', 'exclude', 'excluded', 'include', 'calls', 'calls.exhausted', 'calls.untrusted', 'calls.none', 'pause.unknown', 'noClaude', 'claudeMem', 'err.busy', 'err.tooMany', 'err.unreadable', 'reminders'];
   for (const k of keys) assert.ok(STRINGS.en[`memory.${k}`] && STRINGS.vi[`memory.${k}`], k);
 });
 

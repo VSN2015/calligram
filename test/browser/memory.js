@@ -20,6 +20,9 @@ const SCENARIOS = {
   off: { get: base({ mode: 'off', sessions: [] }) },
   loadFail: { get: { error: 'project_unreadable' }, status: 409 },
   plain: { get: base() },
+  reminders: { get: base({ reminders: true }), post: (b) => json(200, base({ reminders: b.reminders })) },
+  remindersOff: { get: base({ reminders: false }) },
+  remindersBusy: { get: base({ reminders: true }), post: () => json(503, { error: 'busy' }) },
   untrusted: { get: base({ calls: { ...base().calls, trusted: false } }) },
 };
 
@@ -41,6 +44,12 @@ if (q === 'switch') {
   out.busyDuring = [...root.querySelectorAll('button, input')].every((b) => b.disabled);
   await new Promise((r) => setTimeout(r, 50));
   out.checkedAfter = root.querySelector('input:checked')?.value;
+} else if (q === 'reminders' || q === 'remindersBusy') {
+  const box = root.querySelector('input[type=checkbox]');
+  box.click();
+  out.busyDuring = [...root.querySelectorAll('button, input')].every((b) => b.disabled);
+  await new Promise((r) => setTimeout(r, 50));
+  out.checkedAfter = box.checked;
 } else if (q === 'busy' || q === 'many') {
   root.querySelector('button').click();
   await new Promise((r) => setTimeout(r, 50));
@@ -52,5 +61,6 @@ out.hints = [...root.querySelectorAll('input[type=radio]')].map((r) => { const d
 out.uls = root.querySelectorAll('ul').length;
 out.imgs = root.querySelectorAll('img').length;
 out.text = root.textContent;
+out.boxes = [...root.querySelectorAll('input[type=checkbox]')].map((c) => [c.checked, c.labels[0]?.textContent.trim()]);
 out.radios = [...root.querySelectorAll('input[type=radio]')].map((r) => [r.value, r.checked, r.labels[0]?.textContent.trim()]);
 document.getElementById('result').textContent = JSON.stringify(out);

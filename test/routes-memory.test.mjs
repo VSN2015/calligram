@@ -143,3 +143,14 @@ test('items keep the cleaned model text as is (control characters already stripp
   assert.equal((await s.req({ method: 'POST', path: '/api/projects/a/next-steps', body: '{}' })).status, 404);
   assert.equal((await s.req({ path: '/api/projects/a/next-steps', auth: false })).status, 401);
 });
+
+test('GET and POST memory carry reminders: on by default, off after an explicit false, and a string value is a 400', async (t) => {
+  const { get, post } = await up(t);
+  assert.equal((await get()).json().reminders, true);
+  const off = await post({ reminders: false });
+  assert.equal(off.status, 200); assert.equal(off.json().reminders, false);
+  assert.equal((await get()).json().reminders, false);
+  assert.equal((await post({ reminders: 'true' })).status, 400);
+  assert.equal((await post({ reminders: 'true' })).json().error, 'bad_request');
+  assert.equal((await post({ reminders: true })).json().reminders, true);
+});

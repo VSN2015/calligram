@@ -9,6 +9,7 @@ export function memoryView(state) {
   const excluded = state.excluded ?? [];
   return {
     mode: state.mode,
+    reminders: state.reminders !== false,
     listKind,
     sessions: listKind === 'none' ? [] : state.sessions.map((s) => ({ session: s.session, short: short(s.session), last: s.last, title: s.title ?? null })),
     excluded: excluded.map((session) => ({ session, short: short(session) })),

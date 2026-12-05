@@ -303,6 +303,21 @@ test('the pause and no-claude lines show only in mode ai; an empty list says "No
   assert.deepEqual(p.hints, ['ai', 'closing', 'off'].map((m) => STRINGS.en[`memory.mode.${m}.desc`]));
 });
 
+test('GET and POST memory carry reminders; the section has a labelled checkbox that posts the change', { skip }, async (t) => {
+  const label = STRINGS.en['memory.reminders'];
+  assert.equal(label, 'Show reminders in Claude Code (one line about your current picture; never sent to Claude)');
+  assert.deepEqual((await memoryPage(t, 'plain')).boxes, [[true, label]]);
+  assert.deepEqual((await memoryPage(t, 'remindersOff')).boxes, [[false, label]]);
+  const on = await memoryPage(t, 'reminders');
+  assert.deepEqual(on.posts, [{ reminders: false }]);
+  assert.equal(on.busyDuring, true);
+  assert.equal(on.checkedAfter, false);
+  assert.equal(on.enabled, true);
+  const busy = await memoryPage(t, 'remindersBusy');
+  assert.equal(busy.alert, STRINGS.en['memory.err.busy']);
+  assert.equal(busy.checkedAfter, true); // a refused change snaps back
+});
+
 test('the real library page carries the memory section with its mode radios for the stored project', { skip }, async (t) => {
   const { sb, page } = await up(t);
   writeProject(sb.home, 'alpha', { name: 'Alpha', memory: 'closing' });

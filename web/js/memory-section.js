@@ -14,8 +14,9 @@ export async function mountMemory(root, { slug, t, locale, stale = () => false }
   const fieldset = el('fieldset', {}, el('legend', { textContent: t('memory.title') }), ...radios.map((r, i) => el('div', {},
     el('label', {}, r, ' ', el('span', { textContent: t(`memory.mode.${MODES[i]}`) })),
     el('p', { className: 'hint', id: `memory-hint-${MODES[i]}`, textContent: t(`memory.mode.${MODES[i]}.desc`) }))));
+  const box = el('input', { type: 'checkbox' });
   const dyn = el('div');
-  const body = el('div', { className: 'memory-body' }, fieldset, dyn, alert);
+  const body = el('div', { className: 'memory-body' }, fieldset, el('p', {}, el('label', {}, box, ' ', el('span', { textContent: t('memory.reminders') }))), dyn, alert);
   root.append(body);
   let view = null;
   const lock = (on) => body.querySelectorAll('button, input').forEach((b) => { b.disabled = on; });
@@ -34,6 +35,7 @@ export async function mountMemory(root, { slug, t, locale, stale = () => false }
       const { key } = memoryErrorKey(e);
       alert.textContent = t(key, { n: view.maxExcluded });
       radios.forEach((r) => { r.checked = r.value === view.mode; }); // a refused switch snaps back
+      box.checked = view.reminders;
     } finally { if (!stale()) lock(false); }
   };
 
@@ -47,6 +49,7 @@ export async function mountMemory(root, { slug, t, locale, stale = () => false }
   function draw(state) {
     view = { ...memoryView(state), maxExcluded: state.maxExcluded };
     radios.forEach((r) => { r.checked = r.value === view.mode; });
+    box.checked = view.reminders;
     const kids = [];
     kids.push(view.listKind === 'none' ? line(t('memory.list.none')) : el('h3', { textContent: t(`memory.list.${view.listKind}`) }));
     if (view.mode !== 'ai' && state.summaries.length > 0) kids.push(line(t('memory.list.unused')));
@@ -74,6 +77,7 @@ export async function mountMemory(root, { slug, t, locale, stale = () => false }
   }
 
   radios.forEach((r) => r.addEventListener('change', () => post({ mode: r.value })));
+  box.addEventListener('change', () => post({ reminders: box.checked }));
   lock(true);
   try {
     const state = await getJson(url);
