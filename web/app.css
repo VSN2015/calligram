@@ -43,3 +43,6 @@ button { padding: 0.4rem 1rem; }
 body[data-mode="export"] .live-only { display: none; }
 .picture-page #live, .picture-page #update-offer { padding: 0.25rem 1rem; }
 .picture-page #exported-line, .picture-page #export-warning { padding: 0.5rem 1rem; }
+#memory { margin-top: 1rem; }
+#memory ul { padding-left: 1.25rem; overflow-wrap: anywhere; }
+#memory [role="alert"]:not(:empty) { padding: 0.5rem 0.75rem; border: 2px solid #b45309; border-radius: 4px; }

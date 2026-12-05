@@ -4,6 +4,7 @@ import { createConfirm } from './confirm.js';
 import { createSerialQueue, drawThumb } from './thumb.js';
 import { phraseState, subjectView, aiReasonKey, drawErrorKey, canDraw, minutes } from './phrase.js';
 import { warningText } from './warn.js';
+import { mountMemory } from './memory-section.js';
 
 const locale = pickLocale(navigator.languages);
 const t = makeT(locale);
@@ -43,6 +44,8 @@ async function loadAi() {
 async function loadProject(slug) {
   const stale = () => $('project').value !== slug;
   $('pictures').replaceChildren(); $('wipe').replaceChildren(); $('imported').hidden = true; $('none').hidden = true; // a failed switch never leaves the old project's buttons
+  $('memory').querySelector('.memory-body')?.remove(); // the previous project's switches never stay
+  const memory = mountMemory($('memory'), { slug, t, locale, stale }); // its own failures show in its own alert
   const status = await getJson(`/api/projects/${seg(slug)}/status`);
   if (stale()) return;
   const warning = warningText(status, t);
@@ -65,6 +68,7 @@ async function loadProject(slug) {
   $('none').hidden = pictures.length > 0;
   showImported(slug, stale);
   wipeBox(slug);
+  await memory;
 }
 
 function card(slug, p, stale, lazy) {

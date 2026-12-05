@@ -5,7 +5,7 @@ import http from 'node:http';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { startTestServer } from './helpers/server.mjs';
 import { writeProject, writeReplies, PNG_1PX } from './helpers/fakeproject.mjs';
-import { findBrowser, NO_BROWSER, runPage } from './helpers/browser.mjs';
+import { findBrowser, NO_BROWSER, runPage, staticServer, extractResult } from './helpers/browser.mjs';
 import { STYLES, createDrawing } from '../lib/pictures.mjs';
 import { createAi } from '../lib/ai.mjs';
 import { STRINGS } from '../web/js/strings.js';
@@ -236,4 +236,67 @@ test('switching project hides the previous project\'s imported line and empty-st
   const head = pageSource.slice(pageSource.indexOf('async function loadProject'), pageSource.indexOf('await getJson', pageSource.indexOf('async function loadProject')));
   assert.match(head, /\$\('imported'\)\.hidden = true/);
   assert.match(head, /\$\('none'\)\.hidden = true/);
+});
+
+// The memory section on a fixture page whose fetch is stubbed (a dumped DOM cannot click): see test/browser/memory.js.
+const REPO = new URL('..', import.meta.url).pathname;
+async function memoryPage(t, scenario) {
+  const srv = await staticServer(REPO);
+  t.after(srv.close);
+  return JSON.parse(extractResult(await runPage(`${srv.origin}/test/browser/memory.html?s=${scenario}`)));
+}
+
+test('the section shows three labelled mode radios with the stored one checked, and changing it posts and redraws', { skip }, async (t) => {
+  const out = await memoryPage(t, 'switch');
+  assert.deepEqual(out.radios.map((r) => r[2]), ['AI summaries (default)', 'Closing replies only', 'Off']);
+  assert.deepEqual(out.posts, [{ mode: 'closing' }]);
+  assert.equal(out.busyDuring, true);
+  assert.equal(out.checkedAfter, 'closing');
+  assert.equal(out.enabled, true);
+  assert.ok(out.text.includes('AI calls today: 3 of 20 for this project, 4 of 50 on this computer.') === false, 'redrawn for closing: no AI count');
+  assert.ok(out.text.includes(STRINGS.en['memory.calls.none']));
+  const first = await memoryPage(t, 'plain');
+  assert.deepEqual(first.radios.map((r) => r[1]), [true, false, false]);
+  assert.ok(first.text.includes('AI calls today: 3 of 20 for this project, 4 of 50 on this computer.'));
+  assert.ok(first.text.includes('Leave out of memory'));
+  assert.ok((await memoryPage(t, 'untrusted')).text.includes('memory-calls.json'));
+});
+
+test('in mode closing the old summary titles are not shown as in use; hostile titles and session ids appear as text only', { skip }, async (t) => {
+  const c = await memoryPage(t, 'closing');
+  assert.ok(!c.text.includes('OLD SUMMARY TITLE'));
+  assert.ok(c.text.includes(STRINGS.en['memory.list.unused']));
+  assert.ok(c.text.includes('closing reply'));
+  const h = await memoryPage(t, 'hostile');
+  assert.equal(h.imgs, 0);
+  assert.ok(h.text.includes('<img src=x'));
+});
+
+test('a busy answer shows the "try again" text and a 200-session limit shows the server number, with the buttons enabled again', { skip }, async (t) => {
+  const b = await memoryPage(t, 'busy');
+  assert.equal(b.alert, 'Calligram is busy saving this project. Try again in a moment.');
+  assert.equal(b.enabled, true);
+  const m = await memoryPage(t, 'many');
+  assert.equal(m.alert, 'You can leave out at most 200 sessions. Put some back first.');
+  assert.equal(m.enabled, true);
+});
+
+test('the claude-mem line shows only when the server says it is installed; the paused and no-claude lines say why', { skip }, async (t) => {
+  const x = await memoryPage(t, 'extras');
+  for (const k of ['memory.claudeMem', 'memory.pause.rate_limited', 'memory.noClaude']) assert.ok(x.text.includes(STRINGS.en[k]), k);
+  assert.ok(!(await memoryPage(t, 'plain')).text.includes('claude-mem'));
+});
+
+test('the real library page carries the memory section with its mode radios for the stored project', { skip }, async (t) => {
+  const { sb, page } = await up(t);
+  writeProject(sb.home, 'alpha', { name: 'Alpha', memory: 'closing' });
+  const out = await page('&p=alpha');
+  assert.match(out, /data-state="ready"/);
+  assert.match(out, /<section id="memory">/);
+  assert.match(out, /<input[^>]*type="radio"[^>]*name="memory-mode"[^>]*value="closing"[^>]*>/);
+  assert.ok(out.includes(STRINGS.en['memory.mode.closing.desc']));
+});
+
+test('the index page mounts the memory section through stale()', () => {
+  assert.match(pageSource, /mountMemory\(\$\('memory'\), \{[^}]*stale/);
 });
