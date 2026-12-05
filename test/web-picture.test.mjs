@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTextIndex, layoutText, groupReplies } from '../web/js/text.js';
 import { makeT } from '../web/js/strings.js';
-import { replyView, keyAtPoint, hintText, DEFAULT_STYLE } from '../web/js/reply.js';
+import { replyView, keyAtPoint, hintText, deleteBodyFor, deleteErrorKey, DEFAULT_STYLE } from '../web/js/reply.js';
 import { DEFAULT_STYLE as SERVER_DEFAULT } from '../lib/pictures.mjs';
 
 const t = makeT('en');
@@ -49,3 +49,17 @@ test('the hint says how many characters a letter stands for and how many times t
 });
 
 test('the web default style equals the server default', () => assert.equal(DEFAULT_STYLE, SERVER_DEFAULT));
+
+test('deleteBodyFor sends msg when the block has one and uuid when msg is null, and null for an unknown key', () => {
+  assert.deepEqual(deleteBodyFor(blocks, groups, 'm1'), { msg: 'm1' });
+  assert.deepEqual(deleteBodyFor(blocks, groups, 'uuid:d'), { uuid: 'd' });
+  assert.equal(deleteBodyFor(blocks, groups, 'nope'), null);
+});
+
+test('deleteErrorKey maps busy, removed_unreadable, not_found and anything else to their own keys', () => {
+  assert.equal(deleteErrorKey({ code: 'busy' }), 'reply.err.busy');
+  assert.equal(deleteErrorKey({ code: 'removed_unreadable' }), 'picture.removed');
+  assert.equal(deleteErrorKey({ code: 'not_found' }), 'reply.err.gone');
+  assert.equal(deleteErrorKey({ code: 'x' }), 'err.generic');
+  assert.equal(deleteErrorKey(null), 'err.generic');
+});

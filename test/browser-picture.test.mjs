@@ -44,6 +44,12 @@ test('the page has the labelled controls and every string it uses in both langua
     assert.ok(STRINGS.en[k] && STRINGS.vi[k], k);
 });
 
+test('the panel has a labelled delete button and every new key exists in en and vi', { skip }, async () => {
+  assert.match(html, /<button[^>]*id="delete-reply"[^>]*data-i18n="reply\.delete"|<button[^>]*data-i18n="reply\.delete"[^>]*id="delete-reply"/);
+  for (const k of ['reply.delete', 'reply.deleteMessage', 'reply.deleteConfirm', 'reply.err.busy', 'reply.err.gone'])
+    assert.ok(STRINGS.en[k] && STRINGS.vi[k], k);
+});
+
 test('the picture page loads, draws and reports the sharpness level', { skip }, async (t) => {
   const { sb, create, url } = await up(t);
   writeReplies(sb, 'alpha', TODAY, [text6000()]);

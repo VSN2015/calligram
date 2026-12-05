@@ -29,3 +29,13 @@ export function hintText(h, t) {
   if (h?.kind === 'represent') return t('picture.hint.represent', { n: h.perBlock, times: h.zoomMore });
   return h?.kind === 'almost' ? t('picture.hint.almost') : '';
 }
+
+// Body for the delete route: the reply's msg when its first block has one, else that block's uuid; null for an unknown key.
+export function deleteBodyFor(blocks, groups, key) {
+  const first = blocks[groups.blocksOf(key)[0]];
+  if (!first) return null;
+  return typeof first.msg === 'string' ? { msg: first.msg } : { uuid: first.uuid };
+}
+
+const DELETE_ERR = { busy: 'reply.err.busy', removed_unreadable: 'picture.removed', not_found: 'reply.err.gone' };
+export const deleteErrorKey = (err) => DELETE_ERR[err?.code] ?? 'err.generic';

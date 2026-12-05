@@ -9,7 +9,8 @@ import { sharpnessLine, renderLadder } from './ladder.js';
 import { buildSearchIndex, findMatches, toCellRanges } from './search.js';
 import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, goTo, applyGo, DEBOUNCE_MS } from './find.js';
 import { warningText } from './warn.js';
-import { replyView, keyAtPoint, hintText, DEFAULT_STYLE } from './reply.js';
+import { createConfirm } from './confirm.js';
+import { replyView, keyAtPoint, hintText, deleteBodyFor, deleteErrorKey, DEFAULT_STYLE } from './reply.js';
 
 const locale = pickLocale(navigator.languages);
 const t = makeT(locale);
@@ -163,6 +164,7 @@ async function main() {
   const paint = () => renderer.setHighlights({ reply: replyCells, ...highlightsFor(cells, cur) });
   const select = (key) => {
     selected = key;
+    delBox.close(); $('delete-reply').disabled = false; // a box opened for another reply must not act on this one
     const column = rightColumnFor(selected);
     $('panel').hidden = column !== 'panel';
     $('ladder').hidden = column !== 'ladder';
@@ -175,6 +177,20 @@ async function main() {
     paint();
   };
   $('panel-close').addEventListener('click', () => { select(null); canvas.focus(); });
+  const delBox = createConfirm($('delete-box'), {
+    message: t('reply.deleteMessage'), confirmLabel: t('reply.deleteConfirm'), cancelLabel: t('library.cancel'),
+    onCancel: () => { $('delete-reply').disabled = false; $('delete-reply').focus(); },
+    onConfirm: async () => {
+      const body = deleteBodyFor(data.blocks, groups, selected);
+      if (!body) return location.reload();
+      try { await postJson(`/api/projects/${seg(slug)}/replies/delete`, body); } catch (e) {
+        if (e.code === 'not_found') return location.reload(); // already gone
+        throw new Error(t(deleteErrorKey(e)));
+      }
+      location.reload();
+    },
+  });
+  $('delete-reply').addEventListener('click', () => { $('delete-reply').disabled = true; delBox.open(); });
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const clickAt = (x, y) => { const k = keyAtPoint(renderer, layout, index, groups, x, y); if (k !== null) select(k); }; // empty cell or outside: unchanged
 

@@ -115,3 +115,38 @@ test('wipe answers 503 busy while the sweep lock is held and 404 for an unknown 
   assert.equal((await wipe({ confirm: 'My App' }, 'a', { headers: { origin: 'http://evil.example' } })).status, 403);
   const s2 = await del(x.id); assert.equal(s2.status, 200);
 });
+
+const delReply = (s, body, slug = 'a', o = {}) => s.req({ method: 'POST', path: `/api/projects/${slug}/replies/delete`, body: typeof body === 'string' ? body : JSON.stringify(body), ...o });
+
+test('POST replies/delete removes the reply: the next /data has no trace of it and the response counts the blocks', async (t) => {
+  const { sb, paths, s } = await up(t);
+  writeReplies(sb, 'a', '2026-12-03', [{ uuid: 'a', msg: 'M', text: 'SECRETONE' }, { uuid: 'b', msg: 'K', text: 'keepme' }, { uuid: 'c', msg: 'M', text: 'SECRETTWO' }, { uuid: 'd', msg: null, text: 'nullmsg' }]);
+  const r = await delReply(s, { msg: 'M' });
+  assert.equal(r.status, 200); assert.equal(r.json().ok, true); assert.equal(r.json().blocks, 2);
+  assert.equal((await delReply(s, { uuid: 'd' })).json().blocks, 1);
+  const n = createPicture(paths, { range: RANGE, style: 'fill', image: { ext: 'png', bytes: PNG_1PX } });
+  const d = await s.req({ path: `/api/projects/a/pictures/${n.id}/data` });
+  assert.ok(!d.text.includes('SECRET') && !d.text.includes('nullmsg')); assert.ok(d.text.includes('keepme'));
+});
+
+test('bad bodies give 400, an unknown reply or project 404, a corrupt removed.json 409, a held lock 503, and a POST without Origin 403', async (t) => {
+  const { sb, paths, s } = await up(t);
+  writeReplies(sb, 'a', '2026-12-03', [{ uuid: 'a', msg: 'M', text: 'one' }]);
+  for (const b of ['nope', '{}', '{"msg":5}', '{"msg":"a","uuid":"b"}', '{"msg":""}', 'null']) assert.equal((await delReply(s, b)).status, 400, b);
+  assert.equal((await delReply(s, JSON.stringify({ msg: 'x'.repeat(2000) }))).status, 413);
+  const nf = await delReply(s, { msg: 'zzz' });
+  assert.equal(nf.status, 404); assert.equal(nf.json().error, 'not_found');
+  assert.equal((await delReply(s, { msg: 'M' }, 'nope')).status, 404);
+  assert.equal((await delReply(s, { msg: 'M' }, 'a', { headers: { origin: undefined } })).status, 403);
+  writeFileSync(paths.removed, '{nope');
+  const u = await delReply(s, { msg: 'M' });
+  assert.equal(u.status, 409); assert.equal(u.json().error, 'removed_unreadable');
+  writeFileSync(paths.removed, JSON.stringify({ v: 1, items: [] }));
+  mkdirSync(paths.state, { recursive: true });
+  let release; const held = new Promise((r) => { release = r; });
+  const lock = withLock(paths.lock, () => held);
+  await waitFor(() => existsSync(paths.lock));
+  const b = await delReply(s, { msg: 'M' });
+  assert.equal(b.status, 503); assert.equal(b.json().error, 'busy');
+  release(); await lock;
+});
