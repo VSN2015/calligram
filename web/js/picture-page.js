@@ -175,7 +175,7 @@ async function main() {
   const paint = () => renderer.setHighlights({ reply: replyCells, ...highlightsFor(cells, cur) });
   const select = (key) => {
     selected = key;
-    delBox.close(); $('delete-reply').disabled = false; // a box opened for another reply must not act on this one
+    delBox?.close(); $('delete-reply').disabled = false; // a box opened for another reply must not act on this one
     const column = rightColumnFor(selected);
     $('panel').hidden = column !== 'panel';
     $('ladder').hidden = column !== 'ladder';
@@ -188,7 +188,7 @@ async function main() {
     paint();
   };
   $('panel-close').addEventListener('click', () => { select(null); canvas.focus(); });
-  const delBox = createConfirm($('delete-box'), {
+  const delBox = !source.live ? null : createConfirm($('delete-box'), { // an exported file never wires a delete
     message: t('reply.deleteMessage'), confirmLabel: t('reply.deleteConfirm'), cancelLabel: t('library.cancel'),
     onCancel: () => { $('delete-reply').disabled = false; $('delete-reply').focus(); },
     onConfirm: async () => {
@@ -201,7 +201,7 @@ async function main() {
       location.reload();
     },
   });
-  $('delete-reply').addEventListener('click', () => { $('delete-reply').disabled = true; delBox.open(); });
+  if (delBox) $('delete-reply').addEventListener('click', () => { $('delete-reply').disabled = true; delBox.open(); });
   const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const clickAt = (x, y) => { const k = keyAtPoint(renderer, layout, index, groups, x, y); if (k !== null) select(k); }; // empty cell or outside: unchanged
 
@@ -239,6 +239,7 @@ async function main() {
     exportBtn.disabled = false;
   });
   if (source.live) {
+    $('export-html').hidden = false;
     const warnBox = createConfirm($('export-warning'), {
       message: t('export.warning'), confirmLabel: t('export.confirm'), cancelLabel: t('library.cancel'),
       onCancel: () => { $('export-html').disabled = false; $('export-html').focus(); },

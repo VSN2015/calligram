@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { makeSandbox } from './helpers/sandbox.mjs';
@@ -48,10 +48,11 @@ test('the exported file opens from disk with no server: data-state becomes ready
   assert.match(out, /data-matches="3"/);
   assert.match(out, /Alpha project/);
   assert.match(out, /<p id="exported-line"(?![^>]*hidden)[^>]*>Exported \d{4}-\d{2}-\d{2} with Calligram 9\.9\.9\. This file is a snapshot: it does not update\./);
+  assert.ok(out.includes('body[data-mode="export"] .live-only'), 'the inlined CSS hides live-only controls');
   for (const id of ['back', 'export-html', 'delete-reply']) assert.match(out, new RegExp(`id="${id}"[^>]*class="live-only"|class="live-only"[^>]*id="${id}"`), id);
 });
 
-test('hostile text in the export shows as plain text in the reply panel and runs nothing (window.pwned stays undefined)', { skip }, async (t) => {
+test('hostile text in the export is found by search as text, leaves the title unchanged and creates no <img>', { skip }, async (t) => {
   const { url } = await exported(t);
   const out = await runPage(`${url}?q=${encodeURIComponent('onerror')}`);
   assert.match(out, /data-state="ready"/);
@@ -76,4 +77,21 @@ test('MEASURE: an export with 10,000,000 characters opens from disk and reaches 
   const ms = Date.now() - t0;
   console.log(`MEASURE: file ${(size / 1e6).toFixed(1)} MB, ready=${/data-state="ready"/.test(out)}, ${ms} ms`);
   assert.match(out, /data-state="ready"/);
+});
+
+test('the Export HTML button starts hidden and the live page shows it only once ready; a failed state keeps it hidden', { skip }, async (t) => {
+  const sb = makeSandbox();
+  const s = await startTestServer(sb);
+  t.after(async () => { await s.close(); sb.cleanup(); });
+  writeProject(sb.home, 'alpha', { name: 'Alpha project' });
+  assert.match(readFileSync(new URL('../web/picture.html', import.meta.url), 'utf8'), /id="export-html"[^>]*\shidden>/);
+  const mk = async (day) => (await s.req({ method: 'POST', path: `/api/projects/alpha/pictures?range=day&anchor=${day}&style=fill`, body: makePng(320, 200) })).json().id;
+  const open = async (id) => runPage(`http://127.0.0.1:${s.port}/picture?c=${await s.loginCode()}&p=alpha&i=${id}`);
+  writeReplies(sb, 'alpha', TODAY, ['hello world '.repeat(200)]);
+  const ready = await open(await mk(TODAY));
+  assert.match(ready, /data-state="ready"/);
+  assert.doesNotMatch(ready, /<button[^>]*id="export-html"[^>]*hidden/);
+  const empty = await open(await mk('2026-01-05'));
+  assert.match(empty, /data-state="empty"/);
+  assert.match(empty, /<button[^>]*id="export-html"[^>]*hidden/);
 });
