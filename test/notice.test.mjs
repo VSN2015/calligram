@@ -48,8 +48,27 @@ test('the notice says session text is sent to Claude for summaries, names the da
   const m = noticeMessage(p);
   assert.match(m, /sent to Claude/);
   assert.match(m, /summar/);
-  assert.ok(m.includes(`${MAX_CALLS_PER_PROJECT_PER_DAY} times a day`) && !m.includes('{limit}'));
+  assert.ok(m.includes(`${MAX_CALLS_PER_PROJECT_PER_DAY} calls a day`) && !m.includes('{limit}'));
   assert.ok(m.includes('"memory": "closing"') && m.includes('"memory": "off"'));
   writeFileSync(p.notice, JSON.stringify({ v: 1, version: 2 }));
   assert.equal(noticePending(p), true);
+});
+test('the notice is one coherent paragraph that names summaries before saying how text leaves the machine', () => {
+  const p = projectPaths('/h', 'a-0123456789');
+  const m = noticeMessage(p);
+  assert.ok(m.includes(p.replies));
+  assert.match(m, /summaries of recent sessions/);
+  assert.match(m, /closing replies when no summary exists yet/);
+  assert.match(m, /search the archive/);
+  assert.match(m, /smallest model/);
+  assert.ok(m.includes(`at most ${MAX_CALLS_PER_PROJECT_PER_DAY} calls a day per project`));
+  assert.match(m, /only after this notice/);
+  assert.match(m, /through Claude Code/);
+  assert.equal(m.includes('only that way'), false);
+  assert.ok(m.indexOf('summar') < m.indexOf('leaves your machine'));
+  assert.ok(m.includes('"memory": "closing"') && m.includes('"memory": "off"'));
+  assert.equal(m.split('to load nothing').length - 1, 1);
+  assert.match(m, /enabledPlugins/);
+  assert.match(m, /then stop only with "closing" or "off"/);
+  assert.match(m, /until you delete that folder/);
 });
