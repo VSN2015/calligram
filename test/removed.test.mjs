@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { ensureDir } from '../lib/fsutil.mjs';
-import { loadRemoved, isRemoved } from '../lib/removed.mjs';
+import { loadRemoved, isRemoved, addRemoved } from '../lib/removed.mjs';
 
 const mk = (t) => { const sb = makeSandbox(); t.after(sb.cleanup); const p = projectPaths(sb.home, 'a-0123456789'); ensureDir(p.dir); return p; };
 const item = (uuid, msg = null) => ({ uuid, msg, removedAt: '2026-12-03T07:00:00.000Z' });
@@ -29,4 +29,16 @@ test('fails closed on anything unreadable', (t) => {
     writeFileSync(p.removed, body);
     assert.deepEqual(loadRemoved(p), { ok: false, reason: 'unreadable' }, body);
   }
+});
+test('addRemoved appends keeping old items, stamps at, and throws when the existing file is unreadable', (t) => {
+  const p = mk(t);
+  const now = new Date('2026-12-05T01:00:00.000Z');
+  addRemoved(p, [{ uuid: 'u1', msg: 'm1' }], now);
+  addRemoved(p, [{ uuid: 'u2', msg: null }], new Date('2026-12-05T02:00:00.000Z'));
+  assert.deepEqual(JSON.parse(readFileSync(p.removed, 'utf8')), { v: 1, items: [
+    { uuid: 'u1', msg: 'm1', at: now.toISOString() }, { uuid: 'u2', msg: null, at: '2026-12-05T02:00:00.000Z' }] });
+  assert.deepEqual([...loadRemoved(p).uuids], ['u1', 'u2']);
+  writeFileSync(p.removed, '{nope');
+  assert.throws(() => addRemoved(p, [{ uuid: 'u3', msg: null }], now));
+  assert.equal(readFileSync(p.removed, 'utf8'), '{nope');
 });
