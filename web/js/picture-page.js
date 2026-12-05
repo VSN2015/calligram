@@ -1,9 +1,8 @@
 import { applyStrings, makeT, pickLocale } from './strings.js';
 import { getJson, postJson, postImage, MAX_UPLOAD_BYTES } from './api.js';
 import { subjectView, polling, actionErrorKey, failureKey, minutes, pollMissAllowed } from './phrase.js';
-import { buildTextIndex, layoutText, groupReplies } from './text.js';
-import { gridFor } from './grid.js';
-import { createSampler } from './sampler.js';
+import { buildTextIndex, groupReplies } from './text.js';
+import { loadImage, makeScene } from './scene.js';
 import { createRenderer } from './renderer.js';
 import { sharpnessInfo, rightColumnFor } from './sharpness.js';
 import { sharpnessLine, renderLadder } from './ladder.js';
@@ -53,13 +52,6 @@ function watchWorker() {
     $('stopped').hidden = misses < 2; // two failures in a row
   }, PING_MS);
 }
-
-const loadImage = (src) => new Promise((resolve) => {
-  const img = new Image();
-  img.onload = () => resolve(img.naturalWidth > 0 && img.naturalHeight > 0 ? img : null);
-  img.onerror = () => resolve(null);
-  img.src = src;
-});
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const shown = () => new Promise((r) => { const f = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', f); r(); } }; document.addEventListener('visibilitychange', f); });
@@ -142,12 +134,9 @@ async function main() {
   const img = await loadImage(`${base}/subject`);
   if (!img) { await status; return stop('no_image', t('picture.noImage'), true); }
 
-  let sampler;
-  try {
-    sampler = createSampler(img, img.naturalWidth, img.naturalHeight);
-    sampler.region(0, 0, 1, 1, 1, 1); // a canvas the browser marked unreadable only throws on the first read
-  } catch { await status; return stop('canvas_blocked', t('picture.canvasBlocked'), true); }
-  const layout = layoutText(index, gridFor(index.cellsNeeded, sampler.aspect).cols);
+  let scene;
+  try { scene = makeScene(index, img); } catch { await status; return stop('canvas_blocked', t('picture.canvasBlocked'), true); }
+  const { sampler, layout } = scene;
   const groups = groupReplies(data.blocks);
   const canvas = $('picture');
   let style = data.picture.style ?? DEFAULT_STYLE;

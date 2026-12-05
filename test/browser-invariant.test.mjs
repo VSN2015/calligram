@@ -18,11 +18,17 @@ async function run(t) {
 test('with every character replaced by a space, every pixel is the style background: overview, close zoom and thumbnail', { skip }, async (t) => {
   const out = await run(t);
   assert.deepEqual(out.errors, []);
-  assert.equal(out.cases.length, 9);                                       // 3 styles x (fit, close, thumb)
-  assert.deepEqual(out.cases.map((c) => `${c.style}/${c.view}`).sort(), ['fill', 'glow', 'paper'].flatMap((s) => ['close', 'fit', 'thumb'].map((v) => `${s}/${v}`)));
+  assert.equal(out.cases.length, 12);                                      // 3 styles x (fit, close, thumb, thumb-empty)
+  assert.deepEqual(out.cases.map((c) => `${c.style}/${c.view}`).sort(), ['fill', 'glow', 'paper'].flatMap((s) => ['close', 'fit', 'thumb', 'thumb-empty'].map((v) => `${s}/${v}`)).sort());
   for (const c of out.cases) { assert.equal(c.differing, 0, `${c.style} ${c.view}`); assert.equal(c.flat, true); }
-  const size = { fit: [800, 500], close: [800, 500], thumb: [200, 125] };                // a case that drew nothing would still be "flat"
+  const size = { fit: [800, 500], close: [800, 500], thumb: [200, 125], 'thumb-empty': [160, 100] };                // a case that drew nothing would still be "flat"
   for (const c of out.cases) assert.deepEqual([c.width, c.height], size[c.view], `${c.style} ${c.view}`);
+});
+test('a picture with no text draws a thumbnail that is one flat colour, equal to the style background', { skip }, async (t) => {
+  const out = await run(t);
+  const cases = out.cases.filter((c) => c.view === 'thumb-empty');
+  assert.equal(cases.length, 3);
+  for (const c of cases) { assert.equal(c.state, 'empty'); assert.equal(c.differing, 0, c.style); assert.equal(c.flat, true); }
 });
 test('with reply, match and current highlights set and no letters, every pixel is still the one flat colour', { skip }, async (t) => {
   const out = await run(t);

@@ -4,6 +4,7 @@ import { fitView, blockPlan, blockCell } from '/web/js/view.js';
 import { createSampler } from '/web/js/sampler.js';
 import { createRenderer, renderThumb } from '/web/js/renderer.js';
 import { STYLES } from '/web/js/paint.js';
+import { drawThumb } from '/web/js/thumb.js';
 
 const errors = [];
 window.addEventListener('error', (e) => errors.push(String(e.message)));
@@ -59,6 +60,17 @@ try {
     const c = render(layout, style, view);
     result.controls.push({ style, view, differing: differing(c, bg), pixels: c.width * c.height });
   }
+
+  // A picture with no text: the thumbnail is drawn through drawThumb (fetch faked) and is one flat colour.
+  const realFetch = window.fetch;
+  window.fetch = async () => new Response(JSON.stringify({ blocks: [{ text: ' \n\t ' }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  try {
+    for (const style of Object.keys(STYLES)) {
+      const cv = makeCanvas(1, 1), out = await drawThumb(cv, { base: '/api/x', record: { style }, dpr: 1, t: (k) => k, locale: 'en' });
+      const flat = differing(cv, hex(STYLES[style].background));
+      result.cases.push({ style, view: 'thumb-empty', flat: flat === 0, differing: flat, width: cv.width, height: cv.height, state: out.state });
+    }
+  } finally { window.fetch = realFetch; }
 
   // Reply, match and current highlights on a text-free picture: still one flat colour, fully opaque (differing() counts alpha < 255).
   const all = [[0, layout.cols * layout.rows]], hl = { reply: all, matches: all, current: all[0] };
