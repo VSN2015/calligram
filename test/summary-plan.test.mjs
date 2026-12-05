@@ -88,3 +88,11 @@ test('planSummaries: excluded sessions and removed text never plan; mode closing
   const g = plan(p);
   assert.deepEqual(g.due.find((d) => d.session === 'done'), undefined); // upto d1: pending is d2 only (1000)
 });
+test('planSummaries: a session whose id writeSummary would refuse is never due, so it cannot cost a call every tick', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  writeReplies(sb, 'a', '2026-12-19', [
+    { text: 'x'.repeat(2000), session: 'bad id/..', ts: '2026-12-19T01:00:00.000Z', uuid: 'b1' },
+    { text: 'x'.repeat(2000), session: 'good', ts: '2026-12-19T02:00:00.000Z', uuid: 'g1' },
+  ]);
+  assert.deepEqual(plan(p).due.map((d) => d.session), ['good']);
+});
