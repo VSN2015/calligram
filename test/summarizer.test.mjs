@@ -365,3 +365,15 @@ test('the calligram home path never reaches a stored summary: items holding it a
   await B.cycle();
   assert.equal(readSummary(B.paths, 's1'), null); assert.match(readLogs(B.sb), /bad_output/);
 });
+
+test('a wipe while the summary call runs discards the result: no summaries file appears', async (t) => {
+  const g = gate();
+  const S = setup(t, { run: async () => { await g.p; return { ok: true, text: GOOD }; } });
+  reply(S.sb, [{ text: long(), session: 's1', uuid: 'u-1' }]);
+  await S.s.tick();
+  await waitFor(() => S.calls.length === 1);
+  writeProject(S.sb.home, 'alpha', { forgetBefore: '2026-12-03T12:00:00.000Z' });
+  g.open(); await S.s.idle();
+  assert.equal(listing(S.paths).length, 0);
+  assert.doesNotMatch(readLogs(S.sb), /summary_done/);
+});
