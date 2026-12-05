@@ -27,6 +27,13 @@ test('blocks come back in time order across sessions and files, stable on equal 
   ]);
   assert.deepEqual(texts(loadCorpus(p, { kind: 'all' })), ['a1', 'b2', 'b2b', 'a3']);
 });
+test('records whose session is not a non-empty string are skipped by readDay, so recall and sessions never see them', (t) => {
+  const sb = sb0(t); const p = writeProject(sb.home, 'a');
+  mkdirSync(p.replies, { recursive: true });
+  const row = (o) => JSON.stringify({ v: 1, uuid: 'u', msg: null, ts: '2026-12-03T07:00:00.000Z', text: 'x', ...o });
+  writeFileSync(join(p.replies, '2026-12-03.jsonl'), [row({ session: 5 }), row({}), row({ session: '' }), row({ session: 'ok', uuid: 'k' })].join('\n'));
+  assert.deepEqual(readDay(p, '2026-12-03').map((b) => b.session), ['ok']);
+});
 test('a torn last line, foreign records and records without text are skipped, the rest kept', (t) => {
   const sb = sb0(t); const p = writeProject(sb.home, 'a');
   mkdirSync(p.replies, { recursive: true });
