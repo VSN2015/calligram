@@ -1,6 +1,6 @@
 import { applyStrings, makeT, pickLocale } from './strings.js';
 import { getJson, postJson, postImage, MAX_UPLOAD_BYTES } from './api.js';
-import { subjectView, polling, actionErrorKey, failureKey, minutes } from './phrase.js';
+import { subjectView, polling, actionErrorKey, failureKey, minutes, pollMissAllowed } from './phrase.js';
 import { buildTextIndex, layoutText, groupReplies } from './text.js';
 import { gridFor } from './grid.js';
 import { createSampler } from './sampler.js';
@@ -85,14 +85,12 @@ function wireRecovery() {
 }
 
 // Polls the record while Claude draws (one sequential loop: no overlap, no stale answers). Pauses while the page is hidden.
-async function untilSettled(record, minutesText) {
-  let view = subjectView(record);
+async function untilSettled(record) {
+  let view = subjectView(record), misses = 0;
   while (polling(view)) {
-    document.body.dataset.state = 'drawing';
-    say(minutesText);
     await sleep(POLL_MS);
     if (document.hidden) await shown();
-    record = await getJson(base);
+    try { record = await getJson(base); misses = 0; } catch (e) { if (!pollMissAllowed(misses, e)) throw e; misses++; continue; }
     view = subjectView(record);
   }
   return { record, view };
@@ -117,7 +115,7 @@ async function main() {
     let wait = t('picture.drawingShort');
     try { wait = t('picture.drawing', { minutes: minutes((await getJson('/api/ai')).timeoutMs) }); } catch { /* the short text is still true */ }
     stop('drawing', wait);
-    ({ record, view } = await untilSettled(record, wait).catch((e) => { failure(e); return { view: { state: 'error' } }; }));
+    ({ record, view } = await untilSettled(record).catch((e) => { failure(e); return { view: { state: 'error' } }; }));
   }
   if (view.state === 'error') return;
   if (view.state === 'failed') {

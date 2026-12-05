@@ -32,3 +32,7 @@ export const actionErrorKey = (err, kind = 'retry') => {
   }
   return drawErrorKey(err?.code);
 };
+
+// While polling, a dropped connection is retried this many times in a row before the page reports failure; any other error fails at once.
+export const MAX_POLL_MISSES = 2;
+export const pollMissAllowed = (misses, err) => err?.status === 0 && misses < MAX_POLL_MISSES;
