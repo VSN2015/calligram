@@ -82,6 +82,9 @@ test('a closing of "<" and 200,000 spaces does not slow the session start', (t) 
   const t0 = Date.now(); const c = ctx(sb);
   assert.ok(c && c.length <= BLOCK_BUDGET_CHARS); assert.ok(Date.now() - t0 < 1500, `${Date.now() - t0} ms`);
 });
+test('sessionStartContext lets an unexpected error through instead of swallowing it', () => {
+  assert.throws(() => sessionStartContext({ paths: null, now: NOW, tz: 'UTC' }), TypeError);
+});
 test('memory off loads nothing; a session in memoryExcluded is never loaded, not even as its closing; closing and ai both load closing replies', (t) => {
   const sb = sb0(t);
   const put = (f) => { writeProject(sb.home, 'a', f); writeReplies(sb, 'a', d, [{ text: pad('KEEP', 300), session: 'keep', ts: T(1) }, { text: pad('SECRET', 300), session: 'secret', ts: T(2) }]); };

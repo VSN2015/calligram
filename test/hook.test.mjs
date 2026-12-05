@@ -214,6 +214,14 @@ test('the capture warning and the context also share one JSON', (t) => {
   assert.equal(o.systemMessage, HEALTH_WARNING);
   assert.match(o.hookSpecificOutput.additionalContext, /CANARY-MEMORY/);
 });
+test('an unexpected memory error is logged as memory_failed with a code or name only, and the hook still prints its other output', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const p = memProject(sb);
+  const boom = () => { throw new TypeError('SECRET-STORED-TEXT'); };
+  const r = handleHook({ event: 'session-start', stdinText: withSource(sb, 'startup'), env: sb.env, homedir: sb.homedir, now: NOW, tz: 'UTC', spawnSweep: () => {}, memory: boom });
+  assert.deepEqual(JSON.parse(r.stdout), { systemMessage: noticeMessage(p) });
+  const logs = readLogs(sb);
+  assert.match(logs, /"code":"TypeError"/); assert.ok(logs.includes('memory_failed')); assert.ok(!logs.includes('SECRET-STORED-TEXT'));
+});
 test('memory off gives only the systemMessage; an empty archive gives nothing once the notice is shown', (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup); memProject(sb, { memory: 'off' });
   assert.deepEqual(Object.keys(JSON.parse(startAt(sb, 'startup').stdout)), ['systemMessage']);
