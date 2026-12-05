@@ -38,3 +38,49 @@ test('shutdown aborts the running signal, drops waiting jobs, resolves, and late
   assert.equal(jobs.submit('c', async () => {}), 'full');
   assert.equal(jobs.canAccept(), false);
 });
+test('a background job waits behind every normal job, and normal jobs keep their own order', async () => {
+  const jobs = createJobs(); const g = gate(); const order = [];
+  const job = (n) => async () => { order.push(n); await g.p; };
+  assert.equal(jobs.submit('run', job('run')), 'started');
+  assert.equal(jobs.submit('bg1', job('bg1'), { background: true }), 'queued');
+  assert.equal(jobs.submit('bg2', job('bg2'), { background: true }), 'queued');
+  assert.equal(jobs.submit('n1', job('n1')), 'queued');
+  assert.equal(jobs.submit('n2', job('n2')), 'queued');
+  g.open(); for (let i = 0; i < 10; i++) await tick();
+  assert.deepEqual(order, ['run', 'n1', 'n2', 'bg1', 'bg2']);
+});
+test('background jobs never make a normal submit full: with the maximum of background jobs waiting a normal job is still queued', () => {
+  const jobs = createJobs({ maxPending: 1, maxBackground: 2 }); const g = gate(); const job = () => () => g.p;
+  jobs.submit('run', job());
+  jobs.submit('bg1', job(), { background: true });
+  jobs.submit('bg2', job(), { background: true });
+  assert.equal(jobs.canAccept(), true);
+  assert.equal(jobs.submit('n1', job()), 'queued');
+  assert.equal(jobs.canAccept(), false);
+  assert.equal(jobs.submit('n2', job()), 'full');
+  assert.equal(jobs.size(), 4);
+  g.open();
+});
+test('the background lane has its own limit, and a running job is never interrupted by a newer normal job', async () => {
+  const jobs = createJobs({ maxBackground: 1 }); const g = gate(); let aborted = false;
+  assert.equal(jobs.submit('bg0', (s) => { s.addEventListener('abort', () => { aborted = true; }); return g.p; }, { background: true }), 'started');
+  assert.equal(jobs.canAccept(true), true);
+  assert.equal(jobs.submit('bg1', () => g.p, { background: true }), 'queued');
+  assert.equal(jobs.canAccept(true), false);
+  assert.equal(jobs.submit('bg2', () => g.p, { background: true }), 'full');
+  assert.equal(jobs.submit('bg1', () => g.p, { background: true }), 'duplicate');
+  assert.equal(jobs.submit('n1', () => g.p), 'queued');
+  await tick();
+  assert.equal(aborted, false);
+  g.open();
+});
+test('shutdown aborts the running job whichever lane it came from and drops both lanes', async () => {
+  const jobs = createJobs(); let aborted = false; const ran = [];
+  jobs.submit('bg0', (s) => new Promise((r) => s.addEventListener('abort', () => { aborted = true; r(); })), { background: true });
+  jobs.submit('bg1', async () => { ran.push('bg1'); }, { background: true });
+  jobs.submit('n1', async () => { ran.push('n1'); });
+  await tick();
+  await jobs.shutdown();
+  assert.deepEqual([aborted, ran, jobs.size(), jobs.canAccept(true)], [true, [], 0, false]);
+  assert.equal(jobs.submit('x', async () => {}, { background: true }), 'full');
+});
