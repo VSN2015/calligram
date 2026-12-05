@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { ensureDir } from '../lib/fsutil.mjs';
+import { MAX_CALLS_PER_PROJECT_PER_DAY } from '../lib/budget.mjs';
 import { NOTICE_VERSION, NOTICE_TEMPLATE, noticeMessage, noticePending, markNoticeShown } from '../lib/notice.mjs';
 
 const setup = (t) => { const sb = makeSandbox(); t.after(sb.cleanup); const p = projectPaths(sb.home, 'a-0123456789'); ensureDir(p.state); return p; };
@@ -26,7 +27,7 @@ test('the notice says closing replies enter Claude\'s context, how to switch tha
   assert.ok(m.includes('"memory": "off"'));
   assert.ok(m.includes(p.projectJson));
   assert.equal(m.includes('Nothing leaves your machine'), false);
-  assert.equal(NOTICE_VERSION, 2);
+  assert.equal(NOTICE_VERSION, 3);
 });
 test('pending until marked, then not pending; an older version is pending again', (t) => {
   const p = setup(t);
@@ -41,4 +42,14 @@ test('pending until marked, then not pending; an older version is pending again'
 test('markNoticeShown returns false instead of throwing when it cannot write', (t) => {
   const p = setup(t);
   assert.equal(markNoticeShown({ ...p, notice: '/nonexistent-dir/x/notice.json' }, new Date()), false);
+});
+test('the notice says session text is sent to Claude for summaries, names the daily limit and how to choose closing or off; version 3 is pending after version 2', (t) => {
+  const p = setup(t);
+  const m = noticeMessage(p);
+  assert.match(m, /sent to Claude/);
+  assert.match(m, /summar/);
+  assert.ok(m.includes(`${MAX_CALLS_PER_PROJECT_PER_DAY} times a day`) && !m.includes('{limit}'));
+  assert.ok(m.includes('"memory": "closing"') && m.includes('"memory": "off"'));
+  writeFileSync(p.notice, JSON.stringify({ v: 1, version: 2 }));
+  assert.equal(noticePending(p), true);
 });
