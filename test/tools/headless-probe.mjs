@@ -6,9 +6,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, rmSync 
 import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import { HEADLESS_ARGS, headlessEnv } from '../../lib/claude-run.mjs';
-import { breakingVars, countHookEvents } from './probe-lib.mjs';
+import { breakingVars, countHookEvents, initIsolation } from './probe-lib.mjs';
 
-const CHECKS = ['login', 'model', 'persistence', 'hooks', 'env', 'errors'];
+const CHECKS = ['login', 'model', 'persistence', 'hooks', 'env', 'errors', 'isolation'];
 const PROMPT = 'Reply with the single word ok.';
 const MODEL = 'haiku';
 const BOGUS = 'no-such-model-xyz';
@@ -19,9 +19,9 @@ const delay = Number(opt('--delay', 0));
 const out = opt('--out');
 const flagVals = new Set(['--candidate', '--delay', '--out'].flatMap((n) => (A.includes(n) ? [A[A.indexOf(n) + 1]] : [])));
 let wanted = A.filter((a) => !a.startsWith('--') && !flagVals.has(a));
-if (wanted.includes('all')) wanted = CHECKS;
+if (wanted.includes('all')) wanted = CHECKS.filter((c) => c !== 'isolation'); // isolation is run on purpose, per candidate
 if (!wanted.length || wanted.some((w) => !CHECKS.includes(w))) {
-  console.error('usage: headless-probe.mjs <login|model|persistence|hooks|env|errors|all>... [--candidate safe|sources|control|shipped] [--delay s] [--out file]');
+  console.error('usage: headless-probe.mjs <login|model|persistence|hooks|env|errors|isolation|all>... [--candidate safe|sources|control|shipped] [--delay s] [--out file]');
   process.exit(2);
 }
 
@@ -85,6 +85,10 @@ if (wanted.includes('login')) {
     ran: r.ran, exit: r.status, isError: j?.is_error === true, replyIsOk: isOk(j), ms: r.ms,
     keys: j ? Object.keys(j) : [], hasModelUsage: !!j?.modelUsage, hasTotalCostUsd: 'total_cost_usd' in (j ?? {}), hasResult: 'result' in (j ?? {}),
   };
+}
+if (wanted.includes('isolation')) { // control must list the user's MCP servers, shipped must list none (names and counts only)
+  const r = run(args(candidate, { format: 'stream-json' }));
+  res.isolation = { ran: r.ran, exit: r.status, ...(initIsolation(r.stdout) ?? { noInitEvent: true }) };
 }
 if (wanted.includes('model')) {
   const j = parse(run(args(candidate)));

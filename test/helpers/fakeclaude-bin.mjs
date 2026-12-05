@@ -20,6 +20,10 @@ process.stdin.on('end', () => {
     const gc = spawn(process.execPath, ['-e', 'setTimeout(()=>{},6000)'], { stdio: 'inherit' });
     writeFileSync(process.env.FAKE_GC_PID, String(gc.pid)); setTimeout(() => {}, 60000);
   }
+  else if (mode === 'escaper') { // exits by itself while a descendant in its OWN group still holds stdout
+    const gc = spawn(process.execPath, ['-e', 'setTimeout(()=>{},8000)'], { stdio: 'inherit', detached: true });
+    writeFileSync(process.env.FAKE_GC_PID, String(gc.pid)); gc.unref(); process.exitCode = 0;
+  }
   else if (mode === 'hang') setTimeout(() => {}, 60000);
   else if (mode.startsWith('sample:')) {
     const s = JSON.parse(readFileSync(new URL(`../fixtures/claude-errors/${mode.slice(7)}.json`, import.meta.url), 'utf8'));

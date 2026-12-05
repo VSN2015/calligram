@@ -90,3 +90,13 @@ test('bin/worker.mjs prints nothing', async (t) => {
   assert.equal(r.stdout, '');
   assert.equal(r.stderr, '');
 });
+
+test('SIGHUP stops the worker cleanly, like SIGTERM', async (t) => {
+  const { sb, launch } = setup(t);
+  const child = launch();
+  await waitFor(() => readWorkerInfo(sb.home));
+  const exited = new Promise((r) => child.on('exit', r));
+  process.kill(child.pid, 'SIGHUP');
+  assert.equal(await exited, 0);
+  assert.equal(readWorkerInfo(sb.home), null);
+});

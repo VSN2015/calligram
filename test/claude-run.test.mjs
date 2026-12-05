@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { runClaude, findClaude, headlessEnv, classifyFailure, RUN_CODES, SMALLEST_MODEL, HEADLESS_ARGS, SCRUBBED_ENV } from '../lib/claude-run.mjs';
@@ -10,6 +11,8 @@ const tmp = (t) => { const d = mkdtempSync(path.join(tmpdir(), 'calligram-cr-'))
 const tmpLog = (t) => path.join(tmp(t), 'log.jsonl');
 const readLog = (f) => JSON.parse(readFileSync(f, 'utf8').trim().split('\n')[0]);
 const base = (mode, log, o = {}) => ({ command: fakeCommand(), prompt: 'p', timeoutMs: 10000, cwd: tmpdir(), env: fakeEnv(mode, log), ...o });
+// The CLAUDE* names seen in a real SessionStart hook env (2026-12-05); all are dropped.
+const REAL_HOOK_ENV = ['CLAUDECODE', 'CLAUDE_CODE_CHILD_NOTES_DIR', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_CODE_MESSAGING_TOKEN', 'CLAUDE_CODE_SESSION_ATTENDED', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS', 'CLAUDE_ENV_FILE', 'CLAUDE_PID', 'CLAUDE_PLUGIN_DATA', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PROJECT_DIR'];
 const gone = async (pid) => {
   for (let i = 0; i < 40; i++) { try { process.kill(pid, 0); } catch (e) { return e.code === 'ESRCH'; } await new Promise((r) => setTimeout(r, 50)); }
   return false;
@@ -24,6 +27,11 @@ test('the arguments are the fixed headless set plus the smallest model, and neve
   for (const bad of ['--fallback-model', '--resume', '--continue', '--session-id', '-r', '-c']) assert.ok(!argv.includes(bad), bad);
   assert.ok(argv.includes('--no-session-persistence'));
 });
+test('HEADLESS_ARGS loads no MCP server and never uses the flags that break login or switch model', () => {
+  assert.ok(HEADLESS_ARGS.includes('--strict-mcp-config'));
+  assert.ok(!HEADLESS_ARGS.includes('--mcp-config'));
+  for (const bad of ['--fallback-model', '--bare', '--setting-sources']) assert.ok(!HEADLESS_ARGS.includes(bad), bad);
+});
 test('the prompt goes through stdin only, never through argv', async (t) => {
   const log = tmpLog(t); await runClaude({ ...base('ok', log), prompt: 'CANARY-PROMPT' });
   const { argv, stdin } = readLog(log);
@@ -32,11 +40,12 @@ test('the prompt goes through stdin only, never through argv', async (t) => {
 });
 test('the child env drops CLAUDECODE, ANTHROPIC_MODEL and CLAUDE_* except CLAUDE_CONFIG_DIR, keeps login names, and marks itself headless', async (t) => {
   const log = tmpLog(t);
-  const env = fakeEnv('ok', log, { ANTHROPIC_MODEL: 'opus', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_PLUGIN_ROOT: '/r', CLAUDE_PROJECT_DIR: '/p', CLAUDE_CODE_SSE_PORT: '1', CLAUDE_CONFIG_DIR: '/c', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_USE_VERTEX: '1', CLAUDE_CODE_OAUTH_TOKEN: 't', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1' });
+  const env = fakeEnv('ok', log, { ANTHROPIC_MODEL: 'opus', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_PLUGIN_ROOT: '/r', CLAUDE_PROJECT_DIR: '/p', CLAUDE_CODE_SSE_PORT: '1', CLAUDE_CONFIG_DIR: '/c', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_USE_VERTEX: '1', CLAUDE_CODE_OAUTH_TOKEN: 't', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1', CLAUDE_CODE_CLIENT_CERT: 'c', CLAUDE_CODE_CLIENT_KEY: 'k', CLAUDE_CODE_CLIENT_KEY_PASSPHRASE: 'p', CLAUDE_CODE_API_KEY_HELPER_TTL_MS: '1' });
+  for (const n of REAL_HOOK_ENV) env[n] = 'x';
   await runClaude({ ...base('ok', log), env });
   const { envNames } = readLog(log);
-  for (const n of ['ANTHROPIC_MODEL', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_PLUGIN_ROOT', 'CLAUDE_PROJECT_DIR', 'CLAUDE_CODE_SSE_PORT']) assert.ok(!envNames.includes(n), n);
-  for (const n of ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'ANTHROPIC_API_KEY', 'PATH', 'CALLIGRAM_HEADLESS', 'CALLIGRAM_NO_WORKER']) assert.ok(envNames.includes(n), n);
+  for (const n of ['ANTHROPIC_MODEL', 'CLAUDE_CODE_SSE_PORT', ...REAL_HOOK_ENV]) assert.ok(!envNames.includes(n), n);
+  for (const n of ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_CLIENT_CERT', 'CLAUDE_CODE_CLIENT_KEY', 'CLAUDE_CODE_CLIENT_KEY_PASSPHRASE', 'CLAUDE_CODE_API_KEY_HELPER_TTL_MS', 'ANTHROPIC_API_KEY', 'PATH', 'CALLIGRAM_HEADLESS', 'CALLIGRAM_NO_WORKER']) assert.ok(envNames.includes(n), n);
   assert.ok(SCRUBBED_ENV.exact.includes('CLAUDECODE'));
   assert.equal(headlessEnv({ A: '1' }).CALLIGRAM_HEADLESS, '1');
 });
@@ -110,4 +119,25 @@ test('a grandchild holding stdout cannot stretch the deadline and is killed with
   assert.deepEqual(r, { ok: false, code: 'timeout' });
   assert.ok(Date.now() - t0 < 3000, `took ${Date.now() - t0}`);
   assert.ok(await gone(Number(readFileSync(pidFile, 'utf8'))));
+});
+test('a child that exits while an escaped descendant holds stdout still settles', async (t) => {
+  const d = tmp(t); const pidFile = path.join(d, 'gc.pid'); const t0 = Date.now();
+  t.after(() => { try { process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGKILL'); } catch { /* gone */ } });
+  const r = await runClaude({ ...base('escaper', tmpLog(t)), env: fakeEnv('escaper', undefined, { FAKE_GC_PID: pidFile }), timeoutMs: 30000 });
+  assert.equal(r.ok, false); assert.equal(r.code, 'bad_json');
+  assert.ok(Date.now() - t0 < 5000, `took ${Date.now() - t0}`);
+});
+test('the process exit handler kills the live claude group when the host dies', async (t) => {
+  const d = tmp(t);
+  const script = path.join(d, 'host.mjs');
+  writeFileSync(script, `import { runClaude } from ${JSON.stringify(new URL('../lib/claude-run.mjs', import.meta.url).href)};
+import { fakeCommand, fakeEnv } from ${JSON.stringify(new URL('./helpers/fakeclaude.mjs', import.meta.url).href)};
+runClaude({ command: fakeCommand(), prompt: 'p', timeoutMs: 60000, cwd: process.cwd(), env: fakeEnv('hang', undefined, {}) });
+setTimeout(() => process.exit(0), 700);
+`);
+  const host = spawnSync(process.execPath, [script], { env: { ...process.env, FAKE_CLAUDE_LOG: path.join(d, 'l.jsonl') }, encoding: 'utf8' });
+  assert.equal(host.status, 0);
+  const pid = readLog(path.join(d, 'l.jsonl')).pid;
+  t.after(() => { try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ } });
+  assert.ok(await gone(pid), 'claude child survived the worker');
 });

@@ -205,3 +205,14 @@ test('a dead pid in worker.json is stale without any ping', async (t) => {
   assert.equal((await start()).ok, true);
   assert.equal(fake.seen.length, 0);
 });
+
+test('stop still closes the server and resolves when ai.shutdown rejects', async (t) => {
+  const { sb, start } = await setup(t);
+  const real = createAi({ home: sb.home, env: sb.env, resolve: () => null });
+  const ai = Object.assign(Object.create(real), { shutdown: async () => { throw new Error('boom'); } });
+  const w = await start({ ai });
+  await w.stop();
+  await w.stopped;
+  assert.equal(readWorkerInfo(sb.home), null);
+  assert.equal(await pingWorker({ port: w.port, token: readToken(sb.home), timeoutMs: 300 }), null);
+});

@@ -15,8 +15,7 @@ if (Number(process.versions.node.split('.')[0]) >= 22) {
       drawTimeoutMs: drawTimeoutMs,
     }).then(function (w) {
       if (!w.ok) return;
-      process.on('SIGTERM', function () { w.stop(); });
-      process.on('SIGINT', function () { w.stop(); });
+      ['SIGTERM', 'SIGINT', 'SIGHUP'].forEach(function (sig) { process.on(sig, function () { w.stop().catch(function () {}); }); });
       return w.stopped;
     });
   }).catch(function () { process.exit(0); /* nothing to report to; no orphan may keep listening */ });
