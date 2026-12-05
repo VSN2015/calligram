@@ -39,7 +39,7 @@ test('a drawing returns at once as drawing, then becomes ready with a sanitised 
   const log = readLogs(sb);
   assert.match(log, /draw_started/); assert.match(log, /draw_done/); assert.doesNotMatch(log, /a cat/);
 });
-test('run receives the smallest model, the fixed system prompt, a headless env and a neutral cwd; never reply text', async (t) => {
+test('run receives the smallest model, the fixed system prompt, the caller env (passed through; headlessEnv is tested with the runner) and a neutral cwd; never reply text', async (t) => {
   const { sb, paths, ai, calls } = setup(t, { env: { CALLIGRAM_HEADLESS: '1' } });
   const r = ai.startDrawing('alpha', paths, input('a cat'));
   await waitFor(() => calls.length === 1);
@@ -59,6 +59,7 @@ test('each failure code from the runner lands on the record as failed with that 
     const log = readLogs(sb); assert.match(log, /draw_failed/); assert.match(log, new RegExp(code)); assert.doesNotMatch(log, /ZEBRA-PHRASE/);
   }
   assert.ok(AI_FAIL_CODES.includes('bad_output') && AI_FAIL_CODES.includes('interrupted'));
+  assert.equal(AI_FAIL_CODES.includes('cancelled'), false);
 });
 test('output that is not an SVG becomes bad_output', async (t) => {
   for (const text of ['sorry, no', '<!DOCTYPE svg>' + GOOD, '<svg viewBox="0 0 10 10"><script>x()</script></svg>']) {
@@ -151,15 +152,21 @@ test('shutdown aborts the running job (its signal fires), fails queued records a
   for (const r of [a, b]) { assert.equal(status(paths, r.id), 'failed'); assert.equal(readPicture(paths, r.id).subject.error, 'interrupted'); }
   assert.deepEqual(ai.startDrawing('alpha', paths, input('three')), { ok: false, code: 'queue_full' });
 });
-test('a timeout fails the record only after the run has resolved', async (t) => {
-  const g = gate(); let resolved = false;
-  const { paths, ai } = setup(t, { run: async () => { await g.p; resolved = true; return { ok: false, code: 'timeout' }; } });
+test('a timeout fails the record only after the run has resolved, not when the timer elapses', async (t) => {
+  const g = gate(); let resolved = false; let seen;
+  const { paths, ai } = setup(t, { timeoutMs: 10, run: async (a) => { seen = a.timeoutMs; await g.p; resolved = true; return { ok: false, code: 'timeout' }; } });
   const r = ai.startDrawing('alpha', paths, input()).record;
   await new Promise((x) => setTimeout(x, 50));
-  assert.equal(status(paths, r.id), 'drawing');
+  assert.equal(seen, 10); assert.equal(status(paths, r.id), 'drawing');
   g.open();
   await waitFor(() => status(paths, r.id) === 'failed');
-  assert.equal(resolved, true);
+  assert.equal(resolved, true); assert.equal(readPicture(paths, r.id).subject.error, 'timeout');
+});
+test('a job the queue refuses is not left drawing', async (t) => {
+  const { paths, ai } = setup(t, { jobs: { canAccept: () => true, submit: () => 'full', has: () => false, size: () => 0, busy: () => false, shutdown: async () => {} } });
+  const r = ai.startDrawing('alpha', paths, input()).record;
+  assert.equal(status(paths, r.id), 'failed'); assert.equal(readPicture(paths, r.id).subject.error, 'claude_failed');
+  assert.equal(ai.has('alpha', r.id), false);
 });
 test('a run that throws becomes claude_failed and does not crash', async (t) => {
   const { paths, ai } = setup(t, { run: async () => { throw new Error('boom'); } });
