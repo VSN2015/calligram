@@ -31,7 +31,7 @@ test('uploading a PNG creates a picture whose subject is served back byte for by
   assert.equal(g.headers['content-type'], 'image/png');
   assert.equal(g.headers['x-content-type-options'], 'nosniff');
   assert.deepEqual((await s.req({ path: `/api/projects/a/pictures/${rec.id}` })).json(), rec);
-  assert.deepEqual((await s.req({ path: '/api/projects/a/pictures' })).json(), [rec]);
+  assert.deepEqual((await s.req({ path: '/api/projects/a/pictures' })).json(), [{ ...rec, ongoing: false }]); // Q is a past day
 });
 test('without a style the picture gets DEFAULT_STYLE', async (t) => {
   const { s } = await up(t);
