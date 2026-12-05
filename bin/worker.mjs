@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 // Keep this top part in syntax that Node 14 parses: no `?.`, no `??`, no top-level await, no import.meta.
 process.exitCode = 0;
+// Installed before anything starts: a signal during startup must not take the default action and leave worker.json behind.
+var started = null;
+var signalled = false;
+['SIGTERM', 'SIGINT', 'SIGHUP'].forEach(function (sig) {
+  process.on(sig, function () { signalled = true; if (started) started.stop().catch(function () {}); });
+});
 if (Number(process.versions.node.split('.')[0]) >= 22) {
   Promise.all([import('../lib/worker.mjs'), import('../lib/version.mjs'), import('../lib/paths.mjs')]).then(function (mods) {
     var m = mods[0];
@@ -18,7 +24,8 @@ if (Number(process.versions.node.split('.')[0]) >= 22) {
       memoryTickMs: memoryTickMs,
     }).then(function (w) {
       if (!w.ok) return;
-      ['SIGTERM', 'SIGINT', 'SIGHUP'].forEach(function (sig) { process.on(sig, function () { w.stop().catch(function () {}); }); });
+      started = w;
+      if (signalled) w.stop().catch(function () {});
       return w.stopped;
     });
   }).catch(function () { process.exit(0); /* nothing to report to; no orphan may keep listening */ });

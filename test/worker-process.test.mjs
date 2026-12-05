@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { makeSandbox, waitFor } from './helpers/sandbox.mjs';
 import { readWorkerInfo, pingWorker } from '../lib/worker.mjs';
 import { readToken } from '../lib/token.mjs';
 import { pluginVersion } from '../lib/version.mjs';
-import { workerJsonPath } from '../lib/paths.mjs';
+import { workerJsonPath, workerLockPath } from '../lib/paths.mjs';
 
 const BIN = fileURLToPath(new URL('../bin/worker.mjs', import.meta.url));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -99,4 +99,17 @@ test('SIGHUP stops the worker cleanly, like SIGTERM', async (t) => {
   process.kill(child.pid, 'SIGHUP');
   assert.equal(await exited, 0);
   assert.equal(readWorkerInfo(sb.home), null);
+});
+
+test('SIGHUP while the worker is still starting ends cleanly and leaves no worker.json', async (t) => {
+  const { sb, launch } = setup(t);
+  mkdirSync(workerLockPath(sb.home), { recursive: true, mode: 0o700 }); // startWorker waits on the lock: a stretched startup window
+  const child = launch();
+  const exited = new Promise((r) => child.on('exit', (code, signal) => r({ code, signal })));
+  await new Promise((r) => setTimeout(r, 400));
+  process.kill(child.pid, 'SIGHUP');
+  await new Promise((r) => setTimeout(r, 150));
+  rmSync(workerLockPath(sb.home), { recursive: true, force: true });
+  assert.deepEqual(await exited, { code: 0, signal: null });
+  assert.equal(existsSync(workerJsonPath(sb.home)), false);
 });
