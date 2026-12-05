@@ -287,6 +287,22 @@ test('the claude-mem line shows only when the server says it is installed; the p
   assert.ok(!(await memoryPage(t, 'plain')).text.includes('claude-mem'));
 });
 
+test('the pause and no-claude lines show only in mode ai; an empty list says "None yet" without a bare list; the off sentence is a paragraph; a failed load does not claim a change; hints are tied to their radios', { skip }, async (t) => {
+  const c = await memoryPage(t, 'extrasClosing');
+  for (const k of ['memory.pause.rate_limited', 'memory.noClaude']) assert.ok(!c.text.includes(STRINGS.en[k]), k);
+  const e = await memoryPage(t, 'emptyAi');
+  assert.equal(e.uls, 0);
+  assert.ok(e.text.includes(STRINGS.en['memory.list.empty']));
+  const o = await memoryPage(t, 'off');
+  assert.deepEqual(o.h3, []);
+  assert.ok(o.text.includes(STRINGS.en['memory.list.none']));
+  const f = await memoryPage(t, 'loadFail');
+  assert.equal(f.alert, STRINGS.en['memory.err.load']);
+  assert.ok(!f.alert.includes('nothing was changed'));
+  const p = await memoryPage(t, 'plain');
+  assert.deepEqual(p.hints, ['ai', 'closing', 'off'].map((m) => STRINGS.en[`memory.mode.${m}.desc`]));
+});
+
 test('the real library page carries the memory section with its mode radios for the stored project', { skip }, async (t) => {
   const { sb, page } = await up(t);
   writeProject(sb.home, 'alpha', { name: 'Alpha', memory: 'closing' });

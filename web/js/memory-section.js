@@ -10,9 +10,10 @@ export async function mountMemory(root, { slug, t, locale, stale = () => false }
   const url = `/api/projects/${encodeURIComponent(slug)}/memory`;
   const alert = el('p', { role: 'alert' });
   const radios = MODES.map((m) => el('input', { type: 'radio', name: 'memory-mode', value: m }));
+  radios.forEach((r, i) => r.setAttribute('aria-describedby', `memory-hint-${MODES[i]}`));
   const fieldset = el('fieldset', {}, el('legend', { textContent: t('memory.title') }), ...radios.map((r, i) => el('div', {},
     el('label', {}, r, ' ', el('span', { textContent: t(`memory.mode.${MODES[i]}`) })),
-    el('p', { className: 'hint', textContent: t(`memory.mode.${MODES[i]}.desc`) }))));
+    el('p', { className: 'hint', id: `memory-hint-${MODES[i]}`, textContent: t(`memory.mode.${MODES[i]}.desc`) }))));
   const dyn = el('div');
   const body = el('div', { className: 'memory-body' }, fieldset, dyn, alert);
   root.append(body);
@@ -47,9 +48,10 @@ export async function mountMemory(root, { slug, t, locale, stale = () => false }
     view = { ...memoryView(state), maxExcluded: state.maxExcluded };
     radios.forEach((r) => { r.checked = r.value === view.mode; });
     const kids = [];
-    kids.push(el('h3', { textContent: t(`memory.list.${view.listKind}`) }));
+    kids.push(view.listKind === 'none' ? line(t('memory.list.none')) : el('h3', { textContent: t(`memory.list.${view.listKind}`) }));
     if (view.mode !== 'ai' && state.summaries.length > 0) kids.push(line(t('memory.list.unused')));
-    if (view.listKind !== 'none') {
+    if (view.listKind !== 'none' && view.sessions.length === 0) kids.push(line(t('memory.list.empty')));
+    else if (view.listKind !== 'none') {
       kids.push(el('ul', {}, ...view.sessions.map((s, i) => {
         const label = el('span', { id: `mem-s-${i}`, textContent: `${new Date(s.last).toLocaleString(locale)} · ${t('memory.session', { id: s.short })} · ${s.title ?? t('memory.closingReply')}` });
         return el('li', {}, label, ' ', button(t('memory.exclude'), { exclude: s.session }, label.id));
@@ -65,8 +67,8 @@ export async function mountMemory(root, { slug, t, locale, stale = () => false }
     const c = view.calls;
     kids.push(line(!c.show ? t('memory.calls.none') : !c.trusted ? t('memory.calls.untrusted') : c.exhausted ? t('memory.calls.exhausted')
       : t('memory.calls', { project: c.project, projectLimit: c.projectLimit, global: c.global, globalLimit: c.globalLimit })));
-    if (view.pauseKey) kids.push(line(t(view.pauseKey)));
-    if (view.noClaude) kids.push(line(t('memory.noClaude')));
+    if (view.mode === 'ai' && view.pauseKey) kids.push(line(t(view.pauseKey)));
+    if (view.mode === 'ai' && view.noClaude) kids.push(line(t('memory.noClaude')));
     if (view.claudeMem) kids.push(line(t('memory.claudeMem')));
     dyn.replaceChildren(...kids);
   }
@@ -80,6 +82,6 @@ export async function mountMemory(root, { slug, t, locale, stale = () => false }
     lock(false);
   } catch (e) {
     if (stale()) return;
-    alert.textContent = t(memoryErrorKey(e).key);
+    alert.textContent = t(e?.code === 'project_unreadable' ? 'memory.err.load' : memoryErrorKey(e).key);
   }
 }

@@ -15,6 +15,10 @@ const SCENARIOS = {
   busy: { get: base(), post: () => json(503, { error: 'busy' }) },
   many: { get: base(), post: () => json(409, { error: 'too_many_excluded' }) },
   extras: { get: base({ claudeMem: true, paused: 'rate_limited', available: false }) },
+  extrasClosing: { get: base({ mode: 'closing', paused: 'rate_limited', available: false }) },
+  emptyAi: { get: base({ sessions: [] }) },
+  off: { get: base({ mode: 'off', sessions: [] }) },
+  loadFail: { get: { error: 'project_unreadable' }, status: 409 },
   plain: { get: base() },
   untrusted: { get: base({ calls: { ...base().calls, trusted: false } }) },
 };
@@ -23,7 +27,7 @@ const sc = SCENARIOS[new URLSearchParams(location.search).get('s')];
 const posts = [];
 window.fetch = async (url, init) => {
   if (init?.method === 'POST') { const b = JSON.parse(init.body); posts.push(b); return sc.post(b); }
-  return json(200, sc.get);
+  return json(sc.status ?? 200, sc.get);
 };
 const root = document.getElementById('memory');
 const t = makeT('en');
@@ -43,6 +47,9 @@ if (q === 'switch') {
 }
 out.alert = root.querySelector('[role="alert"]').textContent;
 out.enabled = [...root.querySelectorAll('button, input')].every((b) => !b.disabled);
+out.h3 = [...root.querySelectorAll('h3')].map((h) => h.textContent);
+out.hints = [...root.querySelectorAll('input[type=radio]')].map((r) => { const d = document.getElementById(r.getAttribute('aria-describedby') ?? ''); return d && d.textContent; });
+out.uls = root.querySelectorAll('ul').length;
 out.imgs = root.querySelectorAll('img').length;
 out.text = root.textContent;
 out.radios = [...root.querySelectorAll('input[type=radio]')].map((r) => [r.value, r.checked, r.labels[0]?.textContent.trim()]);
