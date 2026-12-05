@@ -59,13 +59,17 @@ test('it refuses zero or several keys, an unknown mode and a bad session id, and
     assert.equal(readFileSync(p.projectJson, 'utf8'), bad);
   }
 });
-test('the excluded list is capped at 200 keeping the newest, and excluding twice adds once', async (t) => {
+test('an exclude beyond 200 is refused with too_many_excluded and changes nothing; an id already listed still succeeds', async (t) => {
   const sb = sb0(t);
   const p = writeProject(sb.home, 'a', { memoryExcluded: Array.from({ length: 200 }, (_, i) => `s${i}`) });
-  const r = await writeMemorySettings(p, { exclude: 'new' });
-  assert.equal(r.excluded.length, 200); assert.equal(r.excluded[0], 's1'); assert.equal(r.excluded[199], 'new');
-  assert.equal((await writeMemorySettings(p, { exclude: 'new' })).excluded.length, 200);
-  assert.equal(disk(p).memoryExcluded.filter((x) => x === 'new').length, 1);
+  const before = readFileSync(p.projectJson, 'utf8');
+  assert.deepEqual(await writeMemorySettings(p, { exclude: 'new' }), { ok: false, code: 'too_many_excluded' });
+  assert.equal(readFileSync(p.projectJson, 'utf8'), before);
+  const r = await writeMemorySettings(p, { exclude: 's7' });
+  assert.equal(r.ok, true); assert.equal(r.excluded.length, 200);
+  assert.equal(disk(p).memoryExcluded.filter((x) => x === 's7').length, 1);
+  assert.equal((await writeMemorySettings(p, { include: 's0' })).excluded.length, 199);
+  assert.equal((await writeMemorySettings(p, { exclude: 'new' })).ok, true);
 });
 test('it takes the collector lock: a held lock gives busy, and a concurrent sweep keeps both the folders list and the new mode', async (t) => {
   const sb = sb0(t);

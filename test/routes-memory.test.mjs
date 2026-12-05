@@ -88,3 +88,8 @@ test('a bad memory value in an otherwise valid project.json is a 409 on GET and 
   release(); await holder;
   assert.equal(r.status, 503); assert.equal(r.json().error, 'busy');
 });
+test('POST exclude beyond the cap answers 409 too_many_excluded', async (t) => {
+  const { post } = await up(t, { memoryExcluded: Array.from({ length: 200 }, (_, i) => `s${i}`) });
+  const r = await post({ exclude: 'new' });
+  assert.equal(r.status, 409); assert.equal(r.json().error, 'too_many_excluded');
+});
