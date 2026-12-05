@@ -41,6 +41,12 @@ function makeCanvas(w, h, attach) {
   if (attach) { c.style.display = 'block'; c.style.width = w + 'px'; c.style.height = h + 'px'; document.body.append(c); } else { c.width = w; c.height = h; }
   return c;
 }
+// Decodes through an <img> on a blob: URL, not createImageBitmap: the browser counts a pending resource load as work in progress, but not a decode on
+// another thread, so under --virtual-time-budget the budget ran out during createImageBitmap and the page was dumped still "pending".
+function decodePng(blob) {
+  const url = URL.createObjectURL(blob), img = new Image();
+  return new Promise((resolve, reject) => { img.onload = () => { URL.revokeObjectURL(url); resolve(img); }; img.onerror = () => reject(new Error('png_decode_failed')); img.src = url; });
+}
 // Returns the canvas after drawing `source` in `style` at the given view.
 function render(source, style, view, highlights) {
   if (view === 'thumb') { const c = makeCanvas(200, 125); renderThumb(c, { source, sampler, style }); return c; }
@@ -64,7 +70,7 @@ try {
 
   // Export: the PNG blob of a text-free picture, decoded back, is one flat colour at the fixed size.
   for (const style of Object.keys(STYLES)) {
-    const blob = await exportPng({ layout: noText, sampler, style }), bmp = await createImageBitmap(blob);
+    const blob = await exportPng({ layout: noText, sampler, style }), bmp = await decodePng(blob);
     const cv = makeCanvas(bmp.width, bmp.height); cv.getContext('2d').drawImage(bmp, 0, 0);
     const flat = differing(cv, hex(STYLES[style].background)), want = exportSize(1.6);
     result.cases.push({ style, view: 'export', flat: flat === 0, differing: flat, width: cv.width, height: cv.height, type: blob.type, wantW: want.w, wantH: want.h });
