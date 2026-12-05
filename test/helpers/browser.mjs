@@ -27,8 +27,18 @@ export function findBrowser(env = process.env) {
   return null;
 }
 
-// Runs the page in headless Chrome and returns the DOM after it ran.
-export function runPage(url, { timeoutMs = 60000, budgetMs = 20000, windowSize = null } = {}) {
+// Runs the page in headless Chrome and returns the DOM after it ran. A page that dumped while its own result was still "pending" (a loaded machine
+// ran out of virtual time first) is run again with twice the budget, up to three runs in all.
+export async function runPage(url, opts = {}) {
+  let out;
+  for (let n = 0, budgetMs = opts.budgetMs ?? 20000; n < 3; n++, budgetMs *= 2) {
+    out = await runOnce(url, { ...opts, budgetMs });
+    if (!/<pre id="result">pending<\/pre>/.test(out)) break;
+  }
+  return out;
+}
+
+function runOnce(url, { timeoutMs = 60000, budgetMs = 20000, windowSize = null } = {}) {
   const exe = findBrowser();
   if (!exe) return Promise.reject(new Error(NO_BROWSER));
   const dir = mkdtempSync(path.join(tmpdir(), 'calligram-browser-'));

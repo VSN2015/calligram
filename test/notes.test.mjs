@@ -27,7 +27,7 @@ test('neutralize runs in linear time on a long run of whitespace after a bracket
   for (const pad of [' ', '\u200b', '/', '\u00AD']) {
     const t0 = Date.now();
     neutralize(`<${pad.repeat(200000)}x`);
-    assert.ok(Date.now() - t0 < 100, `${Date.now() - t0} ms`);
+    assert.ok(Date.now() - t0 < 1500, `${Date.now() - t0} ms`); // linear is a few ms; a quadratic scan of 200000 characters takes tens of seconds, so this still catches it under load
   }
 });
 
