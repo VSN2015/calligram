@@ -41,13 +41,13 @@ test('GET /api/ai needs the token and reports availability, busy and pending', a
   const g = gate();
   const { s, draw, status } = await up(t, { run: () => g.p.then(() => ({ ok: true, text: GOOD })) });
   assert.equal((await s.req({ path: '/api/ai', auth: false })).status, 401);
-  assert.deepEqual((await s.req({ path: '/api/ai' })).json(), { available: true, reason: null, busy: false, pending: 0, timeoutMs: DRAW_TIMEOUT_MS });
+  assert.deepEqual((await s.req({ path: '/api/ai' })).json(), { available: true, reason: null, busy: false, pending: 0, summaryPending: 0, timeoutMs: DRAW_TIMEOUT_MS });
   const id = (await draw()).json().id;
   await waitFor(async () => true);
-  assert.deepEqual((await s.req({ path: '/api/ai' })).json(), { available: true, reason: null, busy: true, pending: 1, timeoutMs: DRAW_TIMEOUT_MS });
+  assert.deepEqual((await s.req({ path: '/api/ai' })).json(), { available: true, reason: null, busy: true, pending: 1, summaryPending: 0, timeoutMs: DRAW_TIMEOUT_MS });
   g.open(); await waitFor(() => status(id) === 'ready');
   const none = await up(t, { resolve: () => null });
-  assert.deepEqual((await none.s.req({ path: '/api/ai' })).json(), { available: false, reason: 'no_claude', busy: false, pending: 0, timeoutMs: DRAW_TIMEOUT_MS });
+  assert.deepEqual((await none.s.req({ path: '/api/ai' })).json(), { available: false, reason: 'no_claude', busy: false, pending: 0, summaryPending: 0, timeoutMs: DRAW_TIMEOUT_MS });
 });
 
 test('POST drawings returns 202 with a drawing record; it becomes ready; the subject is the sanitised SVG under the sandbox policy', async (t) => {

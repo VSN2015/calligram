@@ -84,3 +84,20 @@ test('shutdown aborts the running job whichever lane it came from and drops both
   assert.deepEqual([aborted, ran, jobs.size(), jobs.canAccept(true)], [true, [], 0, false]);
   assert.equal(jobs.submit('x', async () => {}, { background: true }), 'full');
 });
+
+test('lanes counts a running background job and waiting jobs by lane', async () => {
+  const jobs = createJobs(); const g = gate();
+  assert.deepEqual(jobs.lanes(), { normal: 0, background: 0 });
+  jobs.submit('bg0', () => g.p, { background: true });
+  jobs.submit('bg1', async () => {}, { background: true });
+  jobs.submit('n1', async () => {});
+  jobs.submit('n2', async () => {});
+  assert.deepEqual(jobs.lanes(), { normal: 2, background: 2 });
+  g.open(); await tick(); await tick(); await tick(); await tick();
+  assert.deepEqual(jobs.lanes(), { normal: 0, background: 0 });
+  const h = gate();
+  jobs.submit('n3', () => h.p);
+  jobs.submit('bg2', async () => {}, { background: true });
+  assert.deepEqual(jobs.lanes(), { normal: 1, background: 1 });
+  h.open(); await jobs.shutdown();
+});

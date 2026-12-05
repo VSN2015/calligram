@@ -7,6 +7,7 @@ import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
 import { writeSummary } from '../lib/summary.mjs';
 import { withLock } from '../lib/lock.mjs';
 import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { sessionStartContext } from '../lib/memory.mjs';
 
 const SUM = (session, title, to) => ({ v: 1, session, from: '2026-12-01T00:00:00.000Z', to, upto: 'u1', title, done: [], decisions: [], open: [], refs: [] });
@@ -92,4 +93,40 @@ test('POST exclude beyond the cap answers 409 too_many_excluded', async (t) => {
   const { post } = await up(t, { memoryExcluded: Array.from({ length: 200 }, (_, i) => `s${i}`) });
   const r = await post({ exclude: 'new' });
   assert.equal(r.status, 409); assert.equal(r.json().error, 'too_many_excluded');
+});
+
+const recent = () => new Date(Date.now() - 3600000).toISOString();
+test('GET memory carries claudeMem, maxExcluded 200, trusted, and the sessions the memory block would use, with a title only in mode ai', async (t) => {
+  const { sb, paths, get, post } = await up(t, { memory: 'ai' });
+  const day = recent().slice(0, 10);
+  writeReplies(sb, 'a', day, [{ text: 'closing words '.repeat(30), session: 'sa', ts: recent() }]);
+  writeSummary(paths, { ...SUM('sa', 'Titled', recent()), from: new Date(Date.now() - 7200000).toISOString() });
+  let j = (await get()).json();
+  assert.equal(j.claudeMem, false); assert.equal(j.maxExcluded, 200); assert.equal(j.calls.trusted, true);
+  assert.deepEqual(j.sessions, [{ session: 'sa', last: j.sessions[0].last, title: 'Titled' }]);
+  assert.equal(Date.parse(j.sessions[0].last) > 0, true);
+  j = (await post({ mode: 'closing' })).json();
+  assert.deepEqual(j.sessions.map((s) => [s.session, s.title]), [['sa', null]]);
+  mkdirSync(join(sb.userHome, '.claude-mem'));
+  assert.equal((await get()).json().claudeMem, true);
+});
+test('sessions are empty in mode off and when removed.json is unreadable, skip excluded sessions and removed text, and the old summaries field is unchanged', async (t) => {
+  const { sb, paths, get, post } = await up(t, { memory: 'ai', memoryExcluded: ['sx'] });
+  const day = recent().slice(0, 10);
+  writeReplies(sb, 'a', day, [
+    { text: 'one '.repeat(80), session: 'sa', ts: recent(), uuid: 'ua' },
+    { text: 'two '.repeat(80), session: 'sx', ts: recent(), uuid: 'ux' },
+    { text: 'three '.repeat(80), session: 'sr', ts: recent(), uuid: 'ur' },
+  ]);
+  writeSummary(paths, { ...SUM('sa', 'T', recent()), from: new Date(Date.now() - 7200000).toISOString() });
+  mkdirSync(paths.state, { recursive: true });
+  writeFileSync(paths.removed, JSON.stringify({ v: 1, items: [{ uuid: 'ur' }] }));
+  const j = (await get()).json();
+  assert.deepEqual(j.sessions.map((s) => s.session), ['sa']);
+  assert.deepEqual(j.summaries.map((s) => s.session), ['sa']);
+  assert.equal((await post({ mode: 'off' })).json().sessions.length, 0);
+  await post({ mode: 'ai' });
+  writeFileSync(paths.removed, '{corrupt');
+  const k = (await get()).json();
+  assert.deepEqual(k.sessions, []); assert.equal(k.summaries.length, 1);
 });

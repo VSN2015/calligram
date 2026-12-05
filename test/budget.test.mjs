@@ -26,7 +26,7 @@ test('spend counts per project and per machine, and canSpend turns false exactly
     assert.equal(bud.canSpend(b), true);
     bud.spend(b);
     assert.equal(bud.canSpend(b), false);
-    assert.deepEqual(bud.usage(b), { day: '2026-12-05', project: 1, projectLimit: 2, global: 3, globalLimit: 3 });
+    assert.deepEqual(bud.usage(b), { day: '2026-12-05', project: 1, projectLimit: 2, global: 3, globalLimit: 3, trusted: true });
   } finally { sb.cleanup(); }
 });
 
@@ -82,5 +82,24 @@ test('the defaults are 10 per project and 30 per machine', () => {
   try {
     const u = createBudget({ home: sb.home, tz: 'UTC' }).usage(a);
     assert.deepEqual([u.projectLimit, u.globalLimit], [10, 30]);
+  } finally { sb.cleanup(); }
+});
+
+test('usage reports trusted true for a missing file, a used-up day and a stale day; false for a corrupt file or a day from the future, whose counts then equal the limits', () => {
+  const { sb, a } = setup();
+  try {
+    const bud = createBudget({ home: sb.home, now: noon('2026-12-05T12:00:00Z'), tz: 'UTC', projectLimit: 2, globalLimit: 3 });
+    assert.equal(bud.usage(a).trusted, true); // missing
+    const put = (p, g) => { writeFileSync(a.memoryCalls, p); writeFileSync(globalCallsPath(sb.home), g); };
+    put('{"v":1,"day":"2026-12-05","count":2}', '{"v":1,"day":"2026-12-05","count":3}');
+    assert.equal(bud.usage(a).trusted, true); // used up
+    put('{"v":1,"day":"2026-12-01","count":2}', '{"v":1,"day":"2026-12-04","count":3}');
+    assert.equal(bud.usage(a).trusted, true); // stale
+    for (const bad of ['{corrupt', '{"v":1,"day":"2026-12-09","count":0}']) {
+      put(bad, '{"v":1,"day":"2026-12-05","count":0}');
+      let u = bud.usage(a); assert.deepEqual([u.trusted, u.project], [false, 2]);
+      put('{"v":1,"day":"2026-12-05","count":0}', bad);
+      u = bud.usage(a); assert.deepEqual([u.trusted, u.global], [false, 3]);
+    }
   } finally { sb.cleanup(); }
 });

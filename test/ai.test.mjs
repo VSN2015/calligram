@@ -84,7 +84,7 @@ test('only one drawing runs at a time, the second waits, and a full queue refuse
 });
 test('no claude means no record and reason no_claude; status() reports it without running anything', async (t) => {
   const { paths, ai, calls } = setup(t, { resolve: () => null });
-  assert.deepEqual(ai.status(), { available: false, reason: 'no_claude', busy: false, pending: 0, timeoutMs: DRAW_TIMEOUT_MS });
+  assert.deepEqual(ai.status(), { available: false, reason: 'no_claude', busy: false, pending: 0, summaryPending: 0, timeoutMs: DRAW_TIMEOUT_MS });
   assert.deepEqual(ai.startDrawing('alpha', paths, input()), { ok: false, code: 'no_claude' });
   assert.equal(existsSync(paths.pictures), false); assert.equal(calls.length, 0);
 });
@@ -189,4 +189,13 @@ test('createAi exposes the jobs, resolve and run it uses, and createServer build
   assert.equal(typeof server.summarizer.status, 'function');
   assert.deepEqual(server.summarizer.status(writeProject(sb.home, 'a')), { available: false, paused: null, pausedUntil: null });
   await ai2.shutdown();
+});
+
+test('status().pending counts normal-lane jobs only: a running summary and five waiting summaries leave pending at 0 and summaryPending at 6', async (t) => {
+  const { ai } = setup(t); const g = gate();
+  for (let i = 0; i < 6; i++) assert.notEqual(ai.jobs.submit(`s${i}`, () => g.p, { background: true }), 'full');
+  assert.equal(ai.status().pending, 0); assert.equal(ai.status().summaryPending, 6);
+  ai.jobs.submit('n', async () => {});
+  assert.equal(ai.status().pending, 1);
+  g.open();
 });
