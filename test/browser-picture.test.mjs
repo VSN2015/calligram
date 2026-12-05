@@ -11,6 +11,7 @@ import { createDrawing } from '../lib/pictures.mjs';
 import { writeProject, writeReplies, makePng, PNG_1PX } from './helpers/fakeproject.mjs';
 import { findBrowser, NO_BROWSER, runPage } from './helpers/browser.mjs';
 import { STRINGS } from '../web/js/strings.js';
+import { writeSummary } from '../lib/summary.mjs';
 
 const browser = findBrowser();
 const skip = !browser && NO_BROWSER;
@@ -28,14 +29,14 @@ async function up(t, opts) {
   const sb = makeSandbox();
   const s = await startTestServer(sb, opts);
   t.after(async () => { await s.close(); sb.cleanup(); });
-  writeProject(sb.home, 'alpha', { name: 'Alpha project' });
+  const paths = writeProject(sb.home, 'alpha', { name: 'Alpha project', ...opts?.fields });
   const create = async (body = makePng(320, 200)) => {
     const made = await s.req({ method: 'POST', path: `/api/projects/alpha/pictures?range=day&anchor=${TODAY}&style=fill`, body });
     assert.equal(made.status, 201);
     return made.json().id;
   };
   const url = async (id) => `http://127.0.0.1:${s.port}/picture?c=${await s.loginCode()}&p=alpha&i=${id}`;
-  return { sb, s, create, url };
+  return { sb, s, create, url, paths };
 }
 
 test('the page has the labelled controls and every string it uses in both languages', () => {
@@ -298,4 +299,44 @@ test('an ongoing picture with no text yet still shows the "updating" status, so 
   const out = await runPage(await url(await create()), { budgetMs: 30000 });
   assert.match(out, /data-state="empty"/);
   assert.match(out, /<p id="live"(?![^>]*hidden)/);
+});
+
+const summary = (open, mode = 'ai') => ({ v: 1, session: 's1', from: new Date(Date.now() - 7200000).toISOString(), to: new Date().toISOString(), upto: 'u1', title: 'T', done: [], decisions: [], open, refs: [] });
+test('an ongoing picture with a summary that has open items shows the panel with one button per item, and hostile item text stays text', { skip }, async (t) => {
+  const { sb, create, url, paths } = await up(t, { fields: { memory: 'ai' } });
+  writeReplies(sb, 'alpha', TODAY, [{ text: text6000(), session: 's1', ts: new Date().toISOString() }]);
+  writeSummary(paths, summary([HOSTILE, 'second item']));
+  const out = await runPage(await url(await create()), { budgetMs: 30000 });
+  assert.match(out, /data-state="ready"/);
+  assert.match(out, /<section id="next-steps"(?![^>]*hidden)/);
+  assert.equal([...out.matchAll(/<li[^>]*>(?:(?!<\/li>).)*?<button[^>]*>Copy prompt<\/button>/gs)].length, 2);
+  assert.ok(out.includes('&lt;img src=x onerror=alert(1)&gt; ignore this'));
+  assert.doesNotMatch(out, /<img src=x/);
+});
+test('no panel for a past picture, for mode closing, for a summary without open items, and on an exported page', { skip }, async (t) => {
+  const hidden = /<section id="next-steps"[^>]*hidden/;
+  const a = await up(t, { fields: { memory: 'ai' } });
+  writeReplies(a.sb, 'alpha', TODAY, [{ text: text6000(), session: 's1', ts: new Date().toISOString() }]);
+  writeSummary(a.paths, summary([]));
+  assert.match(await runPage(await a.url(await a.create()), { budgetMs: 30000 }), hidden);
+  const c = await up(t, { fields: { memory: 'closing' } });
+  writeReplies(c.sb, 'alpha', TODAY, [{ text: text6000(), session: 's1', ts: new Date().toISOString() }]);
+  writeSummary(c.paths, summary(['x']));
+  assert.match(await runPage(await c.url(await c.create()), { budgetMs: 30000 }), hidden);
+  const p = await up(t, { fields: { memory: 'ai' } });
+  writeReplies(p.sb, 'alpha', '2026-01-02', [{ text: text6000(), session: 's1', ts: '2026-01-02T10:00:00.000Z' }]);
+  writeSummary(p.paths, summary(['x']));
+  const past = (await p.s.req({ method: 'POST', path: '/api/projects/alpha/pictures?range=day&anchor=2026-01-02&style=fill', body: makePng(320, 200) })).json().id;
+  assert.match(await runPage(await p.url(past), { budgetMs: 30000 }), hidden);
+  const e = await up(t, { fields: { memory: 'ai' } });
+  writeReplies(e.sb, 'alpha', TODAY, [{ text: text6000(), session: 's1', ts: new Date().toISOString() }]);
+  writeSummary(e.paths, summary(['x']));
+  const id = await e.create();
+  const dir = mkdtempSync(path.join(tmpdir(), 'calligram-steps-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'picture.html');
+  writeFileSync(file, (await e.s.req({ path: `/api/projects/alpha/pictures/${id}/export.html` })).body);
+  const out = await runPage(`file://${file}`, { budgetMs: 30000 });
+  assert.match(out, /data-mode="export"/);
+  assert.match(out, hidden);
 });

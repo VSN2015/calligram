@@ -4,6 +4,7 @@ import { memoryView, memoryErrorKey } from '../web/js/memory.js';
 import { ApiError } from '../web/js/api.js';
 import { PAUSE_CODES } from '../lib/summarizer.mjs';
 import { STRINGS } from '../web/js/strings.js';
+import { nextStepPrompt, shouldAskSteps } from '../web/js/steps.js';
 
 const base = (o = {}) => ({
   mode: 'ai', excluded: [], summaries: [{ session: 'old1', title: 'Old' }], maxExcluded: 200, paused: null, pausedUntil: null, available: true, claudeMem: false,
@@ -57,4 +58,20 @@ test('memoryErrorKey maps busy, too_many_excluded and project_unreadable and fal
 test('every new memory key exists in en and vi', () => {
   const keys = ['title', 'mode.ai', 'mode.closing', 'mode.off', 'mode.ai.desc', 'mode.closing.desc', 'mode.off.desc', 'list.summaries', 'list.closings', 'list.none', 'list.unused', 'session', 'closingReply', 'exclude', 'excluded', 'include', 'calls', 'calls.exhausted', 'calls.untrusted', 'calls.none', 'pause.unknown', 'noClaude', 'claudeMem', 'err.busy', 'err.tooMany', 'err.unreadable'];
   for (const k of keys) assert.ok(STRINGS.en[`memory.${k}`] && STRINGS.vi[`memory.${k}`], k);
+});
+
+test('nextStepPrompt wraps the item verbatim, in Vietnamese for vi and English otherwise, as one sentence', () => {
+  const item = '<b>fix</b> "the" parser & more';
+  assert.equal(nextStepPrompt(item, 'en'), `Let's continue the open item from my last session: ${item}`);
+  assert.equal(nextStepPrompt(item, 'vi'), `Hãy làm tiếp việc còn dở của phiên trước: ${item}`);
+  assert.equal(nextStepPrompt(item, 'fr'), nextStepPrompt(item, 'en'));
+  assert.equal(nextStepPrompt('a', 'en').includes('\n'), false);
+  for (const k of ['steps.title', 'steps.copy', 'steps.copied', 'steps.manual']) assert.ok(STRINGS.en[k] && STRINGS.vi[k], k);
+});
+
+test('shouldAskSteps is true only for an ongoing picture on a live page', () => {
+  assert.equal(shouldAskSteps({ ongoing: true, live: true }), true);
+  assert.equal(shouldAskSteps({ ongoing: false, live: true }), false);
+  assert.equal(shouldAskSteps({ ongoing: true, live: false }), false);
+  assert.equal(shouldAskSteps({}), false);
 });

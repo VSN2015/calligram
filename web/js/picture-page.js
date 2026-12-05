@@ -13,6 +13,7 @@ import { exportPng, exportName, downloadBlob, localDay } from './export.js';
 import { createConfirm } from './confirm.js';
 import { readEmbedded, liveSource, embeddedSource } from './source.js';
 import { STAMP_POLL_MS, isIdle, updateAction } from './live.js';
+import { nextStepPrompt, shouldAskSteps } from './steps.js';
 import { replyView, keyAtPoint, hintText, deleteBodyFor, deleteErrorKey, DEFAULT_STYLE } from './reply.js';
 
 const locale = pickLocale(navigator.languages);
@@ -146,7 +147,7 @@ async function main() {
   if (data.blocks.length === 0 || index.n === 0) {
     await status;
     stop('empty', t('picture.empty'), true);
-    if (source.live && data.ongoing) watchStamp(stamp0, () => true); // nothing on screen to lose: new text fills the picture in
+  if (source.live && data.ongoing) watchStamp(stamp0, () => true); // nothing on screen to lose: new text fills the picture in
     return;
   }
 
@@ -315,8 +316,35 @@ async function main() {
   if (source.live) $('export-html').hidden = false;
   document.body.dataset.state = 'ready';
   say('');
+    if (shouldAskSteps({ ongoing: data.ongoing, live: source.live })) showSteps(); // once, after ready; no await: it never delays the stamp watch
   if (source.live && data.ongoing) watchStamp(stamp0, () => isIdle({ scale: renderer.info().scale, selected, query: input.value, inputFocused: /^(input|textarea|select)$/i.test(document.activeElement?.tagName ?? ''),
     dialogOpen: !$('export-warning').hidden || !$('delete-box').hidden || exportBtn.disabled || $('export-html').disabled }));
+}
+
+// Open items of the newest summary, each with a button that copies a prompt; any failure leaves the panel hidden.
+async function showSteps() {
+  let items;
+  try { items = (await getJson(`/api/projects/${seg(slug)}/next-steps`)).items; } catch { return; }
+  if (!Array.isArray(items) || items.length === 0) return;
+  const list = $('steps');
+  for (const item of items) {
+    const li = document.createElement('li'), text = document.createElement('span'), btn = document.createElement('button');
+    text.textContent = item; // model-written: text only
+    btn.type = 'button'; btn.textContent = t('steps.copy');
+    btn.addEventListener('click', async () => {
+      const prompt = nextStepPrompt(item, locale);
+      li.querySelector('code')?.remove();
+      try { await navigator.clipboard.writeText(prompt); $('steps-status').textContent = t('steps.copied'); } catch {
+        const code = document.createElement('code');
+        code.textContent = prompt;
+        li.append(code);
+        $('steps-status').textContent = t('steps.manual');
+      }
+    });
+    li.append(text, ' ', btn);
+    list.append(li);
+  }
+  $('next-steps').hidden = false;
 }
 
 // Sequential poll of the reply stamp while the picture is ongoing; a change reloads when the reader is idle, else offers a button.
