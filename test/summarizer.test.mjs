@@ -199,13 +199,14 @@ test('the daily limits stop calls (per project and per machine) and the next day
 });
 
 test('a session excluded, a mode switched to off, or an answer arriving after the exclusion discards the result and writes nothing', async (t) => {
-  for (const change of [{ memoryExcluded: ['s1'] }, { memory: 'off' }]) {
+  for (const change of [{ memoryExcluded: ['s1'] }, { memory: 'off' }, 'removed']) {
     const g = gate();
     const S = setup(t, { run: async () => { await g.p; return { ok: true, text: GOOD }; } });
-    reply(S.sb, [{ text: long(), session: 's1' }]);
+    reply(S.sb, [{ text: long(), session: 's1', uuid: 'u-1' }]);
     await S.s.tick();
     await waitFor(() => S.calls.length === 1);
-    writeProject(S.sb.home, 'alpha', change);
+    if (change === 'removed') writeFileSync(S.paths.removed, JSON.stringify({ v: 1, items: [{ uuid: 'u-1' }] }));
+    else writeProject(S.sb.home, 'alpha', change);
     g.open(); await S.s.idle();
     assert.equal(listing(S.paths).length, 0);
     assert.doesNotMatch(readLogs(S.sb), /summary_done/);
@@ -317,4 +318,18 @@ test('the summarizer never imports the sweep or opens the network', async () => 
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../lib/summarizer.mjs', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /sweep|node:https?|node:net|fetch\(/);
+});
+
+test('a bad first answer is not retried when the session was excluded, switched off or had text removed during the call', async (t) => {
+  for (const change of [{ memoryExcluded: ['s1'] }, { memory: 'closing' }, 'removed']) {
+    const g = gate();
+    const S = setup(t, { run: async () => { await g.p; return { ok: true, text: 'prose' }; } });
+    reply(S.sb, [{ text: long(), session: 's1', uuid: 'u-1' }]);
+    await S.s.tick();
+    await waitFor(() => S.calls.length === 1);
+    if (change === 'removed') writeFileSync(S.paths.removed, JSON.stringify({ v: 1, items: [{ uuid: 'u-1' }] }));
+    else writeProject(S.sb.home, 'alpha', change);
+    g.open(); await S.s.idle();
+    assert.equal(S.calls.length, 1);
+  }
 });
