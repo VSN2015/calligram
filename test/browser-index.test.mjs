@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { startTestServer } from './helpers/server.mjs';
@@ -12,13 +12,15 @@ import { STRINGS } from '../web/js/strings.js';
 
 const browser = findBrowser();
 const skip = !browser && NO_BROWSER;
+// Tall window: the cards load lazily when near the viewport, and the library sits below the new-picture form.
+const TALL = { windowSize: '1000,3000' };
 const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
 
 async function up(t) {
   const sb = makeSandbox();
   const s = await startTestServer(sb);
   t.after(async () => { await s.close(); sb.cleanup(); });
-  return { sb, s, page: async (qs = '') => runPage(`http://127.0.0.1:${s.port}/?c=${await s.loginCode()}${qs}`) };
+  return { sb, s, page: async (qs = '') => runPage(`http://127.0.0.1:${s.port}/?c=${await s.loginCode()}${qs}`, TALL) };
 }
 
 test('the style radios are the default (no value) followed by exactly STYLES, and the range radios are the four kinds', () => {
@@ -134,4 +136,90 @@ test('a stored sentence with markup-like characters is shown as text in the list
   const out = await page('&p=alpha');
   assert.ok(out.includes('a&amp;b'), 'escaped as text');
   assert.doesNotMatch(out, /<(?:b|q|x)\b/);
+});
+
+// ---- library page (task 6) ----
+const NEW_KEYS = ['library.live', 'library.delete', 'library.deleteMessage', 'library.deleteConfirm', 'library.cancel', 'library.drawing', 'library.failed', 'library.sharpnessOnly',
+  'thumb.too_big', 'thumb.removed_unreadable', 'thumb.empty', 'thumb.no_image', 'thumb.canvas_blocked', 'thumb.error', 'imported.line',
+  'danger.title', 'danger.what', 'danger.keeps', 'danger.reenabled', 'danger.typeName', 'danger.confirm', 'danger.done', 'danger.mismatch', 'danger.busy'];
+const utcToday = () => new Date().toISOString().slice(0, 10);
+const cards = (out) => [...out.matchAll(/<li[^>]*data-thumb="([^"]*)"/g)].map((m) => m[1]);
+
+test('every new string key exists in en and vi', () => {
+  for (const k of NEW_KEYS) assert.ok(STRINGS.en[k]?.trim() && STRINGS.vi[k]?.trim(), k);
+  assert.equal(STRINGS.en['danger.mismatch'], 'That is not the project name');
+  assert.ok(STRINGS.en['danger.keeps'].includes("Settings, the memory switch and today's AI call counters stay"));
+});
+
+test('the library shows one card per picture with a drawn thumbnail (data-thumb="drawn"), the ● only on an ongoing picture, and "Sharpness" text', { skip }, async (t) => {
+  const { sb, s, page } = await up(t);
+  writeProject(sb.home, 'alpha', { name: 'Alpha' });
+  writeReplies(sb, 'alpha', utcToday(), ['today text here and more words']);
+  writeReplies(sb, 'alpha', '2026-12-03', ['older text here and more words '.repeat(80)]);
+  for (const anchor of [utcToday(), '2026-12-03']) {
+    const r = await s.req({ method: 'POST', path: `/api/projects/alpha/pictures?range=day&anchor=${anchor}&style=fill`, body: PNG_1PX });
+    assert.equal(r.status, 201);
+  }
+  const out = await page('&p=alpha');
+  assert.match(out, /data-state="ready"/);
+  assert.deepEqual(cards(out), ['drawn', 'drawn']);
+  assert.equal(out.match(/role="img"[^>]*aria-label="Still being written"|aria-label="Still being written"[^>]*role="img"/g).length, 1);
+  assert.equal(out.match(/●/g).length, 1);
+  assert.match(out, /Sharpness \d/);
+  assert.match(out, /<button[^>]*>Delete<\/button>/);
+});
+
+test('a picture with no text, a range over the cap, a missing subject file and a drawing in progress each get their own state text and never throw', { skip }, async (t) => {
+  const sb = makeSandbox();
+  let release;
+  const hang = new Promise((r) => { release = r; });
+  const ai = createAi({ home: sb.home, env: sb.env, resolve: () => ({ file: '/fake/claude', prefix: [] }), run: () => hang });
+  const s = await startTestServer(sb, { maxChars: 40, ai });
+  t.after(async () => { release({ ok: false, code: 'timeout' }); await s.close(); sb.cleanup(); });
+  const paths = writeProject(sb.home, 'alpha', { name: 'Alpha' });
+  writeReplies(sb, 'alpha', '2026-12-01', ['x'.repeat(100)]); // over the cap
+  writeReplies(sb, 'alpha', '2026-12-02', ['short text']);
+  const mk = async (anchor) => (await s.req({ method: 'POST', path: `/api/projects/alpha/pictures?range=day&anchor=${anchor}`, body: PNG_1PX })).json().id;
+  await mk('2026-12-01'); // too_big
+  await mk('2026-12-05'); // empty
+  const gone = await mk('2026-12-02'); // no_image
+  rmSync(`${paths.subjects}/${gone}.png`);
+  const d = await s.req({ method: 'POST', path: '/api/projects/alpha/drawings?range=day&anchor=2026-12-02', body: JSON.stringify({ phrase: 'a cat' }), headers: { 'content-type': 'application/json' } });
+  assert.equal(d.status, 202, d.text);
+  const out = await runPage(`http://127.0.0.1:${s.port}/?c=${await s.loginCode()}&p=alpha`, TALL);
+  assert.match(out, /data-state="ready"/);
+  assert.deepEqual(cards(out).sort(), ['drawing', 'empty', 'no_image', 'too_big']);
+  for (const k of ['thumb.too_big', 'thumb.empty', 'thumb.no_image', 'library.drawing']) assert.ok(out.includes(STRINGS.en[k]), k);
+});
+
+test('hostile subject phrase and project name appear as text, never as markup', { skip }, async (t) => {
+  const { sb, page } = await upAi(t, () => ({ file: '/fake/claude', prefix: [] }));
+  const paths = writeProject(sb.home, 'evil', { name: '<img src=x onerror=alert(1)>' });
+  createDrawing(paths, { range: { kind: 'day', anchor: '2026-12-03' }, style: 'fill', phrase: 'img src=y onerror="alert(2)" & more' });
+  const out = await page('&p=evil');
+  assert.match(out, /data-state="ready"/);
+  assert.ok(out.includes('onerror="alert(2)" &amp; more'));
+  assert.ok(out.includes('&lt;img src=x'));
+  assert.doesNotMatch(out, /<img/);
+});
+
+test('the wipe confirm button exists disabled and the section states what stays and that saving resumes while the plugin is on', { skip }, async (t) => {
+  const { sb, page } = await up(t);
+  writeProject(sb.home, 'alpha', { name: 'Alpha' });
+  const out = await page('&p=alpha');
+  assert.match(out, /<section id="danger">/);
+  assert.match(out, /<button[^>]*disabled[^>]*>Delete everything<\/button>/);
+  assert.ok(out.includes("Settings, the memory switch and today's AI call counters stay".replace("'", '&#39;')) || out.includes("Settings, the memory switch and today's AI call counters stay"));
+  assert.ok(out.includes('is still turned on for this project, text Claude writes from now on is saved again'));
+  assert.ok(out.includes('/plugin'));
+});
+
+test('the imported line shows the reply count and earliest day once per project', { skip }, async (t) => {
+  const { sb, page } = await up(t);
+  writeProject(sb.home, 'alpha', { name: 'Alpha' });
+  writeReplies(sb, 'alpha', '2026-12-03', ['one', 'two', 'three']);
+  const out = await page('&p=alpha');
+  assert.match(out, /<p id="imported"(?![^>]*hidden)[^>]*>Calligram imported 3 replies, the oldest from [^<]*2026[^<]*\.<\/p>/);
+  writeProject(sb.home, 'quiet', { name: 'Quiet' });
+  assert.match(await page('&p=quiet'), /<p id="imported"[^>]*hidden/);
 });

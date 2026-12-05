@@ -28,11 +28,11 @@ export function findBrowser(env = process.env) {
 }
 
 // Runs the page in headless Chrome and returns the DOM after it ran.
-export function runPage(url, { timeoutMs = 60000, budgetMs = 20000 } = {}) {
+export function runPage(url, { timeoutMs = 60000, budgetMs = 20000, windowSize = null } = {}) {
   const exe = findBrowser();
   if (!exe) return Promise.reject(new Error(NO_BROWSER));
   const dir = mkdtempSync(path.join(tmpdir(), 'calligram-browser-'));
-  const args = ['--headless', '--disable-gpu', '--hide-scrollbars', `--virtual-time-budget=${budgetMs}`, '--dump-dom', `--user-data-dir=${dir}`, url];
+  const args = ['--headless', '--disable-gpu', '--hide-scrollbars', `--virtual-time-budget=${budgetMs}`, '--dump-dom', `--user-data-dir=${dir}`, ...(windowSize ? [`--window-size=${windowSize}`] : []), url];
   if (process.getuid?.() === 0) args.unshift('--no-sandbox');
   return new Promise((resolve, reject) => {
     const p = spawn(exe, args, { stdio: ['ignore', 'pipe', 'ignore'] });

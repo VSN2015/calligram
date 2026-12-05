@@ -1,6 +1,8 @@
 import { applyStrings, makeT, pickLocale } from './strings.js';
 import { getJson, postImage, postJson, MAX_UPLOAD_BYTES } from './api.js';
-import { phraseState, aiReasonKey, drawErrorKey, canDraw, minutes } from './phrase.js';
+import { createConfirm } from './confirm.js';
+import { createSerialQueue, drawThumb } from './thumb.js';
+import { phraseState, subjectView, aiReasonKey, drawErrorKey, canDraw, minutes } from './phrase.js';
 import { warningText } from './warn.js';
 
 const locale = pickLocale(navigator.languages);
@@ -15,6 +17,8 @@ const notice = (msg) => { $('notice').textContent = msg; $('notice').hidden = !m
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 let busy = false;
+let observer = null;
+const queue = createSerialQueue();
 
 const sync = () => {
   $('draw').disabled = !canDraw({ hasFile: $('file').files.length > 0, phrase: $('phrase').value, busy });
@@ -49,16 +53,99 @@ async function loadProject(slug) {
   if (stale()) return;
   pictures ??= [];
   const list = $('pictures');
-  list.replaceChildren(...pictures.map((p) => {
-    const a = document.createElement('a');
-    a.setAttribute('href', `/picture?p=${seg(slug)}&i=${seg(p.id)}`);
-    a.textContent = `${t(RANGE[p.range.kind])}${p.range.anchor ? ` · ${p.range.anchor}` : ''}`;
-    const li = document.createElement('li');
-    li.append(a, ` — ${t('start.created', { when: new Date(p.created).toLocaleString(locale) })}`);
-    if (p.subject?.phrase) li.append(` — “${p.subject.phrase}”`); // text node, never markup
-    return li;
-  }));
+  observer?.disconnect();
+  observer = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { observer.unobserve(e.target); e.target.load(); }
+  }, { rootMargin: '200px' }) : null;
+  const lazy = [];
+  list.replaceChildren(...pictures.map((p) => card(slug, p, stale, lazy)));
+  // Cards already within 200px of the viewport load now, without waiting for the observer's first frame.
+  for (const li of lazy) if (!observer || li.getBoundingClientRect().top < innerHeight + 200) li.load(); else observer.observe(li);
   $('none').hidden = pictures.length > 0;
+  showImported(slug, stale);
+  wipeBox(slug);
+}
+
+function card(slug, p, stale, lazy) {
+  const base = `/api/projects/${seg(slug)}/pictures/${seg(p.id)}`;
+  const view = subjectView(p);
+  const canvas = Object.assign(document.createElement('canvas'), { width: 160, height: 100 });
+  canvas.setAttribute('aria-hidden', 'true');
+  const a = document.createElement('a');
+  a.setAttribute('href', `/picture?p=${seg(slug)}&i=${seg(p.id)}`);
+  const label = document.createElement('span');
+  label.textContent = `${t(RANGE[p.range.kind])}${p.range.anchor ? ` · ${p.range.anchor}` : ''}`;
+  a.append(canvas, label);
+  if (p.ongoing) {
+    const dot = Object.assign(document.createElement('span'), { textContent: '●' });
+    dot.setAttribute('role', 'img');
+    dot.setAttribute('aria-label', t('library.live'));
+    label.append(' ', dot);
+  }
+  const sharp = document.createElement('p');
+  const state = document.createElement('p');
+  const when = document.createElement('p');
+  when.textContent = t('start.created', { when: new Date(p.created).toLocaleString(locale) });
+  const li = document.createElement('li');
+  li.append(a, sharp, when);
+  if (p.subject?.phrase) li.append(Object.assign(document.createElement('p'), { textContent: `“${p.subject.phrase}”` })); // text, never markup
+  const conf = document.createElement('div');
+  const del = Object.assign(document.createElement('button'), { type: 'button', textContent: t('library.delete') });
+  li.append(state, del, conf);
+  const box = createConfirm(conf, {
+    message: t('library.deleteMessage'), confirmLabel: t('library.deleteConfirm'), cancelLabel: t('library.cancel'),
+    onConfirm: async () => {
+      try { await postJson(`${base}/delete`, {}); } catch (e) {
+        if (e.status !== 404) throw new Error(t(e.code === 'drawing_in_progress' ? 'library.drawing' : 'err.generic'));
+      }
+      li.remove();
+      $('none').hidden = $('pictures').children.length > 0;
+    },
+  });
+  del.addEventListener('click', () => box.open());
+  const done = (st, text = '') => { li.dataset.thumb = st; state.textContent = text; };
+  if (view.state !== 'ready') { done(view.state, t(`library.${view.state}`)); return li; }
+  li.dataset.thumb = 'pending';
+  li.load = () => queue.add(async () => {
+    if (stale()) return;
+    let r;
+    try { r = await drawThumb(canvas, { base, record: p, dpr: window.devicePixelRatio || 1, t, locale }); } catch { r = { state: 'error' }; }
+    if (r.state === 'drawn') { sharp.textContent = r.text; done('drawn'); } else done(r.state, t(`thumb.${r.state}`));
+  });
+  lazy.push(li);
+  return li;
+}
+
+async function showImported(slug, stale) {
+  const key = `calligram.imported.${slug}`;
+  let seen = true;
+  try { seen = localStorage.getItem(key) !== null; } catch { /* storage blocked: stay quiet */ }
+  $('imported').hidden = true;
+  if (seen) return;
+  let o;
+  try { o = await getJson(`/api/projects/${seg(slug)}/overview`); } catch { return; }
+  if (stale() || !(o.replies > 0) || !o.since) return;
+  $('imported').textContent = t('imported.line', { n: o.replies.toLocaleString(locale), date: new Date(o.since).toLocaleDateString(locale) });
+  $('imported').hidden = false;
+  try { localStorage.setItem(key, '1'); } catch { /* ignore */ }
+}
+
+function wipeBox(slug) {
+  const root = $('wipe');
+  root.replaceChildren();
+  const name = $('project').selectedOptions[0].textContent;
+  createConfirm(root, {
+    message: t('danger.what'), confirmLabel: t('danger.confirm'), cancelLabel: t('library.cancel'), expect: name, inputLabel: t('danger.typeName'),
+    onConfirm: async () => {
+      try { await postJson(`/api/projects/${seg(slug)}/wipe`, { confirm: name }); } catch (e) {
+        throw new Error(t(e.code === 'confirm_mismatch' ? 'danger.mismatch' : e.code === 'busy' ? 'danger.busy' : 'err.generic'));
+      }
+      const next = new URLSearchParams(location.search);
+      next.set('p', slug); next.set('wiped', '1');
+      location.assign(`/?${next}`);
+      await new Promise(() => {}); // the page is leaving: keep the box locked
+    },
+  }).open({ focus: false });
 }
 
 async function draw(slug) {
@@ -91,6 +178,7 @@ async function main() {
   applyStrings(document, t);
   document.documentElement.lang = locale;
   $('anchor').value = today();
+  if (new URLSearchParams(location.search).get('wiped')) notice(t('danger.done'));
   const projects = await getJson('/api/projects');
   if (projects.length === 0) { $('empty').hidden = false; return; }
   const select = $('project');

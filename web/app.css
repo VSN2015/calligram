@@ -9,8 +9,13 @@ fieldset label { margin-right: 1rem; }
 button, select, input { font: inherit; }
 button { padding: 0.4rem 1rem; }
 :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
-#pictures { padding-left: 1.25rem; }
-#pictures li { margin: 0.25rem 0; }
+#pictures { list-style: none; padding: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 1rem; }
+.cards li { border: 1px solid GrayText; border-radius: 6px; padding: 0.5rem; overflow-wrap: anywhere; }
+.cards li p { margin: 0.25rem 0; }
+.cards canvas { display: block; max-width: 100%; }
+#imported, #danger { padding: 0.5rem 0.75rem; border: 1px solid GrayText; border-radius: 4px; }
+#danger { border-color: #b45309; margin-top: 2rem; }
 .picture-page .bar { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; padding: 0.5rem 1rem; }
 .picture-page .bar button { padding: 0.25rem 0.6rem; }
 .picture-page button[aria-pressed="true"] { font-weight: bold; outline: 2px solid currentColor; }
