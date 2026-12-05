@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError, getJson, postImage, MAX_UPLOAD_BYTES } from '../web/js/api.js';
+import { ApiError, getJson, getBlob, postImage, MAX_UPLOAD_BYTES } from '../web/js/api.js';
 import { MAX_UPLOAD_BYTES as SERVER_MAX } from '../lib/images.mjs';
 
 const stub = async (impl, fn) => {
@@ -28,5 +28,13 @@ test('a rejected fetch is ApiError status 0 code network; a 413 JSON body gives 
   });
   await stub(async () => json(413, { error: 'too_large' }), async () => {
     await assert.rejects(postImage('/a', new Blob([])), (e) => e.status === 413 && e.code === 'too_large');
+  });
+});
+
+test('getBlob returns the body as a Blob, and a failure gives the ApiError code from the JSON body', async () => {
+  const blob = await stub(async () => new Response('<html>', { status: 200 }), () => getBlob('/a'));
+  assert.equal(await blob.text(), '<html>');
+  await stub(async () => json(413, { error: 'too_big_to_export' }), async () => {
+    await assert.rejects(getBlob('/a'), (e) => e instanceof ApiError && e.status === 413 && e.code === 'too_big_to_export');
   });
 });

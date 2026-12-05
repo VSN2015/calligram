@@ -9,7 +9,7 @@
 </head>
 <body class="picture-page">
   <header class="bar">
-    <a id="back" href="/" data-i18n="picture.back"></a>
+    <a id="back" class="live-only" href="/" data-i18n="picture.back"></a>
     <span id="title"></span>
     <span id="styles" role="group" data-i18n-label="picture.styles">
       <button type="button" data-style="glow" aria-pressed="false" data-i18n="style.glow"></button>
@@ -23,6 +23,7 @@
       <button type="button" id="zoom-read" data-i18n="picture.reading"></button>
     </span>
     <button type="button" id="export-png" data-i18n="picture.exportPng" hidden></button>
+    <button type="button" id="export-html" class="live-only" data-i18n="export.html"></button>
     <span id="find">
       <input type="search" id="query" data-i18n-label="picture.search" disabled>
       <button type="button" id="find-prev" data-i18n="picture.prev" disabled></button>
@@ -30,13 +31,15 @@
       <span id="find-count" role="status"></span>
     </span>
   </header>
+  <p id="exported-line" role="status" hidden></p>
+  <div id="export-warning" class="live-only" hidden></div>
   <p id="warning" role="status" hidden></p>
   <p id="stopped" role="status" hidden></p>
   <p id="message" role="status" data-i18n="picture.loading"></p>
-  <p id="recover"><button type="button" id="retry" data-i18n="picture.retry" hidden></button></p>
-  <p id="alt-row" hidden><label for="alt" data-i18n="picture.alt"></label> <input type="file" id="alt" accept="image/png,image/jpeg,image/webp,image/gif"></p>
+  <p id="recover" class="live-only"><button type="button" id="retry" data-i18n="picture.retry" hidden></button></p>
+  <p id="alt-row" class="live-only" hidden><label for="alt" data-i18n="picture.alt"></label> <input type="file" id="alt" accept="image/png,image/jpeg,image/webp,image/gif"></p>
   <p id="action-error" role="alert" hidden></p>
-  <p id="back2" hidden><a href="/" data-i18n="picture.back"></a></p>
+  <p id="back2" class="live-only" hidden><a href="/" data-i18n="picture.back"></a></p>
   <div id="layout">
     <div id="stage" hidden>
       <p id="hint" class="hint" aria-live="polite"></p>
@@ -50,8 +53,8 @@
         <p id="meta" class="hint"></p>
         <div id="reply"></div>
         <button type="button" id="panel-close" data-i18n="picture.close"></button>
-        <button type="button" id="delete-reply" data-i18n="reply.delete"></button>
-        <div id="delete-box" hidden></div>
+        <button type="button" id="delete-reply" class="live-only" data-i18n="reply.delete"></button>
+        <div id="delete-box" class="live-only" hidden></div>
       </section>
     </aside>
   </div>

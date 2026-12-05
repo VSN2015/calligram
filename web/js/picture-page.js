@@ -1,5 +1,5 @@
 import { applyStrings, makeT, pickLocale } from './strings.js';
-import { getJson, postJson, postImage, MAX_UPLOAD_BYTES } from './api.js';
+import { getJson, getBlob, postJson, postImage, MAX_UPLOAD_BYTES } from './api.js';
 import { subjectView, polling, actionErrorKey, failureKey, minutes, pollMissAllowed } from './phrase.js';
 import { buildTextIndex, groupReplies } from './text.js';
 import { loadImage, makeScene } from './scene.js';
@@ -11,6 +11,7 @@ import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, goTo, ap
 import { warningText } from './warn.js';
 import { exportPng, exportName, downloadBlob } from './export.js';
 import { createConfirm } from './confirm.js';
+import { readEmbedded, liveSource, embeddedSource } from './source.js';
 import { replyView, keyAtPoint, hintText, deleteBodyFor, deleteErrorKey, DEFAULT_STYLE } from './reply.js';
 
 const locale = pickLocale(navigator.languages);
@@ -23,6 +24,8 @@ const CLICK_PX = 4, PING_MS = 10000, POLL_MS = 2000, STEP = 1.25, PAN = 60;
 const params = new URLSearchParams(location.search);
 const slug = params.get('p'), id = params.get('i');
 const base = `/api/projects/${seg(slug)}/pictures/${seg(id)}`;
+const embedded = readEmbedded(document); // present only inside an exported file: then nothing is fetched
+const source = embedded ? embeddedSource(embedded) : liveSource(base);
 
 const say = (msg) => { $('message').textContent = msg; $('message').hidden = !msg; };
 const stop = (state, msg, back = false) => {
@@ -94,15 +97,22 @@ async function main() {
   applyStrings(document, t);
   document.documentElement.lang = locale;
   $('stopped').textContent = t('picture.stopped');
-  if (!slug || !id) return stop('error:bad_link', t('err.generic'), true);
-  $('back').setAttribute('href', `/?p=${seg(slug)}`);
-  $('back2').firstElementChild.setAttribute('href', `/?p=${seg(slug)}`);
-  watchWorker();
-  wireRecovery();
-  const status = showStatus();
+  let status = Promise.resolve();
+  if (source.live) {
+    if (!slug || !id) return stop('error:bad_link', t('err.generic'), true);
+    $('back').setAttribute('href', `/?p=${seg(slug)}`);
+    $('back2').firstElementChild.setAttribute('href', `/?p=${seg(slug)}`);
+    watchWorker();
+    wireRecovery();
+    status = showStatus();
+  } else {
+    document.body.dataset.mode = 'export';
+    $('exported-line').textContent = t('export.line', { date: source.exportedAt.slice(0, 10), version: source.version });
+    $('exported-line').hidden = false;
+  }
 
   let record;
-  try { record = await getJson(base); } catch (e) { await status; return failure(e); }
+  try { record = await source.record(); } catch (e) { await status; return failure(e); }
   let view = subjectView(record);
   if (polling(view)) {
     $('title').textContent = rangeText(record.range) + phraseTail(record);
@@ -123,7 +133,7 @@ async function main() {
   }
 
   let data;
-  try { data = await getJson(`${base}/data`); } catch (e) {
+  try { data = await source.data(); } catch (e) {
     await status;
     if (e.code === 'too_big') return stop('too_big', t('picture.tooBig'), true); // e.chars is only a lower bound: never shown
     return failure(e);
@@ -133,7 +143,7 @@ async function main() {
   const index = buildTextIndex(data.blocks);
   if (data.blocks.length === 0 || index.n === 0) { await status; return stop('empty', t('picture.empty'), true); }
 
-  const img = await loadImage(`${base}/subject`);
+  const img = await loadImage(source.imageUrl);
   if (!img) { await status; return stop('no_image', t('picture.noImage'), true); }
 
   let scene;
@@ -228,6 +238,19 @@ async function main() {
     try { downloadBlob(await exportPng({ layout, sampler, style }), exportName(range, 'png')); } catch { oops(t('picture.pngFailed')); }
     exportBtn.disabled = false;
   });
+  if (source.live) {
+    const warnBox = createConfirm($('export-warning'), {
+      message: t('export.warning'), confirmLabel: t('export.confirm'), cancelLabel: t('library.cancel'),
+      onCancel: () => { $('export-html').disabled = false; $('export-html').focus(); },
+      onConfirm: async () => {
+        try { downloadBlob(await getBlob(`${base}/export.html`), exportName(range, 'html')); } catch (e) {
+          throw new Error(t(e.status === 413 ? 'export.tooBig' : e.status === 503 ? 'reply.err.busy' : 'err.generic'));
+        }
+        $('export-html').disabled = false;
+      },
+    });
+    $('export-html').addEventListener('click', () => { $('export-html').disabled = true; warnBox.open(); });
+  }
   const KEYS = {
     '+': actions.zoomIn, '=': actions.zoomIn, '-': actions.zoomOut, 0: actions.fit,
     Enter: () => clickAt(...mid()), ' ': () => clickAt(...mid()),
