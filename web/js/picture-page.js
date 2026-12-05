@@ -9,7 +9,7 @@ import { sharpnessLine, renderLadder } from './ladder.js';
 import { buildSearchIndex, findMatches, toCellRanges } from './search.js';
 import { stepIndex, isBlank, queryFromSearch, highlightsFor, countText, goTo, applyGo, DEBOUNCE_MS } from './find.js';
 import { warningText } from './warn.js';
-import { exportPng, exportName, downloadBlob } from './export.js';
+import { exportPng, exportName, downloadBlob, localDay } from './export.js';
 import { createConfirm } from './confirm.js';
 import { readEmbedded, liveSource, embeddedSource } from './source.js';
 import { STAMP_POLL_MS, isIdle, updateAction } from './live.js';
@@ -108,7 +108,7 @@ async function main() {
     status = showStatus();
   } else {
     document.body.dataset.mode = 'export';
-    $('exported-line').textContent = t('export.line', { date: source.exportedAt.slice(0, 10), version: source.version });
+    $('exported-line').textContent = t('export.line', { date: localDay(source.exportedAt), version: source.version });
     $('exported-line').hidden = false;
   }
 
@@ -239,14 +239,12 @@ async function main() {
   $('zoom-fit').addEventListener('click', actions.fit);
   $('zoom-read').addEventListener('click', actions.reading);
   const exportBtn = $('export-png');
-  exportBtn.hidden = false;
   exportBtn.addEventListener('click', async () => {
     exportBtn.disabled = true; oops('');
     try { downloadBlob(await exportPng({ layout, sampler, style }), exportName(range, 'png')); } catch { oops(t('picture.pngFailed')); }
     exportBtn.disabled = false;
   });
   if (source.live) {
-    $('export-html').hidden = false;
     const warnBox = createConfirm($('export-warning'), {
       message: t('export.warning'), confirmLabel: t('export.confirm'), cancelLabel: t('library.cancel'),
       onCancel: () => { $('export-html').disabled = false; $('export-html').focus(); },
@@ -313,6 +311,8 @@ async function main() {
   renderer.resize();
   new ResizeObserver(() => renderer.resize()).observe(canvas); // resize() ignores a zero-size canvas
   await status;
+  exportBtn.hidden = false; // revealed last, so a throw above never leaves export buttons beside an error
+  if (source.live) $('export-html').hidden = false;
   document.body.dataset.state = 'ready';
   say('');
   if (source.live && data.ongoing) watchStamp(stamp0, () => isIdle({ scale: renderer.info().scale, selected, query: input.value, inputFocused: /^(input|textarea|select)$/i.test(document.activeElement?.tagName ?? ''),

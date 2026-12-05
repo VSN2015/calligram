@@ -34,5 +34,11 @@ export function downloadBlob(blob, name) {
   document.body.append(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  setTimeout(() => URL.revokeObjectURL(url), 40000); // a slow download may still be reading the blob
+}
+
+// The reader's own calendar day (YYYY-MM-DD) of an ISO instant.
+export function localDay(iso) {
+  const d = new Date(iso), p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
