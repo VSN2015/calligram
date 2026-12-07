@@ -89,12 +89,12 @@ test('a failure never carries stdout, stderr or the prompt', async () => {
 test('findClaude: override, PATH, fixed places, nothing; a directory named claude is refused; win32 wants .exe', () => {
   const files = (...fs) => (p) => fs.includes(p);
   const env = { PATH: '/a:/b' }; const homedir = () => '/h';
-  assert.deepEqual(findClaude({ ...env, CALLIGRAM_CLAUDE: '/x/claude' }, { homedir, isFile: files('/x/claude', '/a/claude') }), { file: '/x/claude', prefix: [] });
-  assert.equal(findClaude({ ...env, CALLIGRAM_CLAUDE: 'rel/claude' }, { homedir, isFile: files('rel/claude') }), null);
-  assert.equal(findClaude(env, { homedir, isFile: files('/b/claude', '/usr/local/bin/claude') }).file, '/b/claude');
-  assert.equal(findClaude(env, { homedir, isFile: files('/usr/local/bin/claude', '/h/.local/bin/claude') }).file, '/h/.local/bin/claude');
-  assert.equal(findClaude(env, { homedir, isFile: files('/opt/homebrew/bin/claude') }).file, '/opt/homebrew/bin/claude');
-  assert.equal(findClaude(env, { homedir, isFile: () => false }), null);
+  assert.deepEqual(findClaude({ ...env, CALLIGRAM_CLAUDE: '/x/claude' }, { homedir, platform: 'linux', isFile: files('/x/claude', '/a/claude') }), { file: '/x/claude', prefix: [] });
+  assert.equal(findClaude({ ...env, CALLIGRAM_CLAUDE: 'rel/claude' }, { homedir, platform: 'linux', isFile: files('rel/claude') }), null);
+  assert.equal(findClaude(env, { homedir, platform: 'linux', isFile: files('/b/claude', '/usr/local/bin/claude') }).file, '/b/claude');
+  assert.equal(findClaude(env, { homedir, platform: 'linux', isFile: files('/usr/local/bin/claude', '/h/.local/bin/claude') }).file, '/h/.local/bin/claude');
+  assert.equal(findClaude(env, { homedir, platform: 'linux', isFile: files('/opt/homebrew/bin/claude') }).file, '/opt/homebrew/bin/claude');
+  assert.equal(findClaude(env, { homedir, platform: 'linux', isFile: () => false }), null);
   const w = { homedir: () => 'C:\\Users\\u', platform: 'win32' };
   assert.equal(findClaude({ PATH: 'C:\\bin' }, { ...w, isFile: files('C:\\bin\\claude') }), null);
   assert.equal(findClaude({ PATH: 'C:\\bin' }, { ...w, isFile: files('C:\\bin\\claude.exe') }).file, 'C:\\bin\\claude.exe');
