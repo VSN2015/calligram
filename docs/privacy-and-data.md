@@ -55,8 +55,8 @@ Before a reply is written, Calligram replaces strings that look like well-known 
 The list of patterns is finite. Masking does not catch every secret. Known limits:
 
 - It runs once, when a reply is first saved. If a later version adds patterns, text already saved is not masked again.
-- A value assigned to a name (`password=...`, `token: ...`) is masked only if it is 8 to 4,096 characters long, has at least one letter and at least one digit, and uses only these characters: `A-Z a-z 0-9 _ - + / = . ~ ! @ # % ^ * $`. A value with any other character, such as a space or one of `? | : < > \ ( [ {`, is not masked at all. Quoted values with spaces are not masked.
-- With `&`, only the part before the `&` is considered. If fewer than 8 characters come before it, nothing is masked.
+- A value assigned to a name (`password=...`, `token: ...`) ends at whitespace, a quote, or one of `, ; ) ] } &`. Only the part before that point is considered, and it is masked only if it is 8 to 4,096 characters long, has at least one letter and at least one digit, and uses only these characters: `A-Z a-z 0-9 _ - + / = . ~ ! @ # % ^ * $`. If fewer than 8 characters come before the end (for example before an `&`), nothing is masked.
+- A passphrase with spaces is masked at most in its first word: the words after it stay in clear text. A value that has any other character before its end (for example `? | \ : < >`) is not masked at all.
 - A short value, a long passphrase made only of letters, and a value with no digit are not masked (for example `password=correcthorsebatterystaple` and `password=Ab1234`).
 - A name that merely ends in `key` (for example `cache_key`) is not masked. A bare hash or UUID is not masked.
 

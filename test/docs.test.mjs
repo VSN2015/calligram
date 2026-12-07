@@ -112,10 +112,11 @@ test('both docs say the daily caps cover session summaries and that a drawing is
 
 test('the privacy doc states the masking limits that maskSecrets really has', () => {
   const unmasked = ['password=correcthorsebatterystaple', 'password=Ab1234', 'password=S3cret?word99',
-    'password=Tr0ub|dor&x9', 'password=ab1&cdefghij9', 'DB_PASSWORD="hunter2 hunter2"'];
+    'password=Tr0ub|dor&x9', 'password=ab1&cdefghij9', 'password=Abcdefgh1?x'];
   for (const s of unmasked) assert.deepEqual(maskSecrets(s), { text: s, count: 0 }, s);
   assert.equal(maskSecrets('password=Tr0ub4dor9&x').count, 1);
+  assert.equal(maskSecrets('password="Correct1 horse"').text, 'password="******** horse"');
   const doc = read('docs/privacy-and-data.md').toLowerCase();
   assert.deepEqual(missing(doc, ['8 to 4,096 characters', 'at least one letter and at least one digit',
-    'any other character', 'fewer than 8 characters come before it']), []);
+    'ends at whitespace, a quote, or one of', 'only the part before that point', 'first word', 'any other character before its end']), []);
 });
