@@ -42,10 +42,12 @@ test('the child env drops CLAUDECODE, ANTHROPIC_MODEL and CLAUDE_* except CLAUDE
   const log = tmpLog(t);
   const env = fakeEnv('ok', log, { ANTHROPIC_MODEL: 'opus', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_PLUGIN_ROOT: '/r', CLAUDE_PROJECT_DIR: '/p', CLAUDE_CODE_SSE_PORT: '1', CLAUDE_CONFIG_DIR: '/c', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_USE_VERTEX: '1', CLAUDE_CODE_OAUTH_TOKEN: 't', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1', CLAUDE_CODE_CLIENT_CERT: 'c', CLAUDE_CODE_CLIENT_KEY: 'k', CLAUDE_CODE_CLIENT_KEY_PASSPHRASE: 'p', CLAUDE_CODE_API_KEY_HELPER_TTL_MS: '1' });
   for (const n of REAL_HOOK_ENV) env[n] = 'x';
+  env.Path = env.PATH; delete env.PATH; // a copy of process.env on Windows spells it Path; the name must survive in whatever case it came
   await runClaude({ ...base('ok', log), env });
   const { envNames } = readLog(log);
   for (const n of ['ANTHROPIC_MODEL', 'CLAUDE_CODE_SSE_PORT', ...REAL_HOOK_ENV]) assert.ok(!envNames.includes(n), n);
-  for (const n of ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_CLIENT_CERT', 'CLAUDE_CODE_CLIENT_KEY', 'CLAUDE_CODE_CLIENT_KEY_PASSPHRASE', 'CLAUDE_CODE_API_KEY_HELPER_TTL_MS', 'ANTHROPIC_API_KEY', 'PATH', 'CALLIGRAM_HEADLESS', 'CALLIGRAM_NO_WORKER']) assert.ok(envNames.includes(n), n);
+  for (const n of ['CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_OAUTH_TOKEN', 'CLAUDE_CODE_SKIP_BEDROCK_AUTH', 'CLAUDE_CODE_CLIENT_CERT', 'CLAUDE_CODE_CLIENT_KEY', 'CLAUDE_CODE_CLIENT_KEY_PASSPHRASE', 'CLAUDE_CODE_API_KEY_HELPER_TTL_MS', 'ANTHROPIC_API_KEY', 'CALLIGRAM_HEADLESS', 'CALLIGRAM_NO_WORKER']) assert.ok(envNames.includes(n), n);
+  assert.ok(envNames.includes('Path'));
   assert.ok(SCRUBBED_ENV.exact.includes('CLAUDECODE'));
   assert.equal(headlessEnv({ A: '1' }).CALLIGRAM_HEADLESS, '1');
 });
