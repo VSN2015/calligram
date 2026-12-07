@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { releaseProblems } from '../scripts/check-release.mjs';
@@ -54,4 +55,15 @@ test('a LICENSE file alone, or a plugin.json license alone, satisfies the licens
     (root) => assert.deepEqual(releaseProblems(root), []));
   withTree({ ...base, '.claude-plugin/plugin.json': { ...noLic, license: 'MIT' } },
     (root) => assert.deepEqual(releaseProblems(root), []));
+});
+
+test('the CLI still reports problems and exits 1 when run through a symlinked path', { skip: process.platform === 'win32' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rel-link-'));
+  try {
+    const link = join(dir, 'check.mjs');
+    symlinkSync(realpathSync(new URL('../scripts/check-release.mjs', import.meta.url)), link);
+    const r = spawnSync(process.execPath, [link], { encoding: 'utf8' });
+    assert.equal(r.status, 1);
+    assert.notEqual(r.stdout, '');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
