@@ -4,16 +4,17 @@ What Calligram stores, where, who can see it, when any of it leaves your compute
 
 ## What is stored
 
-The main store is the text blocks Claude wrote in the main conversation of a project. Each is saved word for word, with its time (UTC) and its session id. Calligram does not store thinking, tool calls, sub-agent text, or what you typed.
+The main store is the text blocks Claude wrote in the main conversation of a project. Each is saved word for word, with its time (UTC) and its session id. Calligram does not store thinking, tool calls, sub-agent text, or the prompts you type into Claude Code.
 
 Also stored, per project:
 
-- Picture records.
+- Picture records. A record holds the subject sentence you typed to draw a subject.
 - Subject images: the filtered SVG Claude drew from your sentence, or the image you uploaded.
 - Session summaries. This is a cache that can be rebuilt. A summary is deleted when its session is no longer one of the sessions loaded at session start.
-- A log of counts and error codes only. It holds no text and no paths.
+- A reminder cache (`state/reminder.json`). It can hold one open item quoted from a session summary, which is text derived from your replies.
+- A log of counts, error codes and project short names (a short name includes the repository folder name) and ports. It holds no reply text.
 
-Also stored once for the whole install: the secret key of the page (`token`) and `worker.json` (port, process id, version).
+Also stored once for the whole install: the secret key of the page (`token`), `worker.json` (port, process id, version), `worker.lock`, `memory-calls.json` (today's AI call counts), the `folders/` links (each holds the full path of a folder) and the `known/` marks (one empty mark per project ever seen; its name includes the repository folder name).
 
 ## Where it lives
 
@@ -23,15 +24,19 @@ Everything is under `~/.calligram/`, outside every repository:
 ~/.calligram/
   token                     secret key of the page
   worker.json               port, process id, version
+  worker.lock               lock so only one background process runs
+  memory-calls.json         today's AI call counts, all projects
+  known/<slug>              one empty mark per project ever seen
   logs/                     counts and error codes
   run/                      empty working folder for background Claude runs
-  folders/                  which session-record folder belongs to which project
+  folders/                  which session-record folder belongs to which project (holds full folder paths)
   projects/<slug>/
     project.json            project path, name, last wipe time, settings
     replies/YYYY-MM-DD.jsonl  the saved text, one file per day
     removed.json            replies you deleted, so they are not imported again
     health.json             whether text can still be read; status and counts only
-    state/                  collector state: read positions, notice and reminder marks, locks
+    state/                  collector state: cursors.json (read positions), notice.json, health-warned.json, sweep.lock,
+                            ended/ and start/ marks, memory-calls.json (counts), opened.json, reminder.json, reminded.json
     pictures/<id>.json      picture records
     subjects/<id>.<ext>     subject images
     summaries/<session>.json  summary cache
@@ -41,7 +46,7 @@ Everything is under `~/.calligram/`, outside every repository:
 
 On macOS and Linux the folder is readable by you only (mode 0700). Calligram sets it back to 0700 if it finds it wider, and refuses to run if the folder belongs to another user. On Windows Calligram relies on the default permissions of your user profile folder. It does not set any ACL.
 
-The page listens on `127.0.0.1` only, on port 47615 or the next free port. Every request needs the secret key. Requests with an unexpected `Host` header or origin are refused.
+The page listens on `127.0.0.1` only, on port 47615 or the next free port. Every request needs the secret key, except `/api/ping`, which only answers with a proof that the key is known. Requests with an unexpected `Host` header or origin are refused.
 
 ## Secret masking
 
@@ -58,11 +63,11 @@ Do not paste secrets into the conversation. If you did, delete that reply from t
 
 ## Deleting
 
-1. Whole project, from the project page: use the delete-everything section and type the project name. This deletes the saved text, pictures, subject images and summaries. Calligram keeps only the time of the wipe, and it never imports text written before that time again. If the plugin is still on, new text is saved again. It also keeps the settings (memory switch, left-out sessions, today's AI call counters), which hold no text.
+1. Whole project, from the project page: use the delete-everything section and type the project name. This deletes the saved text, pictures, subject images and summaries. A wipe keeps the time of the wipe, the project's name and folder path (`project.json` and `folders/`), the read positions, and the settings (memory switch, left-out sessions, notice mark, AI call counters). None of these hold saved text. The `known/` mark is also kept. Text written before the wipe is never imported again. If the plugin is still on, new text is saved again. To remove every trace, delete these by hand with the plugin off.
 2. One reply, from the picture page. This does not take back an HTML or PNG file you already exported.
 3. One picture, from the library. The saved text is not touched.
-4. By hand: deleting `~/.calligram/projects/<slug>` counts as a wipe while the plugin is on. Turn the plugin off first.
-5. Deleting the whole ~/.calligram folder is not recognised as a wipe. Calligram treats it as a new install, and the first collection imports up to 30 days again from Claude Code's own records.
+4. By hand: deleting `~/.calligram/projects/<slug>` counts as a wipe (the `known/` mark remembers the project), whether or not the plugin is on. Turn the plugin off first, so a running collection does not write while you delete.
+5. Deleting the whole ~/.calligram folder is not recognised as a wipe. Calligram treats it as a new install, and the first collection imports again everything Claude Code still keeps (30 days by default).
 
 ## When text leaves your machine
 
@@ -82,9 +87,9 @@ An exported HTML file contains all the text of the picture. Anyone who has the f
 The AI calls run through Claude Code on your own account, on a subscription or an API key. Details:
 
 - Model: `haiku`, the smallest. Calligram does not switch to a bigger one. If the answer comes from another model, it is thrown away.
-- Limits: at most 10 calls per project and 30 calls in total per day.
+- Limits: session summaries are capped at 10 per project and 30 in total per day. A drawing runs only when you ask for one and is not counted.
 - A session shorter than 1,500 characters is not summarised.
-- When the plugin is first turned on, only the few most recent sessions are summarised.
+- At most 4 recent sessions are ever summarised, always, not only at first turn-on.
 - Before the first summary, Claude Code shows a one-time notice.
 - Three settings: AI summaries (default), closing replies only (no AI calls), off (nothing loaded and no AI calls).
 - The background run is not saved as a session. It loads no tools and no MCP servers, and Calligram's own hooks do nothing in it.
@@ -99,4 +104,4 @@ The data in `~/.calligram` does not depend on the plugin's own data folder. Upda
 
 The background process stops by itself when the plugin code disappears from disk, and a new version replaces an old one. A drawing running at that moment is lost. On Windows the old process is ended outright, without clean-up, which is harmless.
 
-One more thing outside Calligram's control: Claude Code keeps session records for 30 days only. Text not yet collected, for example an interrupted turn, or a project not opened for more than 30 days, can be lost.
+One more thing outside Calligram's control: Claude Code keeps session records for 30 days by default. Text not yet collected, for example an interrupted turn, or a project not opened for more than 30 days, can be lost.

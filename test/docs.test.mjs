@@ -6,6 +6,9 @@ import { MAX_UPLOAD_BYTES } from '../lib/images.mjs';
 import { SMALLEST_MODEL } from '../lib/claude-run.mjs';
 import { MAX_CALLS_PER_DAY, MAX_CALLS_PER_PROJECT_PER_DAY } from '../lib/budget.mjs';
 import { MIN_SESSION_CHARS } from '../lib/summary-plan.mjs';
+import { MEMORY_SESSIONS } from '../lib/sessions.mjs';
+import * as P from '../lib/paths.mjs';
+import path from 'node:path';
 
 const url = (p) => new URL(`../${p}`, import.meta.url);
 const read = (p) => readFileSync(url(p), 'utf8');
@@ -83,4 +86,25 @@ test('privacy doc states constants: DEFAULT_PORT, both daily caps, SMALLEST_MODE
   const md = read('docs/privacy-and-data.md');
   assert.deepEqual(missing(md, [String(DEFAULT_PORT), String(MAX_CALLS_PER_DAY), String(MAX_CALLS_PER_PROJECT_PER_DAY),
     SMALLEST_MODEL, MIN_SESSION_CHARS.toLocaleString('en-US')]), []);
+});
+
+test('privacy doc has no REPLACE-ME marker', () => {
+  assert.ok(!read('docs/privacy-and-data.md').includes('REPLACE-ME'));
+});
+
+test('"Where it lives" names every file and folder the code builds under the data root', () => {
+  const pp = P.projectPaths('/h', 'slug');
+  const names = new Set(['projects', 'known']);
+  for (const [k, v] of Object.entries(pp)) if (k !== 'dir' && k !== 'known') names.add(path.basename(v));
+  for (const f of [P.tokenPath, P.workerJsonPath, P.workerLockPath, P.logsDir, P.globalCallsPath, P.foldersDir]) names.add(path.basename(f('/h')));
+  assert.deepEqual(missing(section(read('docs/privacy-and-data.md'), 'Where it lives'), [...names]), []);
+});
+
+test('both docs say the daily caps cover session summaries and that a drawing is not counted; summaries are limited to MEMORY_SESSIONS', () => {
+  for (const f of ['README.md', 'docs/privacy-and-data.md']) {
+    const para = read(f).split(/\n\s*\n|\n(?=- )/).find((p) => p.includes(String(MAX_CALLS_PER_DAY)) && p.includes(String(MAX_CALLS_PER_PROJECT_PER_DAY)));
+    assert.ok(para && /summar/i.test(para) && /not counted/i.test(para), f);
+    assert.ok(!/drawings? (are|is) counted/i.test(para), f);
+  }
+  assert.ok(read('docs/privacy-and-data.md').includes(`At most ${MEMORY_SESSIONS} recent sessions`));
 });

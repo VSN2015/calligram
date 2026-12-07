@@ -28,8 +28,8 @@ claude plugin enable calligram@calligram --scope local
 
 Enabling at user scope turns it on in every project.
 
-- The first time it is on in a project, Calligram imports what is left of that project's session records, at most 30 days.
-- If you turn it off, it saves nothing. If you turn it on again, what was said while it was off is not collected.
+- The first time it is on in a project, Calligram imports every session record Claude Code still keeps for it (30 days by default; Claude Code's `cleanupPeriodDays` setting changes that).
+- If you turn it off, it saves nothing. If you turn it on again, what was said while it was off is not collected, with one exception in Known limitations.
 - A project is a git repository. Worktrees and subfolders count as the main repository. Your home folder does not count as a repository. A folder outside any repository is its own project.
 
 ## Use
@@ -49,7 +49,7 @@ Enabling at user scope turns it on in every project.
 
 Everything is stored on your computer, under `~/.calligram` (change it with `CALLIGRAM_HOME`, which must be an absolute path). Saved text leaves your machine in four cases only, all through your own Claude Code. You can delete a project's text from its page. Details: [Data and privacy](docs/privacy-and-data.md).
 
-AI calls (one sentence drawn, or one session summarised) use your own Claude Code account and its smallest model, `haiku`. Calligram makes at most 10 of them per project and 30 in total per day.
+AI calls (one sentence drawn, or one session summarised) use your own Claude Code account and its smallest model, `haiku`. Session summaries are capped at 10 per project and 30 in total per day. A drawing runs only when you ask for one and is not counted.
 
 ## Troubleshooting
 
@@ -66,7 +66,7 @@ AI calls (one sentence drawn, or one session summarised) use your own Claude Cod
 - If you rename or move a repository folder, it becomes a new project.
 - A worktree of a submodule, or of a repository made with `--separate-git-dir`, becomes a second project.
 - Two folders with the same session-record folder name (for example `my-app` and `my_app`): only the one linked first is collected.
-- If the plugin is turned on in the middle of a session, the last reply of that session is not saved. If you continue a session that was collected while the plugin was off, what was said while it was off is still collected. To be sure, turn it on first and then start a new session.
+- If the plugin is turned on in the middle of a session, the last reply of that session is not saved. If it is turned back on in the middle of a session it had already collected from, what was said while it was off is collected too. Starting or resuming a session skips what was said while it was off.
 - A worktree or subfolder opened for the first time after the first enable does not import old history.
 - There is no command to draw from inside Claude Code.
 - No phone browser.
