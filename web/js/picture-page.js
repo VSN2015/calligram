@@ -281,13 +281,14 @@ async function main() {
     if (!folded) $('find-count').textContent = t('find.searching'); // only the slow first fold; later searches would just chatter in the live region
     const run = () => {
       if (mine !== seq) return done();
-      const r = findMatches(si, q);
-      folded = true;
-      cells = toCellRanges(layout, r.ranges);
-      cur = -1;
-      paint();
-      show(countText(r.ranges.length, r.truncated, t), r.ranges.length);
-      done();
+      try { // a throw must still settle the promise, or the page never reaches ready
+        const r = findMatches(si, q);
+        folded = true;
+        cells = toCellRanges(layout, r.ranges);
+        cur = -1;
+        paint();
+        show(countText(r.ranges.length, r.truncated, t), r.ranges.length);
+      } catch { show(t('err.generic'), 0); } finally { done(); }
     };
     if (folded) run(); else requestAnimationFrame(() => setTimeout(run, 0)); // yield past a frame so "Searching…" paints before the fold
   });
