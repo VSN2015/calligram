@@ -263,7 +263,7 @@ test('on session-start the JSON has the reminder only in systemMessage and addit
   const sb = makeSandbox(); t.after(sb.cleanup); const { put } = remProject(sb, { kind: 'day', anchor: '2026-12-03' });
   const o = JSON.parse(startAt(sb, 'startup').stdout);
   assert.deepEqual(Object.keys(o).sort(), ['hookSpecificOutput', 'systemMessage']);
-  assert.match(o.systemMessage, /^Calligram: your picture for 2026-12-03 is at sharpness 2 .*CANARY-OPEN$/);
+  assert.match(o.systemMessage, /^Calligram: your picture for 2026-12-03 is at sharpness 2 .*CANARY-OPEN"$/);
   assert.match(o.hookSpecificOutput.additionalContext, /CANARY-MEMORY/);
   for (const w of ['sharpness', 'CANARY-OPEN', 'Calligram:', '23,000']) assert.ok(!o.hookSpecificOutput.additionalContext.includes(w), w);
   assert.equal(stopAt(sb).stdout, '');
