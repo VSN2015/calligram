@@ -304,7 +304,8 @@ async function main() {
   input.disabled = false;
   show('', 0);
   const q0 = queryFromSearch(location.search);
-  if (q0) { input.value = q0; document.body.dataset.query = q0; search(q0); }
+  let firstSearch = null;
+  if (q0) { input.value = q0; document.body.dataset.query = q0; firstSearch = search(q0); }
 
   $('stage').hidden = false;
   select(null);
@@ -312,6 +313,7 @@ async function main() {
   renderer.resize();
   new ResizeObserver(() => renderer.resize()).observe(canvas); // resize() ignores a zero-size canvas
   await status;
+  await firstSearch; // ready means the ?q= result is on the page, not still "Searching…"
   exportBtn.hidden = false; // revealed last, so a throw above never leaves export buttons beside an error
   if (source.live) $('export-html').hidden = false;
   document.body.dataset.state = 'ready';

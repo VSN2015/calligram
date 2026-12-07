@@ -166,6 +166,17 @@ test('a regex-looking query is searched literally and does not break the page', 
   assert.ok(out.includes(`>${STRINGS.en['find.none']}<`)); // the search ran and finished; it did not throw
 });
 
+test('ready is never claimed while the ?q= search still shows "Searching…"', { skip }, async (t) => {
+  const { sb, create, url } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, SEARCH_TEXT);
+  const id = await create();
+  // Tiny virtual-time budgets dump the DOM at different points of the load; a page that is ready must already show its result.
+  for (const budgetMs of [25, 35, 45]) {
+    const out = await runPage(withQ(await url(id), '(('), { budgetMs });
+    if (/data-state="ready"/.test(out)) assert.ok(out.includes(`>${STRINGS.en['find.none']}<`), `budget ${budgetMs}: ready but the search had not finished`);
+  }
+});
+
 // Whole text of a day with an exact grapheme count (replies are joined by one space).
 const sized = (...lens) => lens.map((n, i) => ({ text: 'x'.repeat(n), session: `s${i}` }));
 const N9000 = sized(4000, 2500, 2498); // 9000 graphemes with the two joining spaces; session median 2500
