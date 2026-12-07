@@ -11,8 +11,9 @@ import { MAX_CHARS } from '../lib/corpus.mjs';
 import { makeSandbox } from './helpers/sandbox.mjs';
 import { startTestServer } from './helpers/server.mjs';
 import { writeProject, writeReplies, PNG_1PX } from './helpers/fakeproject.mjs';
+import { fileURLToPath } from 'node:url';
 
-const WEB = new URL('../web', import.meta.url).pathname;
+const WEB = fileURLToPath(new URL('../web', import.meta.url));
 const picture = { id: 'p-1', range: { kind: 'day', anchor: '2026-12-03' }, style: 'glow', subject: { kind: 'image', file: 'subjects/SECRETFILE.png' }, created: '2026-12-03T00:00:00Z' };
 const mkData = (texts) => ({ v: 1, project: { slug: 'SECRETSLUG', name: 'Alpha' }, picture, ongoing: true, sessionMedian: 4, chars: 10, blocks: texts.map((text, i) => ({ text, msg: `m${i}` })) });
 const build = (texts = ['hello']) => buildExportHtml({ webDir: WEB, version: '1.2.3', exportedAt: new Date('2026-12-06T10:00:00Z'), data: mkData(texts), subject: { ext: 'png', bytes: PNG_1PX } });

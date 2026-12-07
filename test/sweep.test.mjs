@@ -406,7 +406,7 @@ test('a mark written before the transcript exists does not cost turn 1 of the ne
   const r = await run(sb, { transcriptPath: f, now: () => new Date(ts(12)) });
   assert.deepEqual(pick(r.stats, ['written', 'beforeEnable']), { written: 1, beforeEnable: 0 });
 });
-test('a read error keeps the since of the triggering file', async (t) => {
+test('a read error keeps the since of the triggering file', { skip: (process.platform === 'win32' && 'chmod 000 does not block reads on Windows') || (process.getuid?.() === 0 && 'root ignores chmod 000') }, async (t) => {
   const sb = T(t);
   const f = writeTranscript(sb, FOLDER, 's1', [rec(1, 'one')]);
   await run(sb, { transcriptPath: f });

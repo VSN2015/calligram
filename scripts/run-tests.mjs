@@ -3,8 +3,9 @@
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const files = readdirSync(join(root, 'test'), { recursive: true }).filter((f) => f.endsWith('.test.mjs')).map((f) => join('test', f));
 const browser = files.filter((f) => basename(f).startsWith('browser-'));
 const rest = files.filter((f) => !browser.includes(f));

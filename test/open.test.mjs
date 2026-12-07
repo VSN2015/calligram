@@ -96,7 +96,7 @@ test('bin/open.mjs with an unusable home prints one plain line: no token, URL, a
   const blocker = join(sb.root, 'blocker'); writeFileSync(blocker, 'file');
   mkdirSync(join(sb.root, 'h2', 'token'), { recursive: true }); // token path is a directory: ensureToken throws
   for (const home of [join(blocker, 'sub'), join(sb.root, 'h2')]) {
-    const r = spawnSync(process.execPath, [fileURLToPath(new URL('../bin/open.mjs', import.meta.url))], { cwd: sb.cwd, encoding: 'utf8', env: { ...process.env, CALLIGRAM_HOME: home, HOME: sb.userHome } });
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL('../bin/open.mjs', import.meta.url))], { cwd: sb.cwd, encoding: 'utf8', env: { ...process.env, CALLIGRAM_HOME: home, HOME: sb.userHome, USERPROFILE: sb.userHome } });
     const out = r.stdout + r.stderr;
     assert.equal(r.status, 1);
     assert.doesNotMatch(out, /[0-9a-f]{32}|https?:|127\.0\.0\.1|\n\s+at |Error|\/Users|\/tmp|\/var|\/private|file:/);

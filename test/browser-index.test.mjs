@@ -9,6 +9,7 @@ import { findBrowser, NO_BROWSER, runPage, staticServer, extractResult } from '.
 import { STYLES, createDrawing } from '../lib/pictures.mjs';
 import { createAi } from '../lib/ai.mjs';
 import { STRINGS } from '../web/js/strings.js';
+import { fileURLToPath } from 'node:url';
 
 const browser = findBrowser();
 const skip = !browser && NO_BROWSER;
@@ -239,7 +240,7 @@ test('switching project hides the previous project\'s imported line and empty-st
 });
 
 // The memory section on a fixture page whose fetch is stubbed (a dumped DOM cannot click): see test/browser/memory.js.
-const REPO = new URL('..', import.meta.url).pathname;
+const REPO = fileURLToPath(new URL('..', import.meta.url));
 async function memoryPage(t, scenario) {
   const srv = await staticServer(REPO);
   t.after(srv.close);

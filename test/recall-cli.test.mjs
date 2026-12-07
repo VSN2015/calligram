@@ -8,6 +8,7 @@ import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
 import { mkRepo, mkWorktree, slugOf } from './helpers/gitfix.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { parseRecallArgs, runRecall } from '../lib/recall.mjs';
+import { fileURLToPath } from 'node:url';
 
 const MARK = /<[\s\u200b-\u200f\u2060\ufeff]*\/?[\s\u200b-\u200f\u2060\ufeff]*calligram-notes/gi;
 const NO_ARCHIVE = 'Calligram has no saved replies for this project: the plugin was never enabled here, or this folder is not inside the project.';
@@ -110,7 +111,7 @@ test('reading a 200,000-character block prints one cut block of at most 20,000 c
 
 test('bin/recall.mjs end to end: stdout is the wrapped result, exit 0; bad usage exits 2 with the usage text', (t) => {
   const { sb, repo } = setup(t);
-  const bin = new URL('../bin/recall.mjs', import.meta.url).pathname;
+  const bin = fileURLToPath(new URL('../bin/recall.mjs', import.meta.url));
   const env = { ...process.env, CALLIGRAM_HOME: sb.home, HOME: sb.userHome, USERPROFILE: sb.userHome };
   const ok = spawnSync(process.execPath, [bin, 'search', 'sua', 'loi'], { cwd: repo, env, encoding: 'utf8' });
   assert.equal(ok.status, 0); assert.match(ok.stdout, /^<calligram-notes kind="search">[\s\S]*<\/calligram-notes>\n$/);
