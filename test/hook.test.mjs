@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { makeSandbox, FOLDER, ts, asst, writeTranscript, readLogs } from './helpers/sandbox.mjs';
@@ -8,7 +8,8 @@ import { mkRepo, mkWorktree, slugOf } from './helpers/gitfix.mjs';
 import { handleHook, readStdin, HOOK_EVENTS } from '../lib/hook.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { noticeMessage, markNoticeShown } from '../lib/notice.mjs';
-import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
+import { writeProject, writeReplies, PNG_1PX } from './helpers/fakeproject.mjs';
+import { createPicture } from '../lib/pictures.mjs';
 import { ensureDir, writeJsonAtomic } from '../lib/fsutil.mjs';
 import { HEALTH_WARNING } from '../lib/health.mjs';
 
@@ -248,4 +249,34 @@ test('memory off gives only the systemMessage; an empty archive gives nothing on
 test('the session being started is not loaded into its own context', (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup); const p = memProject(sb); markNoticeShown(p, NOW());
   assert.equal(handleHook({ event: 'session-start', stdinText: JSON.stringify({ transcript_path: tpath(sb, FOLDER, 'old-session'), cwd: sb.cwd, source: 'startup' }), env: sb.env, homedir: sb.homedir, now: NOW, tz: 'UTC', spawnSweep: () => {} }).stdout, '');
+});
+
+const remProject = (sb, range, rem = {}) => {
+  const p = memProject(sb); markNoticeShown(p, NOW());
+  const id = createPicture(p, { range, style: 'fill', image: { ext: 'png', bytes: PNG_1PX }, now: new Date(2026, 11, 3, 10) }).id;
+  const put = (o = {}) => writeJsonAtomic(p.reminder, { v: 1, picture: id, name: 'your picture for 2026-12-03', level: 2, n: 9000, missing: 23000, sessions: 5, open: 'CANARY-OPEN', at: NOW().toISOString(), ...rem, ...o });
+  put();
+  return { p, put };
+};
+const stopAt = (sb) => handleHook({ event: 'stop', stdinText: withSource(sb, undefined), env: sb.env, homedir: sb.homedir, now: NOW, tz: 'UTC', spawnSweep: () => {} });
+test('on session-start the JSON has the reminder only in systemMessage and additionalContext holds none of its words; on stop only a level-up line, in systemMessage', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const { put } = remProject(sb, { kind: 'day', anchor: '2026-12-03' });
+  const o = JSON.parse(startAt(sb, 'startup').stdout);
+  assert.deepEqual(Object.keys(o).sort(), ['hookSpecificOutput', 'systemMessage']);
+  assert.match(o.systemMessage, /^Calligram: your picture for 2026-12-03 is at sharpness 2 .*CANARY-OPEN$/);
+  assert.match(o.hookSpecificOutput.additionalContext, /CANARY-MEMORY/);
+  for (const w of ['sharpness', 'CANARY-OPEN', 'Calligram:', '23,000']) assert.ok(!o.hookSpecificOutput.additionalContext.includes(w), w);
+  assert.equal(stopAt(sb).stdout, '');
+  put({ level: 3, missing: 50 });
+  assert.deepEqual(JSON.parse(stopAt(sb).stdout), { systemMessage: 'Calligram: your picture for 2026-12-03 just reached sharpness 3. 50 more characters to sharpness 4.' });
+  assert.equal(startAt(sb, 'startup').stdout.includes('"systemMessage"'), false); // already reminded today
+});
+test('the first-use notice and the health warning still take the systemMessage slot before a reminder', (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup); const { p } = remProject(sb, { kind: 'day', anchor: '2026-12-03' });
+  writeJsonAtomic(p.health, { v: 1, status: 'degraded', reason: 'no_text', since: null, checkedAt: '2026-12-03T07:00:00.000Z', lastGoodAt: null, evidence: {} });
+  assert.equal(JSON.parse(startAt(sb, 'startup').stdout).systemMessage, HEALTH_WARNING);
+  const sb2 = makeSandbox(); t.after(sb2.cleanup); const r2 = remProject(sb2, { kind: 'day', anchor: '2026-12-03' });
+  rmSync(r2.p.notice, { force: true });
+  const o = JSON.parse(startAt(sb2, 'startup').stdout);
+  assert.equal(o.systemMessage, noticeMessage(r2.p));
 });

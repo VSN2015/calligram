@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { readdirSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeSandbox, FOLDER, ts, asst, writeTranscript, readArchive, readLogs, waitFor } from './helpers/sandbox.mjs';
 import { slugOf } from './helpers/gitfix.mjs';
-import { writeProject, writeReplies } from './helpers/fakeproject.mjs';
+import { writeProject, writeReplies, PNG_1PX } from './helpers/fakeproject.mjs';
+import { createPicture } from '../lib/pictures.mjs';
+import { writeJsonAtomic } from '../lib/fsutil.mjs';
 import { projectPaths } from '../lib/paths.mjs';
-import { noticeMessage } from '../lib/notice.mjs';
+import { noticeMessage, markNoticeShown } from '../lib/notice.mjs';
 
 const HOOK = fileURLToPath(new URL('../bin/hook.mjs', import.meta.url));
 const run = (sb, event, stdin, extraEnv = {}) => new Promise((resolve) => {
@@ -88,4 +90,19 @@ test('the real bin/hook.mjs session-end returns in under 2 seconds and writes th
   assert.ok(r.ms < 2000, `took ${r.ms} ms`);
   assert.equal(existsSync(path.join(projectPaths(sb.home, slugOf(sb.cwd)).state, 'ended', 's1.json')), true);
   await waitFor(() => sweepsDone(sb) === 1);
+});
+test('the real bin/hook.mjs with a precomputed reminder returns in under 1.5 seconds and lib/reminder.mjs imports neither corpus.mjs nor text.js', async (t) => {
+  const sb = makeSandbox(); t.after(sb.cleanup);
+  const slug = slugOf(sb.cwd);
+  const p = writeProject(sb.home, slug, { memory: 'off' });
+  mkdirSync(p.state, { recursive: true });
+  const id = createPicture(p, { range: { kind: 'all' }, style: 'fill', image: { ext: 'png', bytes: PNG_1PX }, now: new Date() }).id;
+  writeJsonAtomic(p.reminder, { v: 1, picture: id, name: 'your picture of the whole project', level: 2, n: 9000, missing: 23000, sessions: null, open: null, at: new Date().toISOString() });
+  markNoticeShown(p, new Date());
+  const r = await run(sb, 'session-start', JSON.stringify({ ...JSON.parse(payload(sb)), source: 'startup' }));
+  assert.equal(r.code, 0);
+  assert.ok(r.ms < 1500, `took ${r.ms} ms`);
+  assert.deepEqual(JSON.parse(r.out), { systemMessage: 'Calligram: your picture of the whole project is at sharpness 2 (23,000 more characters to sharpness 3).' });
+  const src = readFileSync(fileURLToPath(new URL('../lib/reminder.mjs', import.meta.url)), 'utf8');
+  assert.doesNotMatch(src, /corpus|text\.js/);
 });
