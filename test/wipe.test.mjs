@@ -24,10 +24,11 @@ function store(t, fields = { memory: 'closing', memoryExcluded: ['s9'] }) {
   mkdirSync(p.ended, { recursive: true }); writeFileSync(join(p.ended, 's1'), '1');
   writeFileSync(p.removed, JSON.stringify({ v: 1, items: [{ uuid: 'u1' }] }));
   writeFileSync(p.health, '{}');
+  for (const f of [p.reminder, p.opened, p.reminded]) writeFileSync(f, '{}');
   writeFileSync(p.memoryCalls, '{"n":1}');
   return { sb, p };
 }
-const gone = (p) => [p.replies, p.pictures, p.subjects, p.summaries, p.ended, p.removed, p.health].every((x) => !existsSync(x));
+const gone = (p) => [p.replies, p.pictures, p.subjects, p.summaries, p.ended, p.removed, p.health, p.reminder, p.opened, p.reminded].every((x) => !existsSync(x));
 
 test('wipe removes replies, pictures, subjects, summaries, ended marks, removed.json and health.json, and keeps project.json fields, state/ and the call counters', async (t) => {
   const { p } = store(t);
