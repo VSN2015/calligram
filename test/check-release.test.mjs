@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,12 +58,16 @@ test('a LICENSE file alone, or a plugin.json license alone, satisfies the licens
 });
 
 test('the CLI still reports problems and exits 1 when run through a symlinked path', { skip: process.platform === 'win32' }, () => {
-  const dir = mkdtempSync(join(tmpdir(), 'rel-link-'));
-  try {
-    const link = join(dir, 'check.mjs');
-    symlinkSync(realpathSync(new URL('../scripts/check-release.mjs', import.meta.url)), link);
+  // A private tree with known problems: the copy's `..` is its root, so the real repo is not involved.
+  withTree({ 'scripts/check-release.mjs': readFileSync(new URL('../scripts/check-release.mjs', import.meta.url), 'utf8') }, (root) => {
+    const link = join(root, 'link.mjs');
+    symlinkSync(join(root, 'scripts/check-release.mjs'), link);
     const r = spawnSync(process.execPath, [link], { encoding: 'utf8' });
     assert.equal(r.status, 1);
-    assert.notEqual(r.stdout, '');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+    assert.deepEqual(r.stdout.trim().split('\n').sort(), [
+      'plugin.json has no repository field.',
+      'There is no LICENSE file and no license field in plugin.json.',
+      'There is no README.md.',
+    ].sort());
+  });
 });

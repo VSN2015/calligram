@@ -1,6 +1,6 @@
 # Calligram
 
-Calligram turns what Claude has written in a project into one picture made of those same words. From far away you see the picture. Zoom in and you can read the text. Click a letter, or search the picture, to get the original reply back word for word. It is also a lasting, verbatim archive: Claude Code deletes its own session records after 30 days, and Calligram keeps what Claude said. One rule shapes every picture: the text forms the image. With no text there is only a flat background.
+Calligram turns what Claude has written in a project into one picture made of those same words. From far away you see the picture. Zoom in and you can read the text. Click a letter, or search the picture, to get the original reply back word for word. It is also a lasting, verbatim archive: Claude Code by default deletes its own session records after 30 days, and Calligram keeps what Claude said. One rule shapes every picture: the text forms the image. With no text there is only a flat background.
 
 ## Requirements
 
@@ -55,7 +55,7 @@ AI calls (one sentence drawn, or one session summarised) use your own Claude Cod
 
 - A session starts with a message that Node.js is missing. Install Node.js 22 or newer from https://nodejs.org, then restart Claude Code.
 - The page says the background process has stopped. Run `/calligram:open` again.
-- Typing a sentence says it cannot find `claude`. Uploading an image still works. On Windows, the npm install of Claude Code is `claude.cmd`, which Calligram does not accept. Use the `claude.exe` build, or set `CALLIGRAM_CLAUDE` to the absolute path of the executable.
+- Typing a sentence says it cannot find `claude`. Uploading an image still works. On Windows, the npm install of Claude Code is `claude.cmd`, which Calligram does not accept. Use the `claude.exe` build, or, if it is not on PATH, set `CALLIGRAM_CLAUDE` to the absolute path of that `claude.exe`.
 - If claude-mem runs too, notes are loaded twice and summarised twice. Pick one.
 - A warning that Calligram is not saving text means the session record format of Claude Code has probably changed.
 

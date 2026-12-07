@@ -44,7 +44,7 @@ Everything is under `~/.calligram/`, outside every repository:
 
 `CALLIGRAM_HOME` moves this folder. It must be an absolute path. A relative one is ignored.
 
-On macOS and Linux the folder is readable by you only (mode 0700). Calligram sets it back to 0700 if it finds it wider, and refuses to run if the folder belongs to another user. On Windows Calligram relies on the default permissions of your user profile folder. It does not set any ACL.
+On macOS and Linux the folder is readable by you only (mode 0700). Calligram sets it back to 0700 if it finds it wider, and refuses to run if the folder belongs to another user. On Windows Calligram relies on the default permissions of your user profile folder. It does not set any ACL. If `CALLIGRAM_HOME` points outside your user profile, the folder keeps the permissions of the place it is in, Calligram does not check who owns it, and other local users may be able to read it.
 
 The page listens on `127.0.0.1` only, on port 47615 or the next free port. Every request needs the secret key, except `/api/ping`, which only answers with a proof that the key is known. Requests with an unexpected `Host` header or origin are refused.
 
@@ -55,15 +55,16 @@ Before a reply is written, Calligram replaces strings that look like well-known 
 The list of patterns is finite. Masking does not catch every secret. Known limits:
 
 - It runs once, when a reply is first saved. If a later version adds patterns, text already saved is not masked again.
-- A value assigned to a name is not masked when it is longer than 4,096 characters.
-- A password that contains `&` is masked only up to the `&`.
+- A value assigned to a name (`password=...`, `token: ...`) is masked only if it is 8 to 4,096 characters long, has at least one letter and at least one digit, and uses only these characters: `A-Z a-z 0-9 _ - + / = . ~ ! @ # % ^ * $`. A value with any other character, such as a space or one of `? | : < > \ ( [ {`, is not masked at all. Quoted values with spaces are not masked.
+- With `&`, only the part before the `&` is considered. If fewer than 8 characters come before it, nothing is masked.
+- A short value, a long passphrase made only of letters, and a value with no digit are not masked (for example `password=correcthorsebatterystaple` and `password=Ab1234`).
 - A name that merely ends in `key` (for example `cache_key`) is not masked. A bare hash or UUID is not masked.
 
 Do not paste secrets into the conversation. If you did, delete that reply from the page.
 
 ## Deleting
 
-1. Whole project, from the project page: use the delete-everything section and type the project name. This deletes the saved text, pictures, subject images and summaries. A wipe keeps the time of the wipe, the project's name and folder path (`project.json` and `folders/`), the read positions and marks under `state/` (`cursors.json`, `notice.json`, `start/`, `sweep.lock`, `health-warned.json`), the settings (memory switch, left-out sessions, AI call counters), the `known/` mark, and the project's entries in `logs/` (they name its short name). None of these hold saved text. Text written before the wipe is never imported again. If the plugin is still on, new text is saved again. To remove the leftovers, turn the plugin off for that project first, then delete `projects/<slug>/state`, the project's entries in `logs/` and its `folders/` entry. Do not delete both `project.json` and the `known/` mark: that makes the project new, and the next time the plugin is on, Calligram imports again everything Claude Code still keeps, including the text you wiped. If you remove both, keep the plugin off for that project (or uninstall it) afterwards.
+1. Whole project, from the project page: use the delete-everything section and type the project name. This deletes the saved text, pictures, subject images and summaries. A wipe keeps the time of the wipe, the project's name and folder path (`project.json` and `folders/`), the read positions and marks under `state/` (`cursors.json`, `notice.json`, `start/`, `sweep.lock`, `health-warned.json`), the settings (memory switch, left-out sessions, AI call counters), the `known/` mark, and the lines in `logs/collector-*.log` that name its short name (the log files are shared daily files). None of these hold saved text. Text written before the wipe is never imported again. If the plugin is still on, new text is saved again. To remove the leftovers, turn the plugin off for that project first, then delete `projects/<slug>/state`, the lines naming its short name in `logs/collector-*.log` (or the whole `logs/` folder) and its `folders/` entry. Do not delete both `project.json` and the `known/` mark: that makes the project new, and the next time the plugin is on, Calligram imports again everything Claude Code still keeps, including the text you wiped. If you remove both, keep the plugin off for that project (or uninstall it) afterwards.
 2. One reply, from the picture page. This does not take back an HTML or PNG file you already exported.
 3. One picture, from the library. The saved text is not touched.
 4. By hand: deleting `~/.calligram/projects/<slug>` counts as a wipe (the `known/` mark remembers the project), whether or not the plugin is on. Turn the plugin off first, so a running collection does not write while you delete.
