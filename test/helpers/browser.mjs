@@ -43,7 +43,7 @@ function runOnce(url, { timeoutMs = 60000, budgetMs = 20000, windowSize = null }
   if (!exe) return Promise.reject(new Error(NO_BROWSER));
   const dir = mkdtempSync(path.join(tmpdir(), 'calligram-browser-'));
   const args = ['--headless', '--disable-gpu', '--hide-scrollbars', `--virtual-time-budget=${budgetMs}`, '--dump-dom', `--user-data-dir=${dir}`, ...(windowSize ? [`--window-size=${windowSize}`] : []), url];
-  if (process.getuid?.() === 0) args.unshift('--no-sandbox');
+  if (process.getuid?.() === 0 || process.env.CALLIGRAM_BROWSER_NO_SANDBOX === '1') args.unshift('--no-sandbox');
   return new Promise((resolve, reject) => {
     const p = spawn(exe, args, { stdio: ['ignore', 'pipe', 'ignore'] });
     let out = '';

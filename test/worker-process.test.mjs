@@ -91,7 +91,7 @@ test('bin/worker.mjs prints nothing', async (t) => {
   assert.equal(r.stderr, '');
 });
 
-test('SIGHUP stops the worker cleanly, like SIGTERM', { skip: process.platform === 'win32' && 'Windows has no signals: process.kill ends the process without running handlers' }, async (t) => {
+test('SIGHUP stops the worker cleanly, like SIGTERM', { skip: process.platform === 'win32' && 'Windows cannot send SIGHUP (process.kill throws ENOSYS)' }, async (t) => {
   const { sb, launch } = setup(t);
   const child = launch();
   await waitFor(() => readWorkerInfo(sb.home));
@@ -101,7 +101,7 @@ test('SIGHUP stops the worker cleanly, like SIGTERM', { skip: process.platform =
   assert.equal(readWorkerInfo(sb.home), null);
 });
 
-test('SIGHUP while the worker is still starting ends cleanly and leaves no worker.json', { skip: process.platform === 'win32' && 'Windows has no signals: process.kill ends the process without running handlers' }, async (t) => {
+test('SIGHUP while the worker is still starting ends cleanly and leaves no worker.json', { skip: process.platform === 'win32' && 'Windows cannot send SIGHUP (process.kill throws ENOSYS)' }, async (t) => {
   const { sb, launch } = setup(t);
   mkdirSync(workerLockPath(sb.home), { recursive: true, mode: 0o700 }); // startWorker waits on the lock: a stretched startup window
   const child = launch();
