@@ -25,7 +25,8 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Check a browser is installed
         shell: bash
-        run: node -e "import('./test/helpers/browser.mjs').then(m => { if (!m.findBrowser()) { console.error('no browser: browser tests would be skipped'); process.exit(1); } })"
+        run: |
+          node -e "import('./test/helpers/browser.mjs').then(m => { if (!m.findBrowser()) { console.error('no browser: browser tests would be skipped'); process.exit(1); } })"
       - run: npm test
         env:
           CALLIGRAM_BROWSER_NO_SANDBOX: ${{ runner.os == 'Linux' && '1' || '' }}
