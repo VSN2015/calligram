@@ -42,7 +42,8 @@ test('the child env drops CLAUDECODE, ANTHROPIC_MODEL and CLAUDE_* except CLAUDE
   const log = tmpLog(t);
   const env = fakeEnv('ok', log, { ANTHROPIC_MODEL: 'opus', CLAUDECODE: '1', CLAUDE_CODE_ENTRYPOINT: 'cli', CLAUDE_PLUGIN_ROOT: '/r', CLAUDE_PROJECT_DIR: '/p', CLAUDE_CODE_SSE_PORT: '1', CLAUDE_CONFIG_DIR: '/c', ANTHROPIC_API_KEY: 'k', CLAUDE_CODE_USE_BEDROCK: '1', CLAUDE_CODE_USE_VERTEX: '1', CLAUDE_CODE_OAUTH_TOKEN: 't', CLAUDE_CODE_SKIP_BEDROCK_AUTH: '1', CLAUDE_CODE_CLIENT_CERT: 'c', CLAUDE_CODE_CLIENT_KEY: 'k', CLAUDE_CODE_CLIENT_KEY_PASSPHRASE: 'p', CLAUDE_CODE_API_KEY_HELPER_TTL_MS: '1' });
   for (const n of REAL_HOOK_ENV) env[n] = 'x';
-  env.Path = env.PATH; delete env.PATH; // a copy of process.env on Windows spells it Path; the name must survive in whatever case it came
+  if ('PATH' in env) { env.Path = env.PATH; delete env.PATH; } // a copy of process.env on Windows already spells it Path; the name must survive in whatever case it came
+  assert.ok(env.Path);
   await runClaude({ ...base('ok', log), env });
   const { envNames } = readLog(log);
   for (const n of ['ANTHROPIC_MODEL', 'CLAUDE_CODE_SSE_PORT', ...REAL_HOOK_ENV]) assert.ok(!envNames.includes(n), n);
@@ -52,8 +53,8 @@ test('the child env drops CLAUDECODE, ANTHROPIC_MODEL and CLAUDE_* except CLAUDE
   assert.equal(headlessEnv({ A: '1' }).CALLIGRAM_HEADLESS, '1');
 });
 test('on win32 env names match case-insensitively; on POSIX they stay case-sensitive', () => {
-  const mixed = { ClaudeCode: '1', claude_plugin_root: '/r', Anthropic_Model: 'opus', Claude_Config_Dir: '/c', Path: 'p', Calligram_Headless: '0' };
-  assert.deepEqual(headlessEnv(mixed, 'win32'), { Claude_Config_Dir: '/c', Path: 'p', CALLIGRAM_HEADLESS: '1', CALLIGRAM_NO_WORKER: '1' });
+  const mixed = { ClaudeCode: '1', claude_plugin_root: '/r', Anthropic_Model: 'opus', Claude_Config_Dir: '/c', Path: 'p', Calligram_Headless: '0', claude_code_oauth_token: 't', Claude_Code_Use_Bedrock: '1' };
+  assert.deepEqual(headlessEnv(mixed, 'win32'), { Claude_Config_Dir: '/c', Path: 'p', claude_code_oauth_token: 't', Claude_Code_Use_Bedrock: '1', CALLIGRAM_HEADLESS: '1', CALLIGRAM_NO_WORKER: '1' });
   assert.deepEqual(headlessEnv({ ClaudeCode: '1', Path: 'p' }, 'linux'), { ClaudeCode: '1', Path: 'p', CALLIGRAM_HEADLESS: '1', CALLIGRAM_NO_WORKER: '1' });
 });
 test('success returns the text, the cost and the models, and only haiku-family models are accepted', async () => {
@@ -114,7 +115,7 @@ test('every RUN_CODES entry is a distinct lower-case snake_case string', () => {
 });
 
 test('findClaude ignores relative PATH entries', () => {
-  assert.equal(findClaude({ PATH: 'bin:.' }, { homedir: () => '/h', isFile: (p) => p === 'bin/claude' || p === 'claude' }), null);
+  assert.equal(findClaude({ PATH: 'bin:.' }, { homedir: () => '/h', platform: 'linux', isFile: (p) => p === 'bin/claude' || p === 'claude' }), null);
 });
 test('a model that could be read as a flag is refused before spawning', async () => {
   for (const model of ['--fallback-model', '-x', 'a b', '']) assert.deepEqual(await runClaude({ ...base('ok'), model }), { ok: false, code: 'spawn_failed' }, model);
