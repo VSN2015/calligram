@@ -98,3 +98,16 @@ test('the open item is null outside mode ai and after the newest session has no 
   await refreshReminder(paths, OPT);
   assert.equal(read(paths.reminder).open, null);
 });
+
+test('a picture that vanishes between pickOpened and the read clears the file instead of throwing', async (t) => {
+  const { sb, paths, mk } = setup(t);
+  writeReplies(sb, 'a', DAY, ['hello there']);
+  const id = mk({ kind: 'day', anchor: DAY });
+  noteOpened(paths, id, NOW);
+  assert.equal(await refreshReminder(paths, OPT), 'written');
+  const { rmSync } = await import('node:fs');
+  const real = paths.pictures; // make the second read (after the pick) fail: drop the png/json right after a pick via a getter
+  let n = 0; const p2 = { ...paths, get pictures() { return n++ < 1 ? real : real + '-gone'; } };
+  assert.equal(await refreshReminder(p2, OPT), 'cleared');
+  assert.equal(existsSync(paths.reminder), false);
+});
