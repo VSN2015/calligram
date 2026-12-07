@@ -51,6 +51,11 @@ test('the child env drops CLAUDECODE, ANTHROPIC_MODEL and CLAUDE_* except CLAUDE
   assert.ok(SCRUBBED_ENV.exact.includes('CLAUDECODE'));
   assert.equal(headlessEnv({ A: '1' }).CALLIGRAM_HEADLESS, '1');
 });
+test('on win32 env names match case-insensitively; on POSIX they stay case-sensitive', () => {
+  const mixed = { ClaudeCode: '1', claude_plugin_root: '/r', Anthropic_Model: 'opus', Claude_Config_Dir: '/c', Path: 'p', Calligram_Headless: '0' };
+  assert.deepEqual(headlessEnv(mixed, 'win32'), { Claude_Config_Dir: '/c', Path: 'p', CALLIGRAM_HEADLESS: '1', CALLIGRAM_NO_WORKER: '1' });
+  assert.deepEqual(headlessEnv({ ClaudeCode: '1', Path: 'p' }, 'linux'), { ClaudeCode: '1', Path: 'p', CALLIGRAM_HEADLESS: '1', CALLIGRAM_NO_WORKER: '1' });
+});
 test('success returns the text, the cost and the models, and only haiku-family models are accepted', async () => {
   assert.deepEqual(await runClaude(base('ok')), { ok: true, text: '<svg/>', costUsd: 0.001, models: ['claude-haiku-fake'] });
   for (const mode of ['models:claude-haiku-x,claude-opus-x', 'models:claude-sonnet-x', 'nomodels']) assert.deepEqual(await runClaude(base(mode)), { ok: false, code: 'wrong_model' }, mode);
