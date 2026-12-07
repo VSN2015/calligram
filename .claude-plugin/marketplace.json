@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "calligram",
+  "description": "Calligram: archives Claude's replies per project so they can be drawn later.",
+  "owner": { "name": "REPLACE-ME-OWNER" },
+  "plugins": [
+    {
+      "name": "calligram",
+      "description": "Archives Claude's visible replies per project so they can be drawn later.",
+      "source": "./",
+      "category": "productivity"
+    }
+  ]
+}

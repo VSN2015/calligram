@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -45,4 +45,21 @@ test('without node on PATH the hook command exits 0; only session-start prints t
     if (ev === 'SessionStart') assert.match(JSON.parse(r.stdout).systemMessage, /Node\.js 22/);
     else assert.equal(r.stdout, '', ev);
   }
+});
+
+test('marketplace.json lists exactly the calligram plugin at the repo root, with no version of its own', () => {
+  const m = json('.claude-plugin/marketplace.json');
+  assert.equal(m.name, 'calligram');
+  assert.equal(typeof m.owner.name, 'string');
+  assert.ok(m.owner.name.length > 0);
+  assert.equal(m.plugins.length, 1);
+  assert.equal(m.plugins[0].name, 'calligram');
+  assert.equal(m.plugins[0].source, './');
+  assert.equal(m.plugins[0].version, undefined);
+  assert.ok(existsSync(new URL('../.claude-plugin/plugin.json', import.meta.url)));
+  assert.equal(json('.claude-plugin/plugin.json').name, m.plugins[0].name);
+});
+
+test('package.json and plugin.json carry the same version', () => {
+  assert.equal(json('package.json').version, json('.claude-plugin/plugin.json').version);
 });

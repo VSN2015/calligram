@@ -2,5 +2,7 @@
   "name": "calligram",
   "version": "0.1.0",
   "description": "Archives Claude's visible replies per project so they can be drawn later.",
+  "author": { "name": "REPLACE-ME-OWNER" },
+  "keywords": ["calligram", "archive", "drawing", "reminders"],
   "defaultEnabled": false
 }
