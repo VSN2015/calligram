@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'));
@@ -30,10 +32,25 @@ test('hooks.json registers exactly SessionStart, Stop and SessionEnd, nothing th
     const c = h[ev][0].hooks[0];
     assert.equal(c.type, 'command');
     assert.equal(c.shell, 'bash');
-    assert.ok(c.command.includes(`node "\${CLAUDE_PLUGIN_ROOT}/bin/hook.mjs" ${arg}`), ev);
+    assert.ok(c.command.includes(`node "$CLAUDE_PLUGIN_ROOT/bin/hook.mjs" ${arg}`), ev);
+    // Windows text-substitutes the braced form into C:\Users\..., and Git Bash strips the backslashes
+    assert.ok(!c.command.includes('${CLAUDE_PLUGIN_ROOT}'), ev);
     assert.ok(c.timeout > 0);
   }
   assert.ok(h.SessionEnd[0].hooks[0].timeout <= 5); // Claude Code gives SessionEnd about 1.5 s
+});
+
+test('each hook command reaches bin/hook.mjs through the CLAUDE_PLUGIN_ROOT environment variable alone', { skip: process.platform === 'win32' }, () => {
+  const root = mkdtempSync(join(tmpdir(), 'plugin root '));
+  mkdirSync(join(root, 'bin'));
+  writeFileSync(join(root, 'bin', 'hook.mjs'), 'process.stdout.write("reached " + process.argv[2]);');
+  const h = json('hooks/hooks.json').hooks;
+  for (const [ev, arg] of EVENTS) {
+    const r = spawnSync('/bin/sh', ['-c', h[ev][0].hooks[0].command],
+      { env: { PATH: dirname(process.execPath) + ':/usr/bin:/bin', CLAUDE_PLUGIN_ROOT: root }, encoding: 'utf8' });
+    assert.equal(r.stdout, `reached ${arg}`, ev);
+  }
+  rmSync(root, { recursive: true, force: true });
 });
 
 test('without node on PATH the hook command exits 0; only session-start prints the install notice', { skip: process.platform === 'win32' }, () => {

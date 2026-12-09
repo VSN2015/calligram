@@ -8,6 +8,7 @@ Calligram turns what Claude has written in a project into one picture made of th
 - Node.js 22 or newer, on the PATH that Claude Code uses.
 - A modern browser. Measured on Chrome only. Edge, Firefox and Safari are not measured.
 - macOS, Linux or Windows. Only macOS has been used by hand. The test suite is set up to run on Linux and Windows in CI, but that has not run yet, so both are not yet tested.
+- On Windows, the hooks run in Git Bash, so Git for Windows must be installed.
 
 ## Install
 
@@ -54,6 +55,7 @@ AI calls (one sentence drawn, or one session summarised) use your own Claude Cod
 ## Troubleshooting
 
 - A session starts with a message that Node.js is missing. Install Node.js 22 or newer from https://nodejs.org, then restart Claude Code.
+- On Windows, a hook fails with a message that bash was not found. Install Git for Windows. If Claude Code still cannot find it, set `CLAUDE_CODE_GIT_BASH_PATH` to the full path of its `bash.exe`.
 - The page says the background process has stopped. Run `/calligram:open` again.
 - Typing a sentence says it cannot find `claude`. Uploading an image still works. On Windows, the npm install of Claude Code is `claude.cmd`, which Calligram does not accept. Use the `claude.exe` build, or, if it is not on PATH, set `CALLIGRAM_CLAUDE` to the absolute path of that `claude.exe`.
 - If claude-mem runs too, notes are loaded twice and summarised twice. Pick one.
