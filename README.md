@@ -12,7 +12,7 @@ Calligram turns what Claude has written in a project into one picture made of th
 ## Install
 
 ```
-/plugin marketplace add REPLACE-ME-REPO
+/plugin marketplace add VSN2015/calligram
 /plugin install calligram@calligram
 ```
 
@@ -86,4 +86,4 @@ node scripts/check-release.mjs
 
 ## License
 
-REPLACE-ME-LICENSE
+MIT, see [LICENSE](LICENSE).

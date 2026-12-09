@@ -2,7 +2,10 @@
   "name": "calligram",
   "version": "0.1.0",
   "description": "Archives Claude's visible replies per project so they can be drawn later.",
-  "author": { "name": "REPLACE-ME-OWNER" },
+  "author": { "name": "Ethan" },
+  "license": "MIT",
+  "repository": "https://github.com/VSN2015/calligram",
+  "homepage": "https://github.com/VSN2015/calligram",
   "keywords": ["calligram", "archive", "drawing", "reminders"],
   "defaultEnabled": false
 }

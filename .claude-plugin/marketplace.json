@@ -2,7 +2,7 @@
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "calligram",
   "description": "Calligram: archives Claude's replies per project so they can be drawn later.",
-  "owner": { "name": "REPLACE-ME-OWNER" },
+  "owner": { "name": "Ethan" },
   "plugins": [
     {
       "name": "calligram",
