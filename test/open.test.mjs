@@ -62,9 +62,10 @@ test('runOpen never opens a URL to a listener that cannot prove it holds the tok
 });
 test('openUrl reports a launcher that cannot start instead of pretending it opened', async () => {
   const bad = (c, a, o) => spawn('/nonexistent/calligram-opener', a, o);
-  await assert.rejects(openUrl('http://127.0.0.1:1/', bad));
+  // platform and env are pinned so the Linux no-display refusal cannot decide the outcome on any host
+  await assert.rejects(openUrl('http://127.0.0.1:1/', bad, 'darwin', {}), { code: 'ENOENT' });
   const good = (c, a, o) => spawn(process.execPath, ['-e', '0'], o);
-  await openUrl('http://127.0.0.1:1/', good);
+  await openUrl('http://127.0.0.1:1/', good, 'darwin', {});
 });
 test('runOpen reports browser_failed when the launcher rejects asynchronously', async (t) => {
   const { base } = setup(t);
