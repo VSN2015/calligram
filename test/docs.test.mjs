@@ -45,7 +45,7 @@ test('every relative markdown link in README.md and docs/*.md points at a file t
 test('README names the commands, the install and enable commands, and every required known limitation', () => {
   const md = read('README.md');
   assert.deepEqual(missing(md, ['/calligram:open', '/calligram:recall', 'claude plugin enable calligram@calligram --scope local',
-    '/plugin install calligram@calligram', 'Node.js 22', 'Git for Windows', '~/.calligram', 'CALLIGRAM_HOME']), []);
+    '/plugin install calligram@calligram', 'Node.js 22', 'Git for Windows', '--print-url', '~/.calligram', 'CALLIGRAM_HOME']), []);
   const limits = section(md, 'Known limitations');
   assert.deepEqual(missing(limits, ['right-to-left', 'rename', 'new project', 'submodule', 'separate-git-dir', 'folder name',
     'Chrome', 'not measured', 'claude.cmd', '10 million']), []);

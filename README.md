@@ -56,6 +56,7 @@ AI calls (one sentence drawn, or one session summarised) use your own Claude Cod
 
 - A session starts with a message that Node.js is missing. Install Node.js 22 or newer from https://nodejs.org, then restart Claude Code.
 - On Windows, a hook fails with a message that bash was not found. Install Git for Windows. If Claude Code still cannot find it, set `CLAUDE_CODE_GIT_BASH_PATH` to the full path of its `bash.exe`.
+- No browser on the machine, or you work over SSH: `/calligram:open` says it could not open your browser. In your own terminal (not through Claude), run `node "<plugin folder>/bin/open.mjs" --print-url` (the message shows the full path) and open the address it prints. The address works once and for 60 seconds. Over SSH, first forward the port from your own computer with `ssh -L 47615:127.0.0.1:47615 host`; if 47615 was taken, use the port in the printed address instead.
 - The page says the background process has stopped. Run `/calligram:open` again.
 - Typing a sentence says it cannot find `claude`. Uploading an image still works. On Windows, the npm install of Claude Code is `claude.cmd`, which Calligram does not accept. Use the `claude.exe` build, or, if it is not on PATH, set `CALLIGRAM_CLAUDE` to the absolute path of that `claude.exe`.
 - If claude-mem runs too, notes are loaded twice and summarised twice. Pick one.

@@ -103,3 +103,28 @@ test('bin/open.mjs with an unusable home prints one plain line: no token, URL, a
     assert.equal(out.trim().split('\n').length, 1);
   }
 });
+
+const runBin = (sb, args, env = {}) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/open.mjs', import.meta.url)), ...args], { cwd: sb.cwd, encoding: 'utf8', env: { ...process.env, CALLIGRAM_HOME: sb.home, HOME: sb.userHome, USERPROFILE: sb.userHome, ...env } });
+test('bin/open.mjs --print-url prints one login URL, opens no browser, and the code logs in once', async (t) => {
+  const sb = makeSandbox(); t.after(() => { try { const j = JSON.parse(readFileSync(workerJsonPath(sb.home), 'utf8')); process.kill(j.pid); } catch {} sb.cleanup(); });
+  const opener = join(sb.root, 'bin'); mkdirSync(opener, { recursive: true });
+  const marker = join(sb.root, 'opened'); for (const n of ['xdg-open', 'open']) writeFileSync(join(opener, n), `#!/bin/sh\necho x > "${marker}"\n`, { mode: 0o755 });
+  const r = runBin(sb, ['--print-url'], { PATH: `${opener}:${process.env.PATH}` });
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, '');
+  assert.match(r.stdout, /^http:\/\/127\.0\.0\.1:\d+\/\?c=[0-9a-f]{32}\n$/);
+  assert.throws(() => readFileSync(marker));
+  const u = new URL(r.stdout.trim());
+  const get = () => new Promise((resolve, reject) => { http.get({ host: '127.0.0.1', port: u.port, path: u.pathname + u.search, headers: { host: u.host } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); }).on('error', reject); });
+  assert.equal(await get(), 302);
+  assert.equal(await get(), 401);
+});
+test('bin/open.mjs without a browser tells the user to run --print-url themselves and shows no address or code', (t) => {
+  const sb = makeSandbox(); t.after(() => { try { process.kill(JSON.parse(readFileSync(workerJsonPath(sb.home), 'utf8')).pid); } catch {} sb.cleanup(); });
+  const empty = join(sb.root, 'empty'); mkdirSync(empty, { recursive: true });
+  const r = runBin(sb, [], { PATH: empty });
+  const out = r.stdout + r.stderr;
+  assert.equal(r.status, 1);
+  assert.match(out, /--print-url/);
+  assert.doesNotMatch(out, /[0-9a-f]{32}|https?:|127\.0\.0\.1|\?c=/);
+});
