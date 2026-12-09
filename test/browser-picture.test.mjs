@@ -177,19 +177,16 @@ test('ready is never claimed while the ?q= search still shows "Searching…"', {
   }
 });
 
-test('a search that throws still lets the page reach ready, and says something went wrong', { skip }, async (t) => {
-  const { sb, s, create } = await up(t);
-  writeReplies(sb, 'alpha', TODAY, SEARCH_TEXT);
-  const id = await create();
-  // A proxy that serves search.js with findMatches replaced by one that throws, like a fold that runs out of memory.
+// A proxy in front of the test server that rewrites one text response (the page or a script); everything else passes through.
+async function rewritingProxy(t, s, startsWith, rewrite) {
   const proxy = http.createServer((req, res) => {
     const up = http.request({ host: '127.0.0.1', port: s.port, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${s.port}` } }, (r) => {
-      if (!req.url.startsWith('/app/js/search.js')) { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
+      if (r.statusCode !== 200 || !req.url.startsWith(startsWith)) { res.writeHead(r.statusCode, r.headers); r.pipe(res); return; }
       let body = '';
       r.setEncoding('utf8').on('data', (d) => { body += d; }).on('end', () => {
-        const broken = body.replace('export function findMatches(', 'export function findMatches() { throw new Error("out of memory"); }\nfunction unused(');
-        assert.notEqual(broken, body);
-        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }).end(broken);
+        const out = rewrite(body);
+        assert.notEqual(out, body);
+        res.writeHead(200, { 'content-type': r.headers['content-type'] }).end(out);
       });
     });
     up.on('error', () => res.writeHead(502).end());
@@ -197,10 +194,30 @@ test('a search that throws still lets the page reach ready, and says something w
   });
   await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
   t.after(() => { proxy.closeAllConnections(); proxy.close(); });
-  const out = await runPage(withQ(`http://127.0.0.1:${proxy.address().port}/picture?c=${await s.loginCode()}&p=alpha&i=${id}`, 'loi'));
+  return proxy.address().port;
+}
+
+test('a search that throws still lets the page reach ready, and says something went wrong', { skip }, async (t) => {
+  const { sb, s, create } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, SEARCH_TEXT);
+  const id = await create();
+  // search.js is served with findMatches replaced by one that throws, like a fold that runs out of memory.
+  const port = await rewritingProxy(t, s, '/app/js/search.js', (b) => b.replace('export function findMatches(', 'export function findMatches() { throw new Error("out of memory"); }\nfunction unused('));
+  const out = await runPage(withQ(`http://127.0.0.1:${port}/picture?c=${await s.loginCode()}&p=alpha&i=${id}`, 'loi'));
   assert.match(out, /data-state="ready"/);
   assert.match(out, /data-matches="0"/);
   assert.ok(out.includes(`>${STRINGS.en['err.generic']}<`));
+});
+
+test('a page whose frames never run (hidden tab, no display) still reaches ready with the ?q= result shown', { skip }, async (t) => {
+  const { sb, s, create } = await up(t);
+  writeReplies(sb, 'alpha', TODAY, SEARCH_TEXT);
+  const id = await create();
+  const port = await rewritingProxy(t, s, '/picture', (b) => b.replace('<head>', '<head><script>window.requestAnimationFrame = () => 0;</script>'));
+  const out = await runPage(withQ(`http://127.0.0.1:${port}/picture?c=${await s.loginCode()}&p=alpha&i=${id}`, 'sua loi'));
+  assert.match(out, /data-state="ready"/);
+  assert.match(out, /data-matches="3"/);
+  assert.match(out, /<span id="find-count"[^>]*>3 matches</);
 });
 
 // Whole text of a day with an exact grapheme count (replies are joined by one space).

@@ -21,7 +21,7 @@ const t = makeT(locale);
 const $ = (id) => document.getElementById(id);
 const seg = encodeURIComponent;
 const RANGE = { day: 'range.day', week: 'range.week', month: 'range.month', all: 'range.all' };
-const CLICK_PX = 4, PING_MS = 10000, POLL_MS = 2000, STEP = 1.25, PAN = 60;
+const FRAME_WAIT_MS = 100, CLICK_PX = 4, PING_MS = 10000, POLL_MS = 2000, STEP = 1.25, PAN = 60;
 
 const params = new URLSearchParams(location.search);
 const slug = params.get('p'), id = params.get('i');
@@ -290,7 +290,8 @@ async function main() {
         show(countText(r.ranges.length, r.truncated, t), r.ranges.length);
       } catch { show(t('err.generic'), 0); } finally { done(); }
     };
-    if (folded) run(); else requestAnimationFrame(() => setTimeout(run, 0)); // yield past a frame so "Searching…" paints before the fold
+    // Yield past a frame so "Searching…" paints before the fold; a hidden tab or a headless window runs no frames, so a short timer also ends the wait.
+    if (folded) run(); else new Promise((go) => { requestAnimationFrame(go); setTimeout(go, FRAME_WAIT_MS); }).then(() => setTimeout(run, 0));
   });
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { timer = null; search(input.value); }, DEBOUNCE_MS); });
   input.addEventListener('keydown', async (e) => {
