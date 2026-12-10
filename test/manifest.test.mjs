@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -77,6 +77,28 @@ test('each hook command reaches bin/hook.mjs through the CLAUDE_PLUGIN_ROOT envi
     const r = runHook(sh, h[ev][0].hooks[0].command,
       { PATH: sh.path(dirname(process.execPath)), CLAUDE_PLUGIN_ROOT: rt }, t, `${ev} root=${rt}`);
     assert.equal(r.stdout, `reached ${arg}`, `${ev} root=${rt} stderr=${r.stderr}`);
+  }
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('each skill command reaches its script when ${CLAUDE_PLUGIN_ROOT} is replaced by the plugin path as text', { skip: skipNoShell() }, (t) => {
+  const sh = hookShell();
+  const cmds = [];
+  for (const d of readdirSync(new URL('../skills/', import.meta.url))) {
+    const md = readFileSync(new URL(`../skills/${d}/SKILL.md`, import.meta.url), 'utf8');
+    for (const m of md.matchAll(/node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/(\w+)\.mjs"/g)) cmds.push({ cmd: m[0], name: m[1] });
+  }
+  assert.ok(cmds.length >= 3, `found ${cmds.length} skill commands`);
+  const root = mkdtempSync(join(tmpdir(), 'plugin root '));
+  mkdirSync(join(root, 'bin'));
+  for (const n of ['open', 'recall']) {
+    writeFileSync(join(root, 'bin', `${n}.mjs`), `process.stdout.write("reached ${n} " + process.argv[2]);`);
+  }
+  const roots = process.platform === 'win32' ? [root, root.replaceAll('\\', '/')] : [root];
+  for (const rt of roots) for (const { cmd, name } of cmds) {
+    const r = runHook(sh, `${cmd.replace('${CLAUDE_PLUGIN_ROOT}', () => rt)} probe`,
+      { PATH: sh.path(dirname(process.execPath)) }, t, `${name} root=${rt}`);
+    assert.equal(r.stdout, `reached ${name} probe`, `${name} root=${rt} stderr=${r.stderr}`);
   }
   rmSync(root, { recursive: true, force: true });
 });
