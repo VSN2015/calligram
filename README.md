@@ -7,7 +7,7 @@ Calligram turns what Claude has written in a project into one picture made of th
 - Claude Code. Tried with versions 2.1.335 to 2.1.337, on macOS only.
 - Node.js 22 or newer, on the PATH that Claude Code uses.
 - A modern browser. Measured on Chrome only. Edge, Firefox and Safari are not measured.
-- macOS, Linux or Windows. Only macOS has been used by hand. The test suite is set up to run on Linux and Windows in CI, but that has not run yet, so both are not yet tested.
+- macOS, Linux or Windows. The test suite runs on all three in CI. Only macOS has been used by hand with a real Claude Code.
 - On Windows, the hooks run in Git Bash, so Git for Windows must be installed.
 
 ## Install
