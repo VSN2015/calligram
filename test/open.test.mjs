@@ -4,7 +4,7 @@ import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { workerJsonPath } from '../lib/paths.mjs';
 import { makeSandbox, readLogs } from './helpers/sandbox.mjs';
 import { writeProject } from './helpers/fakeproject.mjs';
@@ -111,7 +111,7 @@ async function stopAndClean(sb) { // wait for the worker to exit so Windows can 
     process.kill(pid, 'SIGTERM');
     for (let i = 0; i < 50; i++) { try { process.kill(pid, 0); } catch { break; } await new Promise((r) => setTimeout(r, 100)); }
   } catch { /* no worker */ }
-  rmSync(sb.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); // Windows may release the handle a moment after exit
+  sb.cleanup();
 }
 const runBin = (sb, args, env = {}) => spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/open.mjs', import.meta.url)), ...args], { cwd: sb.cwd, encoding: 'utf8', env: { ...process.env, CALLIGRAM_HOME: sb.home, HOME: sb.userHome, USERPROFILE: sb.userHome, CALLIGRAM_PORT: '0', CLAUDE_CONFIG_DIR: sb.claude, ...env } });
 test('scripts/open.mjs --print-url prints one login URL, opens no browser, and the code logs in once', async (t) => {

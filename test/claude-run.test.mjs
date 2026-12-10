@@ -123,9 +123,9 @@ test('a model that could be read as a flag is refused before spawning', async ()
 });
 test('a grandchild holding stdout cannot stretch the deadline and is killed with the group', async (t) => {
   const d = tmp(t); const pidFile = path.join(d, 'gc.pid'); const t0 = Date.now();
-  const r = await runClaude({ ...base('grandchild', tmpLog(t)), env: fakeEnv('grandchild', undefined, { FAKE_GC_PID: pidFile }), timeoutMs: 500 });
+  const r = await runClaude({ ...base('grandchild', tmpLog(t)), env: fakeEnv('grandchild', undefined, { FAKE_GC_PID: pidFile }), timeoutMs: 1500 }); // the deadline must outlast a slow node start, or the group is killed before gc.pid is written
   assert.deepEqual(r, { ok: false, code: 'timeout' });
-  assert.ok(Date.now() - t0 < 3000, `took ${Date.now() - t0}`);
+  assert.ok(Date.now() - t0 < 4500, `took ${Date.now() - t0}`); // the grandchild lives 6000 ms: a stretched deadline would show
   assert.ok(await gone(Number(readFileSync(pidFile, 'utf8'))));
 });
 test('a child that exits while an escaped descendant holds stdout still settles', async (t) => {

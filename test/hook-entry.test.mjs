@@ -13,9 +13,13 @@ import { projectPaths } from '../lib/paths.mjs';
 import { noticeMessage, markNoticeShown } from '../lib/notice.mjs';
 
 const HOOK = fileURLToPath(new URL('../scripts/hook.mjs', import.meta.url));
+const EXIT_MARK = new URL('./helpers/exit-mark.mjs', import.meta.url).href;
+// Every node process the hook starts (the detached sweep too) appends its script to this log as it exits, so a test can wait for the sweeps it caused.
+const EXIT_LOG = (sb) => path.join(sb.userHome, 'exits.log');
+const sweepsExited = (sb, n) => waitFor(() => existsSync(EXIT_LOG(sb)) && readFileSync(EXIT_LOG(sb), 'utf8').split('\n').filter((l) => l.endsWith('sweep.mjs')).length >= n);
 const run = (sb, event, stdin, extraEnv = {}) => new Promise((resolve) => {
   const started = Date.now();
-  const c = spawn(process.execPath, [HOOK, event], { env: { ...process.env, ...sb.env, ...extraEnv } });
+  const c = spawn(process.execPath, [HOOK, event], { env: { ...process.env, ...sb.env, NODE_OPTIONS: `--import=${EXIT_MARK}`, CALLIGRAM_TEST_EXIT_LOG: EXIT_LOG(sb), ...extraEnv } });
   let out = ''; c.stdout.on('data', (d) => (out += d)); c.stdin.end(stdin);
   c.on('close', (code) => resolve({ code, out, ms: Date.now() - started }));
 });
@@ -33,9 +37,11 @@ test('session-start returns at once with the notice, and a detached sweep archiv
   await waitFor(() => readArchive(sb, slug).records.length === 1);
   assert.equal(readArchive(sb, slug).records[0].text, 'hello from Claude');
   await waitFor(() => sweepsDone(sb) === 1);
+  await sweepsExited(sb, 1);
   const again = await run(sb, 'stop', payload(sb));
   assert.equal(again.out, '');
   await waitFor(() => sweepsDone(sb) === 2);
+  await sweepsExited(sb, 2);
 });
 test('garbage stdin and unknown events exit 0 with no output and no project files', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
@@ -61,6 +67,7 @@ test('session-end on a new project sweeps but prints nothing', async (t) => {
   assert.equal(r.code, 0); assert.equal(r.out, '');
   await waitFor(() => readArchive(sb, slugOf(sb.cwd)).records.length === 1);
   await waitFor(() => sweepsDone(sb) === 1);
+  await sweepsExited(sb, 1);
 });
 test('session-end with stdin that never closes still exits 0, prints nothing and is quick', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
@@ -81,6 +88,7 @@ test('session-start with a saved archive returns additionalContext promptly', as
   assert.equal(r.code, 0);
   assert.ok(r.ms < 8000, `took ${r.ms} ms`); // guards a hang or a full archive scan, not speed: a loaded parallel suite adds seconds
   assert.match(JSON.parse(r.out).hookSpecificOutput.additionalContext, /CANARY-ENTRY/);
+  await sweepsExited(sb, 1);
 });
 test('the real scripts/hook.mjs session-end returns in under 2 seconds and writes the mark', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
@@ -90,6 +98,7 @@ test('the real scripts/hook.mjs session-end returns in under 2 seconds and write
   assert.ok(r.ms < 2000, `took ${r.ms} ms`);
   assert.equal(existsSync(path.join(projectPaths(sb.home, slugOf(sb.cwd)).state, 'ended', 's1.json')), true);
   await waitFor(() => sweepsDone(sb) === 1);
+  await sweepsExited(sb, 1);
 });
 test('the real scripts/hook.mjs with a precomputed reminder returns in under 1.5 seconds and lib/reminder.mjs imports neither corpus.mjs nor text.js', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
@@ -105,4 +114,5 @@ test('the real scripts/hook.mjs with a precomputed reminder returns in under 1.5
   assert.deepEqual(JSON.parse(r.out), { systemMessage: 'Calligram: your picture of the whole project is at sharpness 2 (23,000 more characters to sharpness 3).' });
   const src = readFileSync(fileURLToPath(new URL('../lib/reminder.mjs', import.meta.url)), 'utf8');
   assert.doesNotMatch(src, /corpus|text\.js/);
+  await sweepsExited(sb, 1);
 });

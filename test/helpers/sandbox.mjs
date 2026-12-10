@@ -2,6 +2,16 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, appendFileSync, readFile
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+// rmSync's own retries skip EBUSY on a directory, and Windows keeps a just-exited process's cwd busy a moment longer.
+export function removeTree(root) {
+  for (let i = 0; ; i++) {
+    try { return rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch (e) {
+      if (e?.code !== 'EBUSY' || i >= 50) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
+}
+
 export const FOLDER = '-tmp-proj';
 
 export function makeSandbox() {
@@ -16,7 +26,7 @@ export function makeSandbox() {
     root, home, claude, cwd, userHome,
     env: { CALLIGRAM_HOME: home, CLAUDE_CONFIG_DIR: claude, CALLIGRAM_NO_WORKER: '1' },
     homedir: () => userHome,
-    cleanup: () => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
+    cleanup: () => removeTree(root),
   };
 }
 
