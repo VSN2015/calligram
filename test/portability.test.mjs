@@ -24,6 +24,6 @@ test('no file turns import.meta.url into a path with .pathname (it gives /C:/...
 });
 
 test('a test that sets HOME in a child env also sets USERPROFILE (os.homedir reads USERPROFILE on Windows)', () => {
-  const hits = files.filter((p) => { const s = readFileSync(p, 'utf8'); return /\bHOME:\s/.test(s.replace(/CALLIGRAM_HOME:/g, '')) && !/\bUSERPROFILE:/.test(s); }).map(rel);
+  const hits = files.filter((p) => { const s = readFileSync(p, 'utf8'); return /\bHOME:\s/.test(s) && !/\bUSERPROFILE:/.test(s); }).map(rel);
   assert.deepEqual(hits, []);
 });

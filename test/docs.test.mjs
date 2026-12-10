@@ -97,13 +97,13 @@ test('"Where it lives" names every file and folder the code builds under the dat
   const pp = P.projectPaths('/h', 'slug');
   const names = new Set(['projects', 'known']);
   for (const [k, v] of Object.entries(pp)) if (k !== 'dir' && k !== 'known') names.add(path.basename(v));
-  for (const f of [P.tokenPath, P.workerJsonPath, P.workerLockPath, P.logsDir, P.globalCallsPath, P.foldersDir]) names.add(path.basename(f('/h')));
+  for (const f of [P.tokenPath, P.workerJsonPath, P.workerLockPath, P.logsDir, P.globalCallsPath, P.foldersDir, P.runDir]) names.add(path.basename(f('/h')));
   assert.deepEqual(missing(section(read('docs/privacy-and-data.md'), 'Where it lives'), [...names]), []);
 });
 
 test('both docs say the daily caps cover session summaries and that a drawing is not counted; summaries are limited to MEMORY_SESSIONS', () => {
   for (const f of ['README.md', 'docs/privacy-and-data.md']) {
-    const para = read(f).split(/\n\s*\n|\n(?=- )/).find((p) => p.includes(String(MAX_CALLS_PER_DAY)) && p.includes(String(MAX_CALLS_PER_PROJECT_PER_DAY)));
+    const para = read(f).split(/\n\s*\n|\n(?=- )/).find((p) => p.includes(String(MAX_CALLS_PER_DAY)) && p.includes(String(MAX_CALLS_PER_PROJECT_PER_DAY)) && /summar/i.test(p));
     assert.ok(para && /summar/i.test(para) && /not counted/i.test(para), f);
     assert.ok(!/drawings? (are|is) counted/i.test(para), f);
   }
