@@ -7,7 +7,7 @@
             "type": "command",
             "shell": "bash",
             "timeout": 10,
-            "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PLUGIN_ROOT/bin/hook.mjs\" session-start; else printf '%s' '{\"systemMessage\":\"Calligram needs Node.js 22 or newer on the PATH that Claude Code uses, so it is not saving anything. Install it from https://nodejs.org (or fix the PATH) and restart Claude Code.\"}'; fi"
+            "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PLUGIN_ROOT/scripts/hook.mjs\" session-start; else printf '%s' '{\"systemMessage\":\"Calligram needs Node.js 22 or newer on the PATH that Claude Code uses, so it is not saving anything. Install it from https://nodejs.org (or fix the PATH) and restart Claude Code.\"}'; fi"
           }
         ]
       }
@@ -19,7 +19,7 @@
             "type": "command",
             "shell": "bash",
             "timeout": 10,
-            "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PLUGIN_ROOT/bin/hook.mjs\" stop; fi"
+            "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PLUGIN_ROOT/scripts/hook.mjs\" stop; fi"
           }
         ]
       }
@@ -31,7 +31,7 @@
             "type": "command",
             "shell": "bash",
             "timeout": 2,
-            "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PLUGIN_ROOT/bin/hook.mjs\" session-end; fi"
+            "command": "if command -v node >/dev/null 2>&1; then node \"$CLAUDE_PLUGIN_ROOT/scripts/hook.mjs\" session-end; fi"
           }
         ]
       }

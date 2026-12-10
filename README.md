@@ -56,7 +56,7 @@ AI calls (one sentence drawn, or one session summarised) use your own Claude Cod
 
 - A session starts with a message that Node.js is missing. Install Node.js 22 or newer from https://nodejs.org, then restart Claude Code.
 - On Windows, a hook fails with a message that bash was not found. Install Git for Windows. If Claude Code still cannot find it, set `CLAUDE_CODE_GIT_BASH_PATH` to the full path of its `bash.exe`.
-- `/calligram:open` says it could not open your browser, or says it is open but no page appears (no browser on the machine, or you work over SSH, where a browser may open on the remote screen): in your own terminal (not through Claude), from your project folder (otherwise no project is preselected), run `node "<plugin folder>/bin/open.mjs" --print-url` (the failure message shows the full path) and open the address it prints. If you set `CALLIGRAM_HOME` for Claude Code, set it in that shell too. The address works once and for 60 seconds. Over SSH, first forward the port from your own computer with `ssh -o ExitOnForwardFailure=yes -L 47615:127.0.0.1:47615 host`. If Calligram also runs on your own computer, stop it first: the local port must be free and must equal the remote port, because the page checks the Host header. If 47615 was taken on the remote machine, use the port in the printed address for both.
+- `/calligram:open` says it could not open your browser, or says it is open but no page appears (no browser on the machine, or you work over SSH, where a browser may open on the remote screen): in your own terminal (not through Claude), from your project folder (otherwise no project is preselected), run `node "<plugin folder>/scripts/open.mjs" --print-url` (the failure message shows the full path) and open the address it prints. If you set `CALLIGRAM_HOME` for Claude Code, set it in that shell too. The address works once and for 60 seconds. Over SSH, first forward the port from your own computer with `ssh -o ExitOnForwardFailure=yes -L 47615:127.0.0.1:47615 host`. If Calligram also runs on your own computer, stop it first: the local port must be free and must equal the remote port, because the page checks the Host header. If 47615 was taken on the remote machine, use the port in the printed address for both.
 - The page says the background process has stopped. Run `/calligram:open` again.
 - Typing a sentence says it cannot find `claude`. Uploading an image still works. On Windows, the npm install of Claude Code is `claude.cmd`, which Calligram does not accept. Use the `claude.exe` build, or, if it is not on PATH, set `CALLIGRAM_CLAUDE` to the absolute path of that `claude.exe`.
 - If claude-mem runs too, notes are loaded twice and summarised twice. Pick one.
@@ -85,7 +85,7 @@ npm test
 node scripts/check-release.mjs
 ```
 
-`npm test` needs no install. Folders: `lib/` core code, `bin/` command entry points, `hooks/` hook config, `skills/` the two commands, `web/` the page, `scripts/` tools, `test/` tests. `node scripts/check-release.mjs` lists release decisions that are still open.
+`npm test` needs no install. Folders: `lib/` core code, `hooks/` hook config, `skills/` the two commands, `web/` the page, `scripts/` the command entry points and release tools, `test/` tests. `node scripts/check-release.mjs` lists release decisions that are still open.
 
 ## License
 

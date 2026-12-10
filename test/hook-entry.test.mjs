@@ -12,7 +12,7 @@ import { writeJsonAtomic } from '../lib/fsutil.mjs';
 import { projectPaths } from '../lib/paths.mjs';
 import { noticeMessage, markNoticeShown } from '../lib/notice.mjs';
 
-const HOOK = fileURLToPath(new URL('../bin/hook.mjs', import.meta.url));
+const HOOK = fileURLToPath(new URL('../scripts/hook.mjs', import.meta.url));
 const run = (sb, event, stdin, extraEnv = {}) => new Promise((resolve) => {
   const started = Date.now();
   const c = spawn(process.execPath, [HOOK, event], { env: { ...process.env, ...sb.env, ...extraEnv } });
@@ -82,7 +82,7 @@ test('session-start with a saved archive returns additionalContext promptly', as
   assert.ok(r.ms < 8000, `took ${r.ms} ms`); // guards a hang or a full archive scan, not speed: a loaded parallel suite adds seconds
   assert.match(JSON.parse(r.out).hookSpecificOutput.additionalContext, /CANARY-ENTRY/);
 });
-test('the real bin/hook.mjs session-end returns in under 2 seconds and writes the mark', async (t) => {
+test('the real scripts/hook.mjs session-end returns in under 2 seconds and writes the mark', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
   writeTranscript(sb, FOLDER, 's1', [asst({ uuid: 'u1', ts: ts(1), text: 'bye' })]);
   const r = await run(sb, 'session-end', payload(sb));
@@ -91,7 +91,7 @@ test('the real bin/hook.mjs session-end returns in under 2 seconds and writes th
   assert.equal(existsSync(path.join(projectPaths(sb.home, slugOf(sb.cwd)).state, 'ended', 's1.json')), true);
   await waitFor(() => sweepsDone(sb) === 1);
 });
-test('the real bin/hook.mjs with a precomputed reminder returns in under 1.5 seconds and lib/reminder.mjs imports neither corpus.mjs nor text.js', async (t) => {
+test('the real scripts/hook.mjs with a precomputed reminder returns in under 1.5 seconds and lib/reminder.mjs imports neither corpus.mjs nor text.js', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
   const slug = slugOf(sb.cwd);
   const p = writeProject(sb.home, slug, { memory: 'off' });

@@ -9,7 +9,7 @@ import { readToken } from '../lib/token.mjs';
 import { pluginVersion } from '../lib/version.mjs';
 import { workerJsonPath, workerLockPath } from '../lib/paths.mjs';
 
-const BIN = fileURLToPath(new URL('../bin/worker.mjs', import.meta.url));
+const BIN = fileURLToPath(new URL('../scripts/worker.mjs', import.meta.url));
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
 function setup(t) {
@@ -67,7 +67,7 @@ test('a newer running worker is never replaced by an older plugin version', asyn
   assert.equal((await ping(info)).version, '99.0.0');
 });
 
-test('a second bin/worker.mjs of the same version exits at once and leaves the first running', async (t) => {
+test('a second scripts/worker.mjs of the same version exits at once and leaves the first running', async (t) => {
   const { sb, launch, ping } = setup(t);
   launch().unref();
   await waitFor(() => readWorkerInfo(sb.home));
@@ -79,7 +79,7 @@ test('a second bin/worker.mjs of the same version exits at once and leaves the f
   assert.equal((await ping(info)).pid, info.pid);
 });
 
-test('bin/worker.mjs prints nothing', async (t) => {
+test('scripts/worker.mjs prints nothing', async (t) => {
   const { sb, env } = setup(t);
   const first = spawn(process.execPath, [BIN], { env, detached: true, stdio: 'ignore' });
   first.unref();

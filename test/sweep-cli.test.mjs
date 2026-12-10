@@ -10,7 +10,7 @@ import { createPicture } from '../lib/pictures.mjs';
 import { noteOpened } from '../lib/reminder-refresh.mjs';
 import { PNG_1PX } from './helpers/fakeproject.mjs';
 
-const CLI = fileURLToPath(new URL('../bin/sweep.mjs', import.meta.url));
+const CLI = fileURLToPath(new URL('../scripts/sweep.mjs', import.meta.url));
 const runCli = (sb, args) => new Promise((resolve) => {
   const c = spawn(process.execPath, [CLI, ...args], { env: { ...process.env, ...sb.env } });
   let out = ''; c.stdout.on('data', (d) => (out += d));
@@ -61,7 +61,7 @@ test('an unsafe folder exits 1 with a reason', async (t) => {
   const { code, out } = await runCli(sb, ['..']);
   assert.equal(code, 1); assert.equal(JSON.parse(out).reason, 'bad_folder');
 });
-test('the real bin/sweep.mjs writes reminder.json after a sweep and never changes its exit code or output when the refresh throws', async (t) => {
+test('the real scripts/sweep.mjs writes reminder.json after a sweep and never changes its exit code or output when the refresh throws', async (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup); fixture(sb, 3);
   const first = await runCli(sb, [FOLDER, '--cwd', sb.cwd]);
   const p = projectPaths(sb.home, slugOf(sb.cwd));

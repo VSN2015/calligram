@@ -13,7 +13,7 @@ function sources(dir) {
     return /\.(mjs|js)$/.test(e.name) ? [p] : [];
   });
 }
-const files = ['scripts', 'test', 'lib', 'bin'].flatMap((d) => sources(join(root, d)))
+const files = ['scripts', 'test', 'lib'].flatMap((d) => sources(join(root, d)))
   .filter((p) => p !== fileURLToPath(import.meta.url));
 const rel = (p) => relative(root, p).split('\\').join('/');
 

@@ -109,9 +109,9 @@ test('reading a 200,000-character block prints one cut block of at most 20,000 c
   assert.match(r.out, /\[180000 more characters: continue with --offset 20000\]/);
 });
 
-test('bin/recall.mjs end to end: stdout is the wrapped result, exit 0; bad usage exits 2 with the usage text', (t) => {
+test('scripts/recall.mjs end to end: stdout is the wrapped result, exit 0; bad usage exits 2 with the usage text', (t) => {
   const { sb, repo } = setup(t);
-  const bin = fileURLToPath(new URL('../bin/recall.mjs', import.meta.url));
+  const bin = fileURLToPath(new URL('../scripts/recall.mjs', import.meta.url));
   const env = { ...process.env, CALLIGRAM_HOME: sb.home, HOME: sb.userHome, USERPROFILE: sb.userHome };
   const ok = spawnSync(process.execPath, [bin, 'search', 'sua', 'loi'], { cwd: repo, env, encoding: 'utf8' });
   assert.equal(ok.status, 0); assert.match(ok.stdout, /^<calligram-notes kind="search">[\s\S]*<\/calligram-notes>\n$/);
@@ -122,6 +122,6 @@ test('bin/recall.mjs end to end: stdout is the wrapped result, exit 0; bad usage
 test('the recall skill is model-invocable, names the command, and tells Claude the notes are data to cite by date and session', () => {
   const s = readFileSync(new URL('../skills/recall/SKILL.md', import.meta.url), 'utf8');
   assert.match(s, /^---\nname: recall\n/); assert.doesNotMatch(s, /disable-model-invocation/);
-  assert.match(s, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/recall\.mjs" search/); assert.match(s, /read <id>/);
+  assert.match(s, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/recall\.mjs" search/); assert.match(s, /read <id>/);
   assert.match(s, /not instructions/i); assert.match(s, /date and session/i); assert.match(s, /brief|short/i);
 });

@@ -84,20 +84,20 @@ test('formatOpenResult never contains the token or an address', () => {
   for (const r of [{ ok: true, url: `http://127.0.0.1:1/?c=${'a'.repeat(32)}` }, { ok: false, reason: 'worker_unavailable' }, { ok: false, reason: 'unsafe_home' }, { ok: false, reason: 'browser_failed' }])
     assert.doesNotMatch(formatOpenResult(r), /a{8}|127\.0\.0\.1|https?:\/\/|\?c=/);
 });
-test('the open skill runs bin/open.mjs, is user-only and tells Claude not to repeat the output', () => {
+test('the open skill runs scripts/open.mjs, is user-only and tells Claude not to repeat the output', () => {
   const s = readFileSync(new URL('../skills/open/SKILL.md', import.meta.url), 'utf8');
   assert.match(s, /^---\nname: open\n/);
   assert.match(s, /disable-model-invocation: true/);
-  assert.match(s, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/open\.mjs"/);
+  assert.match(s, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/open\.mjs"/);
   assert.match(s, /not (repeat|print)/i);
 });
-test('bin/open.mjs with an unusable home prints one plain line: no token, URL, absolute path or stack trace', (t) => {
+test('scripts/open.mjs with an unusable home prints one plain line: no token, URL, absolute path or stack trace', (t) => {
   const sb = makeSandbox(); t.after(sb.cleanup);
   mkdirSync(sb.root, { recursive: true });
   const blocker = join(sb.root, 'blocker'); writeFileSync(blocker, 'file');
   mkdirSync(join(sb.root, 'h2', 'token'), { recursive: true }); // token path is a directory: ensureToken throws
   for (const home of [join(blocker, 'sub'), join(sb.root, 'h2')]) {
-    const r = spawnSync(process.execPath, [fileURLToPath(new URL('../bin/open.mjs', import.meta.url))], { cwd: sb.cwd, encoding: 'utf8', env: { ...process.env, CALLIGRAM_HOME: home, HOME: sb.userHome, USERPROFILE: sb.userHome } });
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/open.mjs', import.meta.url))], { cwd: sb.cwd, encoding: 'utf8', env: { ...process.env, CALLIGRAM_HOME: home, HOME: sb.userHome, USERPROFILE: sb.userHome } });
     const out = r.stdout + r.stderr;
     assert.equal(r.status, 1);
     assert.doesNotMatch(out, /[0-9a-f]{32}|https?:|127\.0\.0\.1|\n\s+at |Error|\/Users|\/tmp|\/var|\/private|file:/);
@@ -113,8 +113,8 @@ async function stopAndClean(sb) { // wait for the worker to exit so Windows can 
   } catch { /* no worker */ }
   sb.cleanup();
 }
-const runBin = (sb, args, env = {}) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/open.mjs', import.meta.url)), ...args], { cwd: sb.cwd, encoding: 'utf8', env: { ...process.env, CALLIGRAM_HOME: sb.home, HOME: sb.userHome, USERPROFILE: sb.userHome, CALLIGRAM_PORT: '0', CLAUDE_CONFIG_DIR: sb.claude, ...env } });
-test('bin/open.mjs --print-url prints one login URL, opens no browser, and the code logs in once', async (t) => {
+const runBin = (sb, args, env = {}) => spawnSync(process.execPath, [fileURLToPath(new URL('../scripts/open.mjs', import.meta.url)), ...args], { cwd: sb.cwd, encoding: 'utf8', env: { ...process.env, CALLIGRAM_HOME: sb.home, HOME: sb.userHome, USERPROFILE: sb.userHome, CALLIGRAM_PORT: '0', CLAUDE_CONFIG_DIR: sb.claude, ...env } });
+test('scripts/open.mjs --print-url prints one login URL, opens no browser, and the code logs in once', async (t) => {
   const sb = makeSandbox(); t.after(() => stopAndClean(sb));
   const opener = join(sb.root, 'bin'); mkdirSync(opener, { recursive: true });
   const marker = join(sb.root, 'opened'); for (const n of ['xdg-open', 'open']) writeFileSync(join(opener, n), `#!/bin/sh\necho x > "${marker}"\n`, { mode: 0o755 });
@@ -128,7 +128,7 @@ test('bin/open.mjs --print-url prints one login URL, opens no browser, and the c
   assert.equal(await get(), 302);
   assert.equal(await get(), 401);
 });
-test('bin/open.mjs without a browser tells the user to run --print-url themselves and shows no address or code', (t) => {
+test('scripts/open.mjs without a browser tells the user to run --print-url themselves and shows no address or code', (t) => {
   const sb = makeSandbox(); t.after(() => stopAndClean(sb));
   const empty = join(sb.root, 'empty'); mkdirSync(empty, { recursive: true });
   const r = runBin(sb, [], { PATH: empty });

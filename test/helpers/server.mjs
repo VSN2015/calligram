@@ -27,7 +27,7 @@ export async function startTestServer(sb, { webDir, token, maxChars, ai } = {}) 
     r.on('error', reject);
     r.end(body);
   });
-  // A fresh single-use login code, as bin/open.mjs gets one: master token header, no Origin.
+  // A fresh single-use login code, as scripts/open.mjs gets one: master token header, no Origin.
   const loginCode = async () => (await req({ method: 'POST', path: '/api/login-code', headers: { origin: undefined } })).json().code;
   return { port, token, server, req, loginCode, close: async () => { await server.ai.shutdown(); await new Promise((res) => { server.closeAllConnections(); server.close(() => res()); }); } };
 }
