@@ -7,5 +7,6 @@
   "repository": "https://github.com/VSN2015/calligram",
   "homepage": "https://github.com/VSN2015/calligram",
   "keywords": ["calligram", "archive", "drawing", "reminders"],
-  "defaultEnabled": false
+  "defaultEnabled": false,
+  "network": { "hosts": ["127.0.0.1"] }
 }

@@ -12,6 +12,7 @@ test('plugin.json names the plugin calligram and turns it off by default', () =>
   const m = json('.claude-plugin/plugin.json');
   assert.equal(m.name, 'calligram');
   assert.equal(m.defaultEnabled, false);
+  assert.deepEqual(m.network, { hosts: ['127.0.0.1'] });
 });
 
 test('package.json is ESM, needs Node 22+, has no dependencies', () => {
@@ -32,7 +33,7 @@ test('hooks.json registers exactly SessionStart, Stop and SessionEnd, nothing th
     const c = h[ev][0].hooks[0];
     assert.equal(c.type, 'command');
     assert.equal(c.shell, 'bash');
-    assert.ok(c.command.includes(`node "$CLAUDE_PLUGIN_ROOT/bin/hook.mjs" ${arg}`), ev);
+    assert.ok(c.command.includes(`node "$CLAUDE_PLUGIN_ROOT/scripts/hook.mjs" ${arg}`), ev);
     // Windows text-substitutes the braced form into C:\Users\..., and Git Bash strips the backslashes
     assert.ok(!c.command.includes('${CLAUDE_PLUGIN_ROOT}'), ev);
     assert.ok(c.timeout > 0);
@@ -65,11 +66,11 @@ const runHook = (sh, command, env, t, label) => {
 };
 const skipNoShell = () => (hookShell() ? false : 'Git Bash not found');
 
-test('each hook command reaches bin/hook.mjs through the CLAUDE_PLUGIN_ROOT environment variable alone', { skip: skipNoShell() }, (t) => {
+test('each hook command reaches scripts/hook.mjs through the CLAUDE_PLUGIN_ROOT environment variable alone', { skip: skipNoShell() }, (t) => {
   const sh = hookShell();
   const root = mkdtempSync(join(tmpdir(), 'plugin root '));
-  mkdirSync(join(root, 'bin'));
-  writeFileSync(join(root, 'bin', 'hook.mjs'), 'process.stdout.write("reached " + process.argv[2]);');
+  mkdirSync(join(root, 'scripts'));
+  writeFileSync(join(root, 'scripts', 'hook.mjs'), 'process.stdout.write("reached " + process.argv[2]);');
   const h = json('hooks/hooks.json').hooks;
   // native form (backslashes on Windows); we do not know which form Claude Code exports, so also forward slashes
   const roots = process.platform === 'win32' ? [root, root.replaceAll('\\', '/')] : [root];
@@ -86,13 +87,13 @@ test('each skill command reaches its script when ${CLAUDE_PLUGIN_ROOT} is replac
   const cmds = [];
   for (const d of readdirSync(new URL('../skills/', import.meta.url))) {
     const md = readFileSync(new URL(`../skills/${d}/SKILL.md`, import.meta.url), 'utf8');
-    for (const m of md.matchAll(/node "\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/(\w+)\.mjs"/g)) cmds.push({ cmd: m[0], name: m[1] });
+    for (const m of md.matchAll(/node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/(\w+)\.mjs"/g)) cmds.push({ cmd: m[0], name: m[1] });
   }
   assert.ok(cmds.length >= 3, `found ${cmds.length} skill commands`);
   const root = mkdtempSync(join(tmpdir(), 'plugin root '));
-  mkdirSync(join(root, 'bin'));
+  mkdirSync(join(root, 'scripts'));
   for (const n of ['open', 'recall']) {
-    writeFileSync(join(root, 'bin', `${n}.mjs`), `process.stdout.write("reached ${n} " + process.argv[2]);`);
+    writeFileSync(join(root, 'scripts', `${n}.mjs`), `process.stdout.write("reached ${n} " + process.argv[2]);`);
   }
   const roots = process.platform === 'win32' ? [root, root.replaceAll('\\', '/')] : [root];
   for (const rt of roots) for (const { cmd, name } of cmds) {
