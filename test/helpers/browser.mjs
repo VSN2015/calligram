@@ -28,12 +28,13 @@ export function findBrowser(env = process.env) {
 }
 
 // Runs the page in headless Chrome and returns the DOM after it ran. A page that dumped while its own result was still "pending" (a loaded machine
-// ran out of virtual time first) is run again with twice the budget, up to three runs in all.
+// ran out of virtual time first) or that dumped no complete page (the browser hung or was killed) is run again with twice the budget, up to three runs in all.
+// shortcut: a rerun loads the same URL, so a page that already spent its single-use login code (?c=) comes back as bad_token; take a URL factory if that ever hides a real failure.
 export async function runPage(url, opts = {}) {
   let out;
   for (let n = 0, budgetMs = opts.budgetMs ?? 20000; n < 3; n++, budgetMs *= 2) {
     out = await runOnce(url, { ...opts, budgetMs });
-    if (!/<pre id="result">pending<\/pre>/.test(out)) break;
+    if (/<\/html>\s*$/.test(out) && !/<pre id="result">pending<\/pre>/.test(out)) break;
   }
   return out;
 }
