@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -66,6 +67,14 @@ test('openUrl reports a launcher that cannot start instead of pretending it open
   await assert.rejects(openUrl('http://127.0.0.1:1/', bad, 'darwin', {}), { code: 'ENOENT' });
   const good = (c, a, o) => spawn(process.execPath, ['-e', '0'], o);
   await openUrl('http://127.0.0.1:1/', good, 'darwin', {});
+});
+test("openUrl starts the launcher in the user's home folder, so a browser it starts does not lock the project folder on Windows", async () => {
+  for (const platform of ['win32', 'darwin', 'linux']) {
+    let opts;
+    const fake = (c, a, o) => { opts = o; return spawn(process.execPath, ['-e', '0'], { stdio: 'ignore' }); };
+    await openUrl('http://127.0.0.1:1/', fake, platform, { DISPLAY: ':0' });
+    assert.equal(opts.cwd, os.homedir(), platform);
+  }
 });
 test('runOpen reports browser_failed when the launcher rejects asynchronously', async (t) => {
   const { base } = setup(t);
