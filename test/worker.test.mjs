@@ -289,14 +289,16 @@ test('while six summary jobs wait, a drawing is still accepted (not queue_full) 
   await w.stop();
 });
 
-test('detached worker and sweep start in the data home, not in the caller\'s project folder (Windows locks a process cwd)', async (t) => {
+test('detached worker and sweep start in the user\'s home folder: not the caller\'s project (Windows locks a process cwd) and not ~/.calligram (users may delete it)', async (t) => {
   const { spawnDetachedSweep } = await import('../lib/hook.mjs');
   const { spawnDetachedWorker } = await import('../lib/worker.mjs');
   const sb = makeSandbox(); t.after(sb.cleanup);
   const seen = [];
-  const fake = (file, args, opts) => { seen.push(opts); return { on() {}, unref() {} }; };
-  spawnDetachedWorker({ env: sb.env, spawnFn: fake });
-  spawnDetachedSweep({ transcriptPath: join(sb.root, 't.jsonl'), cwd: sb.cwd, env: sb.env, spawnFn: fake });
+  const fake = (file, args, opts) => { seen.push({ args, opts }); return { on() {}, unref() {} }; };
+  const tp = join(sb.root, 't.jsonl');
+  spawnDetachedWorker({ env: sb.env, homedir: sb.homedir, spawnFn: fake });
+  spawnDetachedSweep({ transcriptPath: tp, cwd: sb.cwd, env: sb.env, homedir: sb.homedir, spawnFn: fake });
   assert.equal(seen.length, 2);
-  for (const o of seen) assert.equal(o.cwd, sb.home);
+  for (const { opts } of seen) assert.equal(opts.cwd, sb.userHome);
+  assert.deepEqual(seen[1].args.slice(1), [tp, '--cwd', sb.cwd]); // the project reaches the sweep as an argument, not through its cwd
 });
