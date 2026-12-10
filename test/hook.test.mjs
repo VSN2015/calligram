@@ -24,7 +24,7 @@ test('session-start spawns one sweep for the session and shows the notice once',
   const sb = makeSandbox(); t.after(sb.cleanup); const spawns = [];
   const r1 = call(sb, 'session-start', input(sb), spawns);
   assert.deepEqual(JSON.parse(r1.stdout), { systemMessage: noticeMessage(projectPaths(sb.home, slugOf(sb.cwd))) });
-  assert.deepEqual(spawns, [{ transcriptPath: tpath(sb), cwd: sb.cwd, env: sb.env }]);
+  assert.deepEqual(spawns, [{ transcriptPath: tpath(sb), cwd: sb.cwd, env: sb.env, homedir: sb.homedir }]);
   const r2 = call(sb, 'session-start', input(sb), spawns);
   assert.equal(r2.stdout, ''); assert.equal(spawns.length, 2);
 });
@@ -165,6 +165,7 @@ test('session-start starts the worker once when none is alive, and only then', (
   const run = (event, alive) => wcall(sb, event, input(sb), { env: { ...sb.env, CALLIGRAM_NO_WORKER: undefined },
     spawnWorker: (a) => started.push(a), workerAlive: () => alive });
   run('session-start', false); assert.equal(started.length, 1);
+  assert.deepEqual(started[0], { env: { ...sb.env, CALLIGRAM_NO_WORKER: undefined }, homedir: sb.homedir });
   run('session-start', true); assert.equal(started.length, 1);
   run('stop', false); run('session-end', false); assert.equal(started.length, 1);
 });
