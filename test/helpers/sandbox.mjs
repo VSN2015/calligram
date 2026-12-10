@@ -16,7 +16,7 @@ export function makeSandbox() {
     root, home, claude, cwd, userHome,
     env: { CALLIGRAM_HOME: home, CLAUDE_CONFIG_DIR: claude, CALLIGRAM_NO_WORKER: '1' },
     homedir: () => userHome,
-    cleanup: () => rmSync(root, { recursive: true, force: true }),
+    cleanup: () => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }),
   };
 }
 
